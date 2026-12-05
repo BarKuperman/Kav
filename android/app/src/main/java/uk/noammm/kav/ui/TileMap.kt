@@ -84,6 +84,7 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 import org.maplibre.geojson.Polygon
+import uk.noammm.kav.Pip
 import uk.noammm.kav.data.MapFile
 import uk.noammm.kav.data.MapPack
 import kotlin.math.PI
@@ -355,9 +356,11 @@ private class MapPace(private val view: MapView) {
         set(rate) { field = rate; apply() }
     var rest = false
         set(on) { if (field != on) { field = on; apply() } }
+    var covered = false
+        set(on) { if (field != on) { field = on; apply() } }
 
     private fun apply() {
-        val rate = if (rest && busy <= 60) 30 else busy
+        val rate = if (covered) 10 else if (rest && busy <= 60) 30 else busy
         if (rate != applied) { view.setMaximumFps(rate); applied = rate }
     }
 }
@@ -2528,6 +2531,8 @@ fun TileMap(
     val mapStarted = lifecycle.currentStateFlow.collectAsState().value.isAtLeast(Lifecycle.State.STARTED) && inViewport
     val liveActive by rememberUpdatedState(mapStarted)
     val pace = remember(mapView) { MapPace(mapView) }
+    // Under the small trip window's card nobody sees the map.
+    LaunchedEffect(pace) { snapshotFlow { Pip.active }.collect { pace.covered = it } }
     // Any source's features changing is something moving (stirredAt): a glide's step, the rider, lines or marks.
     DisposableEffect(mapView) {
         val changed = MapView.OnSourceChangedListener { stirred() }
