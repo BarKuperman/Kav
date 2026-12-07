@@ -1766,19 +1766,35 @@ internal fun locationProviders(lm: LocationManager): List<String> {
     }.filter { it in available }
 }
 
-private fun lastKnown(ctx: Context): Location? {
-    if (!hasLocationPermission(ctx)) return null
+private fun lastKnownFixes(ctx: Context): List<Location> {
+    if (!hasLocationPermission(ctx)) return emptyList()
     return try {
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         (locationProviders(lm) + LocationManager.PASSIVE_PROVIDER)
-            .asSequence()
             .mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
-            .maxByOrNull { it.elapsedRealtimeNanos }
-    } catch (e: SecurityException) { null }
+    } catch (e: SecurityException) { emptyList() }
 }
 
-// Map previews may start with a cached fix. Route endpoints require an accurate fix measured after this request.
-// Cancelling removes the listener and timeout without reporting failure.
+private fun lastKnown(ctx: Context): Location? = lastKnownFixes(ctx).maxByOrNull { it.elapsedRealtimeNanos }
+
+// How old a fix the phone already has may be and still count for a route's start.
+private const val RECENT_FIX_S = 120L
+// A route's start waits for a GOOD_FIX_M fix, but not forever: indoors, under a stop's roof or between tall buildings
+// the phone often can't do better than 50-150 m, and until now the search then failed after half a minute although
+// the map showed where the rider was. After SETTLE_AFTER_MS the best fix within SETTLE_FIX_M is taken, and at the
+// timeout the best within FALLBACK_FIX_M, a few minutes' walk at most, before giving up.
+private const val SETTLE_AFTER_MS = 10_000L
+private const val SETTLE_FIX_M = 100f
+private const val FALLBACK_FIX_M = 150f
+private const val LOCATE_TIMEOUT_MS = 30_000L
+// A fix the fused provider had worked out a moment before the request, and hands over as it starts, is new enough.
+private const val FRESH_SLACK_NS = 5_000_000_000L
+
+private fun Location.within(m: Float) = hasAccuracy() && accuracy in 0f..m
+
+// Map previews may start with a cached fix. Route endpoints need an accurate fix from now or the last two minutes,
+// or, if the phone can't give one, the best rough one it gave (see SETTLE_FIX_M).
+// Cancelling removes the listener and timers without reporting failure.
 fun requestLocationOnce(
     ctx: Context,
     onFail: () -> Unit = {},
@@ -1802,32 +1818,51 @@ fun requestLocationOnce(
         reported = true
         onResult(l.latitude to l.longitude)
     }
+    // For a route's start: the most accurate rough fix so far, used if no GOOD_FIX_M one comes in time.
+    var fallback: Location? = null
+    fun keep(l: Location) {
+        if (l.within(FALLBACK_FIX_M) && l.accuracy < (fallback?.accuracy ?: Float.MAX_VALUE)) fallback = l
+    }
     if (!requireFresh) {
-        lastKnown(ctx)?.takeIf { System.currentTimeMillis() / 1000 - it.fixTime() in 0..120 }?.let { offer(it, false) }
+        lastKnown(ctx)?.takeIf { System.currentTimeMillis() / 1000 - it.fixTime() in 0..RECENT_FIX_S }?.let { offer(it, false) }
     } else {
-        // A precise fix from the last two minutes is as good as a new one, and plans without waiting for the GPS.
-        lastKnown(ctx)?.takeIf {
-            System.currentTimeMillis() / 1000 - it.fixTime() in 0..120 && it.hasAccuracy() && it.accuracy in 0f..GOOD_FIX_M
-        }?.let { onResult(it.latitude to it.longitude); return {} }
+        // A precise fix from the last two minutes is as good as a new one, and plans without waiting for the GPS. The
+        // most accurate of what each provider last had: the newest alone is often a rough network fix that came in
+        // after a good GPS one, and the GPS one was then never looked at.
+        val recent = lastKnownFixes(ctx).filter { System.currentTimeMillis() / 1000 - it.fixTime() in 0..RECENT_FIX_S }
+        recent.filter { it.within(GOOD_FIX_M) }.minByOrNull { it.accuracy }
+            ?.let { onResult(it.latitude to it.longitude); return {} }
+        recent.forEach { keep(it) }
     }
 
     var done = false
     val handler = Handler(Looper.getMainLooper())
-    var timeout: Runnable? = null
+    var settled = false
     var listener: LocationListenerCompat? = null
     fun stop(failed: Boolean = false) {
         if (done) return
         done = true
         listener?.let { try { LocationManagerCompat.removeUpdates(lm, it) } catch (_: SecurityException) {} }
-        timeout?.let { handler.removeCallbacks(it) }
+        handler.removeCallbacksAndMessages(null)
         if (failed && !reported) onFail()
+    }
+    fun finish(l: Location) {
+        stop()
+        reported = true
+        onResult(l.latitude to l.longitude)
     }
     listener = object : LocationListenerCompat {
         override fun onLocationChanged(location: Location) {
-            if (done || location.elapsedRealtimeNanos !in started..SystemClock.elapsedRealtimeNanos()) return
-            val accurate = location.hasAccuracy() && location.accuracy in 0f..GOOD_FIX_M
-            if (requireFresh && !accurate) return
-            if (accurate) stop()
+            if (done || location.elapsedRealtimeNanos !in started - FRESH_SLACK_NS..SystemClock.elapsedRealtimeNanos()) return
+            if (requireFresh) {
+                when {
+                    location.within(GOOD_FIX_M) -> finish(location)
+                    settled && location.within(SETTLE_FIX_M) -> finish(location)
+                    else -> keep(location)
+                }
+                return
+            }
+            if (location.within(GOOD_FIX_M)) stop()
             offer(location, true)
         }
         override fun onProviderEnabled(provider: String) {}
@@ -1845,11 +1880,21 @@ fun requestLocationOnce(
         } catch (e: IllegalArgumentException) {
         }
     }
-    if (!any) stop(failed = true)
-    else {
-        timeout = Runnable { stop(failed = true) }
-        handler.postDelayed(timeout, 30_000)
+    if (!any) {
+        // Nothing to listen to, but a rough fix from the last two minutes still beats failing.
+        val rough = fallback
+        if (rough != null) finish(rough) else stop(failed = true)
+        return {}
     }
+    // The handler is this request's own, so removeCallbacksAndMessages in stop() clears just these two.
+    if (requireFresh) handler.postDelayed({
+        settled = true
+        fallback?.takeIf { it.within(SETTLE_FIX_M) }?.let { finish(it) }
+    }, SETTLE_AFTER_MS)
+    handler.postDelayed({
+        val rough = fallback
+        if (requireFresh && rough != null) finish(rough) else stop(failed = true)
+    }, LOCATE_TIMEOUT_MS)
     return { stop() }
 }
 
