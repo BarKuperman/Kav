@@ -1215,6 +1215,11 @@ private class MapCamera {
 
     fun resume() { manual = false }
 
+    // Going with the rider, the map frames nothing: what it would have framed is noted all the same, so a card opened
+    // after it is something new to frame even when it's the one opened before (Live: a vehicle opened again once
+    // Recenter and its card's X had the map going with the rider).
+    fun saw(focus: Any?) { previousFocus = focus }
+
     // Restore the camera and manual state after a Live card closes. Keep the reference height too, so resizing
     // around the closing card doesn't shift the restored position.
     private var kept: Triple<Camera, Boolean, Float>? = null
@@ -3010,6 +3015,7 @@ fun TileMap(
             // the move again at each frame of its growing: a move whose speed keeps changing.
             if (cameraFollow == null && !withRider) camera.update(worldPoints, framing, focusKey, padFraction, fitMaxZoom, keepZoom, scope,
                 refit = refitOnResize || camera.aiming)
+            else if (withRider) camera.saw(focusKey)
         }
         LaunchedEffect(withRider, recenterOn) {
             val me = recenterOn?.takeIf { withRider && it.first.isFinite() && it.second.isFinite() } ?: return@LaunchedEffect
@@ -3318,7 +3324,7 @@ fun TileMap(
                     KavIconButton(
                         when {
                             follow != null -> Icons.Rounded.Navigation
-                            me != null || showRouteControl -> Icons.Rounded.MyLocation
+                            (me != null && away == null) || showRouteControl -> Icons.Rounded.MyLocation
                             else -> Icons.Rounded.CenterFocusStrong
                         },
                         if (showRouteControl) T("Show whole route", "הציגו את כל המסלול")
@@ -3327,6 +3333,8 @@ fun TileMap(
                             look?.invoke(null, 0.0)
                             when {
                                 follow != null -> camera.resume()
+                                // A card's own frame open (Live's vehicle and its line): back to that, not to the rider.
+                                away != null -> camera.reset(worldPoints, viewport, padFraction, fitMaxZoom, scope)
                                 me != null -> camera.centre(WorldPoint(Geo.x(me.second), Geo.y(me.first)), scope, all = true)
                                 else -> camera.reset(worldPoints, viewport, padFraction, fitMaxZoom, scope)
                             }

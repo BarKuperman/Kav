@@ -990,8 +990,14 @@ internal fun StepCard(
                         Headsign(ride, r, Modifier.padding(top = K.gap1))
                         Spacer(Modifier.height(K.gap2))
                         val platform = r.platform(ride, wait)
-                        if (platform.isNotBlank()) {
-                            PlatformTag(platform)
+                        // A train late by the railway's forecast shows the time it leaves beside its platform (LateTag).
+                        val late = if (!r.isTrain(ride)) null
+                            else r.departures(ride, wait).firstOrNull { it.tripId == ride.tripId }?.let { d -> lateBy(d)?.let { d to it } }
+                        if (platform.isNotBlank() || late != null) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                PlatformTag(platform)
+                                late?.let { (d, m) -> LateTag(m, d.rtUtc, d.staticUtc) }
+                            }
                             Spacer(Modifier.height(K.gap2))
                         }
                         val lineDeps = depsOf[index]
@@ -1000,10 +1006,6 @@ internal fun StepCard(
                         if (tripArgs != null && navParts) KavPart("nav.wait.details", Triple(step.legIndex, index, ride.tripId), {
                             tripArgs().put("leg", uk.noammm.kav.ext.Pipeline.legJson(ride, r)).put("index", step.legIndex).put("option", index)
                         }, ownGap = true) {}
-                        // A train late by the railway's forecast says by how much, as its own list does.
-                        if (r.isTrain(ride)) r.departures(ride, wait).firstOrNull { it.tripId == ride.tripId }?.let(::lateBy)?.let {
-                            Text(lateLabel(it), fontSize = 14.sp, color = K.critical, modifier = Modifier.padding(top = K.gap1))
-                        }
                         AlertRow(lineAlert(r, ride, wait))
                     }
                 }
@@ -1504,14 +1506,9 @@ internal fun NavigateMap(
         val stop = r.stop(ride.fromStop)?.point ?: ride.shape.firstOrNull() ?: return@remember none
         approachWay(greys.getOrNull(waitIndex)?.road.orEmpty(), bus.lat to bus.lon, stop)
     }
+    // The stops it passes before the rider's stay as the road's other stops are: a white ring on them read as the stops
+    // changing. Words about it (stops, minutes) are the wait card's: the map has none of its own.
     val approachInk = androidx.compose.ui.graphics.lerp(MapInk.routeIdle, MapInk.text, 0.45f).copy(alpha = 0.85f)
-    // The stops it passes before the rider's, ringed on its way. Words about it (stops, minutes) are the wait card's: the
-    // map has none of its own.
-    val approachBetween = remember(approach, lineStopPoints) {
-        if (approach.size < 2) emptyList() else lineStopPoints.distinct()
-            .filter { (lat, lon) -> distanceToPath(lat, lon, approach) < 25.0 }
-            .filter { (lat, lon) -> metres(lat, lon, approach.first().first, approach.first().second) > 25.0 && metres(lat, lon, approach.last().first, approach.last().second) > 25.0 }
-    }
 
     // The ride's stops already passed, grey as its card's stop list has them (StopRail).
     // Unknown progress is -1: none passed then.
@@ -1528,7 +1525,7 @@ internal fun NavigateMap(
     val exit = rememberVectorPainter(Icons.AutoMirrored.Rounded.Logout)
     val density = LocalDensity.current
     val dir = LocalLayoutDirection.current
-    val geometry = remember(lineRoutes, lineStopPoints, legs, behind, approach, approachInk, approachBetween, stopPoints, passedPoints, tints, marks, MapInk.bg, MapInk.text, MapInk.icons, K.accent, dir) {
+    val geometry = remember(lineRoutes, lineStopPoints, legs, behind, approach, approachInk, stopPoints, passedPoints, tints, marks, MapInk.bg, MapInk.text, MapInk.icons, K.accent, dir) {
         val station = tripMarks(marks, legs.lastOrNull()?.shape?.lastOrNull(), entrance, exit, density, dir)
         MapGeometry(
             // Another line picked on the card: its road and stops fade in as the last one's fade out.
@@ -1536,9 +1533,7 @@ internal fun NavigateMap(
                 walkLegs.map { MapLine(it.shape, MapInk.muted, 2f, dashed = true, fades = true) } +
                 rideLegsShapes.mapIndexed { i, l -> MapLine(l.shape, tints[i], 4f, casing = 8f, fades = true) } +
                 listOf(MapLine(behind, MapInk.routeIdle, 4f, casing = 8f)),
-            dots = greyStopDots(lineStopPoints) + approachBetween.flatMap { (lat, lon) ->
-                listOf(MapDot(lat, lon, MapInk.bg, 5.5f), MapDot(lat, lon, Color.Transparent, 3.5f, MapInk.text, 1.8f))
-            } + stopPoints.flatMap { (ride, at) ->
+            dots = greyStopDots(lineStopPoints) + stopPoints.flatMap { (ride, at) ->
                 val (lat, lon) = at
                 listOf(MapDot(lat, lon, MapInk.bg, 6f), MapDot(lat, lon, Color.Transparent, 3.5f, if (at in passedPoints) MapInk.routeIdle else tints[ride], 2f))
             } + boardingMarkers(rideLegsShapes, tints, r, r.stops) + listOfNotNull(

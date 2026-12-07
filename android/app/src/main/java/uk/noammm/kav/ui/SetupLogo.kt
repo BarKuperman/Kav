@@ -348,7 +348,7 @@ internal class SetupLogo(page: Int, arrived: Boolean, val still: Boolean) {
         flightT = 0f
         var there = spots[p]
         while (there == null) { withFrameNanos { }; there = spots[p] }
-        // Two steps with their logo in the same place (Look, Map and Paying; the pages slide only sideways): it stays put
+        // Two steps with their logo in the same place (Look and More settings; the pages slide only sideways): it stays put
         // while they slide.
         if (!wasArriving && now.rx == 0f && abs(there.y - now.y) < 1f && abs(there.size - now.unit * 72) < 1f) {
             run(SetupMotion.STAY) { flightT = it }

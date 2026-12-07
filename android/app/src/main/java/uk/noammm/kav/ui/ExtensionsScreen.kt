@@ -135,7 +135,9 @@ internal fun extensionsSummary(ctx: Context): String {
     val h = ExtApp.hub(ctx)
     return listOfNotNull(
         T.count(h.sources.size, "1 source", "מקור אחד", "sources", "מקורות"),
-        T.count(h.registry.installed.size, "1 installed", "תוסף מותקן אחד", "installed", "מותקנים"),
+        // Every extension of a source is on the phone, so "installed" read as if they all ran: the switched-on ones are counted apart.
+        T.count(h.registry.installed.size, "1 extension", "תוסף אחד", "extensions", "תוספים"),
+        T.count(h.registry.installed.count { it.enabled }, "1 on", "אחד פועל", "on", "פועלים"),
         if (SafeMode.active) T("safe mode", "מצב בטוח") else null,
     ).joinToString(" · ")
 }
@@ -334,7 +336,13 @@ private fun ExtensionsMain() {
         when {
             step == null -> MainExtensions(hub, ::open) { adding = true }
             step == "sources" -> SourcesScreen(hub, ::open)
-            step == "themes" -> Column(Modifier.fillMaxWidth().padding(horizontal = K.gap3).padding(top = K.gap3)) { ThemeList(hub) { open("e:$it") } }
+            step == "themes" -> Column(Modifier.fillMaxWidth().padding(horizontal = K.gap3).padding(top = K.gap3)) {
+                ThemeList(hub) { open("e:$it") }
+                if (hub.registry.installed.any(Themes::isFontPack)) {
+                    SectionHeader(T("Fonts", "גופנים"))
+                    FontList(hub) { open("e:$it") }
+                }
+            }
             step.startsWith("s:") -> hub.source(step.removePrefix("s:"))
                 ?.let { SourcePage(hub, it, ::open, ::back) } ?: LaunchedEffect(step) { back() }
             else -> hub.registry.get(step.removePrefix("e:"))
@@ -446,10 +454,13 @@ private fun switchOn(ctx: Context, hub: Hub, id: String, v: Boolean) {
 }
 
 // The look Kav draws in: a theme applied (identity), every other theme switched off (Themes), or with null Kav's own,
-// every theme off and no extension's look chosen either. One look at a time, as Screens keeps it.
-internal fun applyLook(ctx: Context, hub: Hub, identity: String?) {
-    for (o in Themes.toSwitchOff(hub.registry.installed, identity)) hub.setEnabled(o, false)
-    Screens.chooseTheme(ExtApp.dir(ctx), identity?.let(hub.registry::get)?.let(Screens::themeOf))
+// every theme off and no extension's look chosen either. One look at a time, as Screens keeps it. A font pack (fonts)
+// the same, apart: one at a time over the look, or with null Kav's own font.
+internal fun applyLook(ctx: Context, hub: Hub, identity: String?,
+    fonts: Boolean = identity?.let(hub.registry::get)?.let(Themes::isFontPack) == true) {
+    for (o in Themes.toSwitchOff(hub.registry.installed, identity, fonts)) hub.setEnabled(o, false)
+    val chosen = identity?.let(hub.registry::get)?.let(Screens::themeOf)
+    if (fonts) Screens.chooseFont(ExtApp.dir(ctx), chosen) else Screens.chooseTheme(ExtApp.dir(ctx), chosen)
     if (identity != null) switchOn(ctx, hub, identity, true)
     else {
         ExtShown.publish()
@@ -459,16 +470,20 @@ internal fun applyLook(ctx: Context, hub: Hub, identity: String?) {
     }
 }
 
-// The applied theme's name, or Kav's own look.
-private fun appliedName(hub: Hub): String = Themes.applied(hub.registry.installed)?.takeIf { hub.active(it) }?.displayName ?: T("Kav's own look", "המראה של Kav")
+// The applied theme's name, or Kav's own look, and the font pack's after it.
+private fun appliedName(hub: Hub): String = listOfNotNull(
+    Themes.applied(hub.registry.installed)?.takeIf { hub.active(it) }?.displayName ?: T("Kav's own look", "המראה של Kav"),
+    Themes.appliedFont(hub.registry.installed)?.takeIf { hub.active(it) }?.displayName,
+).joinToString(" · ") { iso(it) }
 
 // A theme in a list: its mark, name and a line, Apply at its end (a tick once applied); the row opens its page.
 @Composable
 private fun ThemeRow(hub: Hub, i: Registry.Installed, line: String?, onOpen: () -> Unit) {
     val ctx = LocalContext.current
-    val applied = hub.active(i) && Themes.applied(hub.registry.installed)?.identity == i.identity
+    val pack = Themes.isFontPack(i)
+    val applied = hub.active(i) && (if (pack) Themes.appliedFont(hub.registry.installed) else Themes.applied(hub.registry.installed))?.identity == i.identity
     ThemeChoiceRow(i.displayName, line, { ExtTile(hub.registry.iconFile(i.identity), null, listOf(uk.noammm.kav.ext.Looks.CAPABILITY), 40.dp) },
-        applied, hub.blocked(i) == null && i.problem.isEmpty(), { applyLook(ctx, hub, if (applied) null else i.identity) }, onOpen)
+        applied, hub.blocked(i) == null && i.problem.isEmpty(), { applyLook(ctx, hub, if (applied) null else i.identity, fonts = pack) }, onOpen)
 }
 
 @Composable
@@ -489,24 +504,56 @@ private fun ThemeChoiceRow(name: String, line: String?, tile: @Composable () -> 
     })
 }
 
-// Every installed theme, Kav's own look first and the rest by name: one applied at a time, Apply on each, a theme's page a tap away (onOpen).
+// Installed looks by where they came from, as Settings › Extensions has them: Kav's own on a card of its own, then a
+// card for each source, in the sources' order, its picture and name on top. In one list under Kav's own, every theme
+// wearing the same mark read as Kav's.
+@Composable
+private fun LooksBySource(hub: Hub, items: List<Registry.Installed>, own: @Composable () -> Unit, onOpen: (String) -> Unit) {
+    val inset = K.gap4 + 40.dp + K.gap3
+    ListGroup(inset = inset) { row(own) }
+    val order = hub.sources.map { it.key }
+    val bySource = items.sortedWith(compareBy(uk.noammm.kav.ext.Names.order()) { it.displayName }).groupBy { it.source }
+    for ((source, list) in bySource.entries.sortedBy { e -> order.indexOf(e.key).takeIf { it >= 0 } ?: order.size }) key(source) {
+        val s = hub.source(source)
+        ListGroup(Modifier.padding(top = K.gap3), inset = inset) {
+            if (s != null) row { ListRow(s.name, leading = { SourceAvatar(imageOf(hub, s.key), s.name, 40.dp, kav = ExtApp.kavMade(s.key)) }) }
+            for (i in list) row { key(i.identity) { ThemeRow(hub, i, troubleOf(hub, i)) { onOpen(i.identity) } } }
+        }
+    }
+}
+
+// Every installed theme but the font packs, Kav's own look first: one applied at a time, Apply on each, a theme's page a tap away (onOpen).
 @Composable
 internal fun ThemeList(hub: Hub, onOpen: (String) -> Unit) {
     ExtUi.tick
     val ctx = LocalContext.current
-    val themes = hub.registry.installed.filter { it.manifest.isTheme }.sortedWith(compareBy(uk.noammm.kav.ext.Names.order()) { it.displayName })
     val kavOwn = Themes.applied(hub.registry.installed)?.takeIf { hub.active(it) } == null && Screens.theme == null
-    ListGroup(inset = K.gap4 + 40.dp + K.gap3) {
-        row {
-            ThemeChoiceRow("Kav", T("Kav's own look", "המראה של Kav"), { SourceAvatar(null, "Kav", 40.dp, kav = true) },
-                kavOwn, true, { applyLook(ctx, hub, null) }, null)
-        }
-        for (i in themes) row { key(i.identity) { ThemeRow(hub, i, troubleOf(hub, i) ?: fromWords(hub, i)) { onOpen(i.identity) } } }
-    }
+    LooksBySource(hub, hub.registry.installed.filter { it.manifest.isTheme && !Themes.isFontPack(it) }, {
+        ThemeChoiceRow("Kav", T("Kav's own look", "המראה של Kav"), { SourceAvatar(null, "Kav", 40.dp, kav = true) },
+            kavOwn, true, { applyLook(ctx, hub, null) }, null)
+    }, onOpen)
 }
 
-// Look's themes, once one is installed: the same list, and a theme's page opens in Extensions with Back
-// returning here. Nothing at all with none installed.
+// The installed font packs, Kav's own font first: one applied at a time over whichever theme is.
+@Composable
+internal fun FontList(hub: Hub, onOpen: (String) -> Unit) {
+    ExtUi.tick
+    val ctx = LocalContext.current
+    val kavOwn = Themes.appliedFont(hub.registry.installed)?.takeIf { hub.active(it) } == null
+    // With no font pack the text is in the applied theme's own font when it brings one (Terminal's), not in Open Sans.
+    val theme = Themes.applied(hub.registry.installed)
+        ?.takeIf { hub.active(it) && runCatching { uk.noammm.kav.ext.Looks.of(it.manifest, it.identity)?.font }.getOrNull() != null }
+    LooksBySource(hub, hub.registry.installed.filter(Themes::isFontPack), {
+        if (theme != null) ThemeChoiceRow(T("The theme's font", "הגופן של ערכת הנושא"), iso(theme.displayName),
+            { ExtTile(hub.registry.iconFile(theme.identity), null, listOf(uk.noammm.kav.ext.Looks.CAPABILITY), 40.dp) },
+            kavOwn, true, { applyLook(ctx, hub, null, fonts = true) }, null)
+        else ThemeChoiceRow("Open Sans", T("Kav's own font", "הגופן של Kav"), { SourceAvatar(null, "Kav", 40.dp, kav = true) },
+            kavOwn, true, { applyLook(ctx, hub, null, fonts = true) }, null)
+    }, onOpen)
+}
+
+// Look's theme, once one is installed: one row with what's applied, opening Extensions' Themes page (Back returns
+// here), so a long list of themes doesn't stand between the rider and the rest of Look. Nothing with none installed.
 @Composable
 internal fun ThemeChoice() {
     val ctx = LocalContext.current
@@ -517,8 +564,16 @@ internal fun ThemeChoice() {
     InfoHeader(T("Theme", "ערכת נושא"), T(
         "A theme changes how Kav looks, and can add settings and more of its own.",
         "ערכת נושא משנה את המראה של Kav, ויכולה להוסיף הגדרות ועוד משלה.",
+    ) + if (hub.registry.installed.none(Themes::isFontPack)) "" else T(
+        "\n\nA font pack changes the font Kav's text is drawn in, with any theme.",
+        "\n\nחבילת גופן משנה את הגופן של הטקסט בKav, עם כל ערכת נושא.",
     ))
-    ThemeList(hub) { id -> ExtUi.returnTo = "look"; ExtUi.wanted = "e:$id"; SettingsNav.wanted = "extensions" }
+    ListGroup {
+        row {
+            ListRow(appliedName(hub), leading = { Icon(Icons.Rounded.Palette, null, tint = K.dim) },
+                onClick = { ExtUi.returnTo = "look"; ExtUi.wanted = "themes"; SettingsNav.wanted = "extensions" })
+        }
+    }
     // The page's own parts follow at a section's distance.
     Spacer(Modifier.height(K.gap6))
 }
@@ -915,7 +970,9 @@ private fun ExtensionPage(hub: Hub, i: Registry.Installed) {
         // Its switch, right under the header, so an extension that's off says so and turns on here. Not for one that
         // can't run whatever the switch says (blocked, or something wrong with it, which the header names).
         if (hub.blocked(i) == null && i.problem.isEmpty()) {
-            if (m.isTheme) PowerCard(i.enabled, T("Use this theme", "שימוש בערכת הנושא")) { applyLook(ctx, hub, if (it) i.identity else null) }
+            if (m.isTheme) PowerCard(i.enabled, if (Themes.isFontPack(i)) T("Use this font", "שימוש בגופן הזה") else T("Use this theme", "שימוש בערכת הנושא")) {
+                applyLook(ctx, hub, if (it) i.identity else null, fonts = Themes.isFontPack(i))
+            }
             else PowerCard(i.enabled) { switchOn(ctx, hub, i.identity, it) }
         }
         // Kav turned it off itself, after its code made Kav close twice (NativeGuard): said here, with the way back.
@@ -1169,7 +1226,9 @@ private fun AddSourceSheet(hub: Hub, onFile: () -> Unit, onClose: () -> Unit) {
     ExtUi.tick
     val suggested = Community.suggest(listed, hub.sources.map { it.key }.toSet())
     Sheet(onClose, animateSize = false) { close ->
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(K.gap3)) {
+        // Each part carries the gap above it, inside its own unfolding, so a part that folds away takes its gap with it
+        // instead of leaving it to snap shut once the fold is done.
+        Column(Modifier.fillMaxWidth()) {
             SheetHeader(T("Add a source", "הוספת מקור"), { close(onClose) }) {
                 KavIconButton(
                     Icons.Rounded.Lock,
@@ -1183,7 +1242,7 @@ private fun AddSourceSheet(hub: Hub, onFile: () -> Unit, onClose: () -> Unit) {
             // and the keyboard's own key adds too. The field's own hint says what to type.
             val ready = parts.isNotEmpty() && bad == null && queue.isEmpty()
             val add = { if (ready) queue = parsed.mapNotNull { it.second }.map { it to if (privateRepo) token.trim() else "" } }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(K.gap2)) {
+            Row(Modifier.padding(top = K.gap3), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(K.gap2)) {
                 KavField(text, { text = it }, "github.com/owner/repo", Modifier.weight(1f), keyboard = androidx.compose.ui.text.input.KeyboardType.Uri,
                     ime = androidx.compose.ui.text.input.ImeAction.Go, onIme = add)
                 val fill by androidx.compose.animation.animateColorAsState(if (ready) K.accent else K.fill, androidx.compose.animation.core.tween(150), label = "addFill")
@@ -1194,9 +1253,9 @@ private fun AddSourceSheet(hub: Hub, onFile: () -> Unit, onClose: () -> Unit) {
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.AutoMirrored.Rounded.ArrowForward, T("Add", "הוספה"), tint = ink, modifier = Modifier.size(22.dp)) }
             }
-            if (bad != null) Text(T("Not a GitHub repository: ", "לא מאגר GitHub: ") + T.ltr(bad.take(60)), style = K.type.subhead, color = K.problem)
+            if (bad != null) Text(T("Not a GitHub repository: ", "לא מאגר GitHub: ") + T.ltr(bad.take(60)), Modifier.padding(top = K.gap3), style = K.type.subhead, color = K.problem)
             androidx.compose.animation.AnimatedVisibility(privateRepo, enter = unfold, exit = fold) {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(K.gap2)) {
+                Column(Modifier.fillMaxWidth().padding(top = K.gap3), verticalArrangement = Arrangement.spacedBy(K.gap2)) {
                     KavField(token, { token = it }, T("GitHub token", "טוקן של GitHub"), Modifier.fillMaxWidth(), secret = true)
                     TokenLine()
                 }
@@ -1204,8 +1263,9 @@ private fun AddSourceSheet(hub: Hub, onFile: () -> Unit, onClose: () -> Unit) {
             // Sources from the community list, the first few not added yet, each a tap from its add popup. They unfold
             // when the list arrives, and fold away once added.
             androidx.compose.animation.AnimatedVisibility(suggested.isNotEmpty(), enter = unfold, exit = fold) {
-                Column(Modifier.fillMaxWidth()) {
-                    SectionHeader(T("From the community list", "מרשימת הקהילה"))
+                Column(Modifier.fillMaxWidth().padding(top = K.gap3)) {
+                    // The sheet's own gap above it, not a page section's.
+                    SectionHeader(T("From the community list", "מרשימת הקהילה"), top = 0.dp)
                     ListGroup(Modifier.animateContentSize(androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 500f)), inset = K.gap4 + 40.dp + K.gap3) {
                         for (x in suggested) row {
                             key(x.key) {
@@ -1218,7 +1278,7 @@ private fun AddSourceSheet(hub: Hub, onFile: () -> Unit, onClose: () -> Unit) {
                     }
                 }
             }
-            ListGroup {
+            ListGroup(Modifier.padding(top = K.gap3)) {
                 row {
                     ListRow(T("Add a bundle file", "הוספת קובץ חבילה"), leading = { Icon(Icons.Rounded.FolderOpen, null, tint = K.dim) },
                         onClick = { close { onClose(); onFile() } }, chevron = false)
@@ -1257,18 +1317,29 @@ internal fun AddSourcePopup(hub: Hub?, repo: String?, file: Pair<String, ByteArr
     val sourceKey = ready?.source?.key ?: repo?.let { Hub.Source.github(it) }
     val title = ready?.source?.name ?: if (failed != null) (repo ?: file?.first.orEmpty()) else T("Checking…", "בודקים…")
     val canAdd = ready != null && ready.blocked == null && !ready.already
+    // Cancel while the source is read, Close once nothing can be added. Add slides in beside Cancel when the source can be
+    // added, Cancel giving it half the row; the gap between them comes and goes with it.
+    val ended = failed != null || ready?.blocked != null || ready?.already == true
     Popup({ done(false) }, {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(K.gap2)) {
-            if (!canAdd) KavButton(T("Close", "סגירה"), { done(false) }, Modifier.weight(1f), style = ButtonStyle.Secondary)
-            else {
-                KavButton(T("Cancel", "ביטול"), { done(false) }, Modifier.weight(1f), style = ButtonStyle.Secondary)
-                KavButton(T("Add", "הוספה"), {
-                    busy = true
-                    scope.launch {
-                        io { h!!.add(ready!!) }.onSuccess { ExtUi.changed(); done(true) }.onFailure { toast(ctx, failure(it)) }
-                        busy = false
-                    }
-                }, Modifier.weight(1f), busy = busy, enabled = !busy)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val half = (maxWidth - K.gap2) / 2
+            Row(Modifier.fillMaxWidth()) {
+                KavButton(if (ended) T("Close", "סגירה") else T("Cancel", "ביטול"), { done(false) }, Modifier.weight(1f), style = ButtonStyle.Secondary)
+                androidx.compose.animation.AnimatedVisibility(
+                    canAdd,
+                    enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220, delayMillis = 60)) +
+                        androidx.compose.animation.expandHorizontally(androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 500f)),
+                    exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150)) +
+                        androidx.compose.animation.shrinkHorizontally(androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 500f)),
+                ) {
+                    KavButton(T("Add", "הוספה"), {
+                        busy = true
+                        scope.launch {
+                            io { h!!.add(ready!!) }.onSuccess { ExtUi.changed(); done(true) }.onFailure { toast(ctx, failure(it)) }
+                            busy = false
+                        }
+                    }, Modifier.padding(start = K.gap2).width(half), busy = busy, enabled = !busy)
+                }
             }
         }
     }) {
@@ -1276,7 +1347,8 @@ internal fun AddSourcePopup(hub: Hub?, repo: String?, file: Pair<String, ByteArr
             {
                 Box(contentAlignment = Alignment.Center) {
                     SourceAvatar(imageOf(h, sourceKey), title, 72.dp, kav = sourceKey?.let(ExtApp::kavMade) == true, bytes = ready?.bundle?.icon)
-                    if (p == null && failed == null) Spinner(80.dp, track = androidx.compose.ui.graphics.Color.Transparent, arc = K.accent)
+                    // Around the tile, 4 dp out, its corners SourceAvatar's quarter of 72 dp plus those 4.
+                    if (p == null && failed == null) Spinner(80.dp, track = androidx.compose.ui.graphics.Color.Transparent, arc = K.accent, corner = 22.dp)
                 }
             },
             title,

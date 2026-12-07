@@ -89,6 +89,9 @@ object Looks {
         val looks: Map<String, Colours> = java.util.Collections.unmodifiableMap(LinkedHashMap(looks))
         val map: Map<String, MapTone> = java.util.Collections.unmodifiableMap(LinkedHashMap(map))
 
+        // A font pack: a font and nothing else. It's applied apart from the themes, over whichever one is (Themes).
+        val fontOnly get() = font != null && looks.isEmpty() && badges == null && corners == null && outline == null && map.isEmpty() && skin == null
+
         // The colours for a look, or null for Kav's own: a look the theme leaves out, or while a protected surface shows.
         fun colours(look: String, protectedShown: Boolean): Colours? = if (protectedShown) null else looks[look]
 
@@ -216,13 +219,24 @@ object Looks {
 // anything else it brings (settings, parts, hooks, pages, its code) runs, as an extension's does. Applying one switches
 // every other theme off; Kav's own look switches them all off. An extension's look ("Use this look") is the same single
 // choice, so choosing it switches the applied theme off too.
+//
+// A theme of a font alone is a font pack (Looks.Theme.fontOnly): applied the same way but apart from the rest, one font
+// pack at a time over whichever theme is applied (Screens.font). Applying a theme leaves the font pack on, and the
+// other way round.
 object Themes {
     const val KIND = "theme"
 
-    // The theme applied now: the one switched on (at most one, by the rule below).
-    fun applied(installed: List<Registry.Installed>): Registry.Installed? = installed.firstOrNull { it.manifest.isTheme && it.enabled }
+    fun isFontPack(i: Registry.Installed): Boolean = i.manifest.isTheme && runCatching { Looks.of(i.manifest, i.identity)?.fontOnly }.getOrNull() == true
 
-    // The themes to switch off when identity is applied (null: Kav's own look), so only it is on.
-    fun toSwitchOff(installed: List<Registry.Installed>, identity: String?): List<String> =
-        installed.filter { it.manifest.isTheme && it.enabled && it.identity != identity }.map { it.identity }
+    // The theme applied now: the one switched on (at most one, by the rule below).
+    fun applied(installed: List<Registry.Installed>): Registry.Installed? = installed.firstOrNull { it.manifest.isTheme && it.enabled && !isFontPack(it) }
+
+    // The font pack applied now, likewise.
+    fun appliedFont(installed: List<Registry.Installed>): Registry.Installed? = installed.firstOrNull { it.enabled && isFontPack(it) }
+
+    // The themes to switch off when identity is applied, so only it is on: of its own kind, a theme's other themes or a
+    // font pack's other font packs. With null, Kav's own look (fonts false) or Kav's own font (fonts true).
+    fun toSwitchOff(installed: List<Registry.Installed>, identity: String?,
+        fonts: Boolean = installed.firstOrNull { it.identity == identity }?.let(::isFontPack) == true): List<String> =
+        installed.filter { it.manifest.isTheme && it.enabled && it.identity != identity && isFontPack(it) == fonts }.map { it.identity }
 }

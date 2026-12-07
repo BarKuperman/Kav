@@ -216,6 +216,10 @@ from extensions (Settings › Look, once a theme is installed, and Settings › 
 applies one at a time: applying one takes any other off, and "Kav" goes back to Kav's own look. Sources host themes
 as they host extensions, in the same bundle or a bundle of their own, and the community list takes them the same way.
 
+A theme whose `theme` sets only a `font` is a font pack. Kav lists font packs apart, under Font, and applies one at a
+time on top of whichever theme is applied: applying a theme leaves the font pack on, and the other way round, and
+"Open Sans" goes back to Kav's own font. Older Kav applies a font pack as any other theme.
+
 ```json
 {
   "format": 1, "kind": "theme", "minKav": 48, "api": 5,
@@ -246,7 +250,7 @@ without a setting simply happens while it is applied, and stops when another the
 | `accent` (in a look) | buttons, chosen chips, switches and links | the rider's own color |
 | `lineBadges` | bus line badges: `"kav"` (Kav's plate in the operator's color) or `"strip"` (a gray plate over a strip of it) | the rider's own choice |
 | `corners` | whole dp: `card` 0 to 32 (Kav's 22), `sheet` 0 to 40 (28), `tile` 0 to 24 (12), `badge` 0 to 16 (8), `control` 0 to 24 (Kav's are round at the ends: buttons, chips, segmented controls, switches, icon buttons, fields, and the buttons that float over the map) | Kav's own corner |
-| `font` | the path of a `.ttf` or `.otf` file in the theme's own folder, at most three folders deep (`"fonts/Sea.ttf"`), for all of Kav's text | Kav's own type |
+| `font` | the path of a `.ttf` or `.otf` file in the theme's own folder, at most three folders deep (`"fonts/Sea.ttf"`), for all of Kav's text | Kav's own font, Open Sans, or the font pack's |
 | `map` | for any of `dark`, `oled` and `light`: Kav's own map drawn in two colors, `ground` (the land) and `ink` (the town names), with every road, building and name in a shade between them, and `water` in its own color if you give one | that look's map stays Kav's |
 | `outline` | how cards and controls are edged: `"kav"` (Kav's own hairline round cards), `"line"` (one solid line), `"double"` (two thin lines round cards, one round controls), `"sketch"` (drawn by hand) or `"bevel"` (a raised edge lit from above, and a gloss on controls) | Kav's own |
 | `skin` | pictures Kav draws some of its parts with, each a PNG stretched by nine slices: see **Skins** below | Kav's own parts |

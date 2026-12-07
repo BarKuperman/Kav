@@ -532,9 +532,9 @@ fun ListRow(
 // A section's header, the one look for every section title (InfoHeader's too): lined up with its rows' text, well above
 // its card and close over it, so it sits with the card it names, with an action at its end where it has one.
 @Composable
-fun SectionHeader(text: String, modifier: Modifier = Modifier, action: String? = null, onAction: (() -> Unit)? = null) {
+fun SectionHeader(text: String, modifier: Modifier = Modifier, action: String? = null, onAction: (() -> Unit)? = null, top: Dp = K.gap6) {
     Row(
-        modifier.fillMaxWidth().padding(start = K.gap4, end = K.gap2, top = K.gap6, bottom = K.gap2),
+        modifier.fillMaxWidth().padding(start = K.gap4, end = K.gap2, top = top, bottom = K.gap2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, style = K.type.header, modifier = Modifier.weight(1f))

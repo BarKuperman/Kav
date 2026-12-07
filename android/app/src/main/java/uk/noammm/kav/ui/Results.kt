@@ -505,6 +505,35 @@ internal fun PlatformTag(platform: String) {
     }
 }
 
+// A late train beside its platform: its timetable time struck and the time it leaves now ("7:50 7:54 PM"), the day's
+// half said once. Nothing to add up: "4 min late" under a "10 min" was read as 4 more. Laid out left to right in Hebrew
+// too: two times alone (a 24-hour clock) would otherwise swap places with the language.
+@Composable
+internal fun LateTag(late: Int, rtUtc: Long, staticUtc: Long) {
+    val clock = clockFormat()
+    val at = clock.format(Date(rtUtc * 1000))
+    val was = clock.format(Date(staticUtc * 1000))
+    val half = at.substringAfterLast(' ', "").takeIf { it.isNotEmpty() && was.endsWith(" $it") }
+    Row(
+        Modifier.panel(K.rBadge)
+            .padding(horizontal = 6.dp, vertical = 2.dp)
+            .clearAndSetSemantics { contentDescription = lateLabel(late) + ", " + at },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            buildAnnotatedString {
+                withStyle(SpanStyle(color = K.muted, textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)) {
+                    append(if (half != null) was.removeSuffix(" $half") else was)
+                }
+                append(" ")
+                withStyle(SpanStyle(color = K.critical)) { append(at) }
+            },
+            fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+            style = androidx.compose.material3.LocalTextStyle.current.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
+        )
+    }
+}
+
 // One badge per ride: every line that can take it, "90 / 29 / 27".
 @Composable
 private fun RouteChoices(ride: Transit.Leg, r: Transit.Resolved) {

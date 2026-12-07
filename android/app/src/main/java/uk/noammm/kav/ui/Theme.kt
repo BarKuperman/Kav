@@ -90,9 +90,9 @@ object K {
     // A floating control's corner, given half its height: round ends, or a theme's control corner.
     fun pill(half: Dp) = corners?.get("control")?.dp ?: half
 
-    // A theme's font and how it outlines cards and controls (Looks.OUTLINES), while one sets them (applyTheme); null is
-    // Kav's own type and outlines.
-    var font by mutableStateOf<androidx.compose.ui.text.font.FontFamily?>(null)
+    // The font text is drawn in: a font pack's or a theme's while one sets it (applyTheme), else Kav's own, Open Sans.
+    // How a theme outlines cards and controls (Looks.OUTLINES); null is Kav's own outlines.
+    var font by mutableStateOf<androidx.compose.ui.text.font.FontFamily?>(OpenSans)
         private set
     var outline by mutableStateOf<String?>(null)
         private set
@@ -147,7 +147,7 @@ object K {
         themeAccent = ExtLook.accentFor(chosen)
         themeBadges = ExtLook.badges()
         corners = ExtLook.corners()
-        font = ExtLook.font()
+        font = ExtLook.font() ?: OpenSans
         outline = ExtLook.outline()
         mapTone = ExtLook.mapTone(chosen)
         skin = ExtLook.skin()
@@ -442,3 +442,9 @@ fun KavTheme(content: @Composable () -> Unit) {
         content = { MapInkFollower(); ThemeFade(content) },
     )
 }
+
+// Kav's own type, Open Sans (SIL Open Font License, its copyright and license in the file), with its own Hebrew letters:
+// one variable file, drawn at each weight Kav uses. Text a theme or font pack sets no font for is drawn in it.
+val OpenSans = androidx.compose.ui.text.font.FontFamily(
+    listOf(400, 500, 600, 700).map { androidx.compose.ui.text.font.Font(uk.noammm.kav.R.font.open_sans, androidx.compose.ui.text.font.FontWeight(it)) },
+)

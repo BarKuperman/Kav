@@ -31,10 +31,10 @@ import uk.noammm.kav.Prefs
 @Composable
 fun OnboardingScreen(model: KavModel, onDone: () -> Unit) {
     val ctx = LocalContext.current
-    // Only what Kav can't guess: a welcome that asks for the location (the language is a chip on it), the look, whether
-    // the map is kept on the phone, and paying, which asks for its own permissions and so comes last. Everything else
-    // starts at Kav's own settings and is in Settings.
-    val steps = listOf(SetupPart.WELCOME, SetupPart.LOOK, SetupPart.MAP, SetupPart.PAYING)
+    // Only what Kav can't guess: a welcome that asks for the location (the language is a chip on it), the look, and more
+    // settings: whether the map is kept on the phone, and paying, which asks for its own permissions and so comes last.
+    // Everything else starts at Kav's own settings and is in Settings.
+    val steps = listOf(SetupPart.WELCOME, SetupPart.LOOK, SetupPart.MORE)
     var page by rememberSaveable { mutableIntStateOf(0) }
     val shot = androidx.compose.ui.graphics.rememberGraphicsLayer()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -61,12 +61,12 @@ fun OnboardingScreen(model: KavModel, onDone: () -> Unit) {
     LaunchedEffect(page) { logo.goTo(page) }
     // Kept on the phone unless the rider says otherwise; nothing of it comes before the answer.
     var keepMap by rememberSaveable { mutableStateOf(uk.noammm.kav.data.MapFile.keep ?: true) }
-    // Leaving the look's step keeps the look picked there, and leaving the map's its answer, which starts the map
+    // Leaving the look's step keeps the look picked there, and leaving the last its map answer, which starts the map
     // coming or not.
     fun leave() {
         when (steps.getOrNull(page)) {
             SetupPart.LOOK -> Prefs.lookPicked(ctx)
-            SetupPart.MAP -> keepMap(ctx, keepMap)
+            SetupPart.MORE -> keepMap(ctx, keepMap)
             else -> {}
         }
     }
@@ -117,16 +117,16 @@ fun OnboardingScreen(model: KavModel, onDone: () -> Unit) {
                 // The preview is the step: the look and the color under it show on it, so nothing needs saying. The glass is in
                 // Settings' Look.
                 SetupPart.LOOK -> SetupStep(T("Look", "מראה"), logo, p, button = button) { look() }
-                // The one choice, as in Settings' Map, where the Paying step has its switch. No picture of the map over
-                // it: on a new phone nothing of the map is there yet, and the step would open on an empty box.
-                SetupPart.MAP -> SetupStep(T("Map", "מפה"), logo, p, button = button) {
+                // The map's one choice, as in Settings' Map, then paying with Rav-Pass and its permissions, through the
+                // same popup as Settings (Root hosts it), each under its name. No picture of the map: on a new phone
+                // nothing of the map is there yet, and the step would open on an empty box.
+                SetupPart.MORE -> SetupStep(T("More settings", "הגדרות נוספות"), logo, p, button = button) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = K.gap3)) {
-                        ListGroup(Modifier.padding(top = K.gap6)) { row { KeepMapRow(keepMap) { keepMap = it } } }
+                        SectionHeader(T("Map", "מפה"), top = K.gap3)
+                        ListGroup { row { KeepMapRow(keepMap) { keepMap = it } } }
+                        SectionHeader(T("Paying", "תשלום"))
+                        PayingSetup()
                     }
-                }
-                // Paying with Rav-Pass and its permissions, through the same popup as Settings (Root hosts it).
-                SetupPart.PAYING -> SetupStep(T("Paying", "תשלום"), logo, p, button = button) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = K.gap3)) { PayingSetup() }
                 }
             }
         }
@@ -135,7 +135,7 @@ fun OnboardingScreen(model: KavModel, onDone: () -> Unit) {
 }
 
 // The parts of setup, in their order.
-private enum class SetupPart { WELCOME, LOOK, MAP, PAYING }
+private enum class SetupPart { WELCOME, LOOK, MORE }
 
 // Kav's icon, a welcome, and Let's get started in the same place as every step's button.
 // A fresh install starts in Hebrew; the chip at the top shows the language and opens the choice in a sheet. The clock

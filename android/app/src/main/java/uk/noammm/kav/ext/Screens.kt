@@ -4,7 +4,7 @@ import org.json.JSONObject
 import java.io.File
 
 // What the rider chose an extension for on Kav's own screens, in its own versioned file beside the selections
-// (PLAN.md section 2, Selections store): the Home body, the one pinned tab, and the theme. Each is the rider's explicit
+// (PLAN.md section 2, Selections store): the Home body, the one pinned tab, the theme and the font pack. Each is the rider's explicit
 // choice; an extension can't make it. A choice whose extension isn't there (off, uninstalled, blocked, safe mode) stays
 // a choice and shows as unavailable: Home shows Kav's own with a line saying why, the tab steps out of the bar, and Kav
 // draws in its own look. None of them ever turns into another extension's.
@@ -30,6 +30,9 @@ object Screens {
         private set
     @Volatile var theme: Theme? = null
         private set
+    // The font pack (Themes), kept as a theme is: drawn over the theme's own font.
+    @Volatile var font: Theme? = null
+        private set
     @Volatile private var file: File? = null
 
     fun open(dir: File) {
@@ -44,28 +47,34 @@ object Screens {
                 val t = it.getJSONObject("title")
                 Tab(it.getString("identity"), it.getString("page"), t.getString("en") to t.optString("he"), it.getString("name"))
             }
-            theme = o.optJSONObject("theme")?.let {
+            fun kept(it: JSONObject): Theme {
                 val t = it.getJSONObject("theme")
                 val r = Looks.resolve(t, it.getString("identity"), it.getString("name"))
-                Theme(it.getString("identity"), it.getString("sha256"), it.getString("name"), Looks.read(t), r?.badges, r?.corners, r?.font, r?.outline,
+                return Theme(it.getString("identity"), it.getString("sha256"), it.getString("name"), Looks.read(t), r?.badges, r?.corners, r?.font, r?.outline,
                     Looks.readMap(t), r?.skin)
             }
+            theme = o.optJSONObject("theme")?.let(::kept)
+            font = o.optJSONObject("font")?.let(::kept)
+            // A font pack chosen as the theme, before Kav kept them apart (5.3 and older), is the font pack.
+            if (font == null && theme?.resolved()?.fontOnly == true) { font = theme; theme = null }
         }
     }
 
     // Tests only: forgotten in memory, the file left alone.
-    internal fun forget() { home = null; tab = null; theme = null; file = null }
+    internal fun forget() { home = null; tab = null; theme = null; font = null; file = null }
 
     @Synchronized fun chooseHome(dir: File, h: Home?) { home = h; save(dir) }
     @Synchronized fun chooseTab(dir: File, t: Tab?) { tab = t; save(dir) }
     @Synchronized fun chooseTheme(dir: File, t: Theme?) { theme = t; save(dir) }
+    @Synchronized fun chooseFont(dir: File, t: Theme?) { font = t; save(dir) }
 
-    // One extension's Home, tab and theme, no longer chosen (it was uninstalled). Nothing written when none was its.
+    // One extension's Home, tab, theme and font pack, no longer chosen (it was uninstalled). Nothing written when none was its.
     @Synchronized fun drop(dir: File, identity: String) {
-        if (home?.identity != identity && tab?.identity != identity && theme?.identity != identity) return
+        if (home?.identity != identity && tab?.identity != identity && theme?.identity != identity && font?.identity != identity) return
         if (home?.identity == identity) home = null
         if (tab?.identity == identity) tab = null
         if (theme?.identity == identity) theme = null
+        if (font?.identity == identity) font = null
         save(dir)
     }
 
@@ -75,10 +84,9 @@ object Screens {
         home?.let { o.put("home", JSONObject().put("identity", it.identity).put("name", it.name)) }
         tab?.let { o.put("tab", JSONObject().put("identity", it.identity).put("page", it.page).put("name", it.name)
             .put("title", JSONObject().put("en", it.title.first).put("he", it.title.second))) }
-        theme?.let {
-            o.put("theme", JSONObject().put("identity", it.identity).put("sha256", it.sha256).put("name", it.name)
-                .put("theme", it.resolved().json()))
-        }
+        fun kept(t: Theme) = JSONObject().put("identity", t.identity).put("sha256", t.sha256).put("name", t.name).put("theme", t.resolved().json())
+        theme?.let { o.put("theme", kept(it)) }
+        font?.let { o.put("font", kept(it)) }
         Files.replace(f, o.toString().toByteArray())
     }
 

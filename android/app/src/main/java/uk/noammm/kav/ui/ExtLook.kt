@@ -20,8 +20,8 @@ import uk.noammm.kav.ext.PageHost
 import uk.noammm.kav.ext.SafeMode
 import uk.noammm.kav.ext.Screens
 
-// What Kav's own screens read of the rider's extension choices (ext/Screens.kt): the theme in force, the pinned tab and
-// the Home body. Only ExtApp.start fills them, and only when the extensions folder exists, so with nothing installed
+// What Kav's own screens read of the rider's extension choices (ext/Screens.kt): the theme and font pack in force, the
+// pinned tab and the Home body. Only ExtApp.start fills them, and only when the extensions folder exists, so with nothing installed
 // every screen reads null and does exactly what it did before (PLAN.md section 4: zero added work). In safe mode none
 // is filled: Kav's look, Kav's Home, four tabs.
 object ExtShown {
@@ -47,7 +47,7 @@ object ExtShown {
         if (SafeMode.active) return
         ExtLook.root = ExtApp.dir(ctx)
         publish()
-        if (Screens.tab == null && Screens.theme == null) return
+        if (Screens.tab == null && Screens.theme == null && Screens.font == null) return
         val app = ctx.applicationContext
         Thread({ runCatching { refresh(app) } }, "kav-ext-screens").start()
     }
@@ -60,25 +60,28 @@ object ExtShown {
         val t = Screens.tab?.let { Tab(it.identity, it.page, it.title) }
         val h = Screens.home?.let { Home(it.identity, it.name) }
         val look = Screens.theme
+        val font = Screens.font
         val s = uk.noammm.kav.ext.Slots.Picks.on
-        anyChosen = Screens.tab != null || Screens.home != null || look != null || s.isNotEmpty()
-        onMain { tab = t; home = h; slots = s; ExtLook.set(look) }
+        anyChosen = Screens.tab != null || Screens.home != null || look != null || font != null || s.isNotEmpty()
+        onMain { tab = t; home = h; slots = s; ExtLook.set(look, font) }
     }
 
-    // Each choice checked against the registry: a tab or theme whose extension is off or gone steps out, and comes back
-    // when it's on again; a theme updated since it was chosen takes the new release's colours. The Home body says for
-    // itself why it isn't there (ExtHome).
+    // Each choice checked against the registry: a tab, theme or font pack whose extension is off or gone steps out, and
+    // comes back when it's on again; a theme updated since it was chosen takes the new release's colours. The Home body
+    // says for itself why it isn't there (ExtHome).
     fun refresh(ctx: Context) {
         if (SafeMode.active) return
         val hub = ExtApp.hub(ctx)
         fun on(identity: String) = hub.registry.get(identity)?.takeIf { hub.active(it) }
         val t = Screens.tab?.takeIf { p -> on(p.identity)?.let { Screens.tabOf(it, p.page) } != null }
             ?.let { Tab(it.identity, it.page, it.title) }
-        val look = Screens.theme?.let { p ->
-            val i = on(p.identity) ?: return@let null
-            if (i.sha256 == p.sha256) p else Screens.themeOf(i)
+        fun current(p: Screens.Theme?) = p?.let {
+            val i = on(it.identity) ?: return@let null
+            if (i.sha256 == it.sha256) it else Screens.themeOf(i)
         }
-        onMain { tab = t; ExtLook.set(look) }
+        val look = current(Screens.theme)
+        val font = current(Screens.font)
+        onMain { tab = t; ExtLook.set(look, font) }
     }
 
     private fun onMain(block: () -> Unit) { if (Looper.myLooper() == Looper.getMainLooper()) block() else main.post(block) }
@@ -89,6 +92,8 @@ object ExtShown {
 // K reads its palette here (Theme.kt, applyTheme).
 object ExtLook {
     @Volatile private var theme: Looks.Theme? = null
+    // The font pack in force (Screens.font), whose font is drawn over the theme's.
+    @Volatile private var pack: Looks.Theme? = null
     @Volatile private var palettes: Map<String, Palette> = emptyMap()
     @Volatile private var font: FontFamily? = null
     @Volatile private var skin: Skin? = null
@@ -103,8 +108,9 @@ object ExtLook {
     fun accentFor(look: Look): Color? = theme?.colours(look.name.lowercase(), protectedShown = holds > 0)?.get("accent")?.let(::Color)
     fun badges(): LineBadgeAppearance? = theme?.takeIf { holds == 0 }?.badges?.let { if (it == "strip") LineBadgeAppearance.STRIP else LineBadgeAppearance.KAV }
     fun corners(): Looks.Corners? = theme?.takeIf { holds == 0 }?.corners
-    // Its font and its outlines (Looks.OUTLINES, "kav" being Kav's own), or null for Kav's own, likewise.
-    fun font(): FontFamily? = font?.takeIf { theme != null && holds == 0 }
+    // The font pack's font or the theme's, and the theme's outlines (Looks.OUTLINES, "kav" being Kav's own), or null for
+    // Kav's own, likewise.
+    fun font(): FontFamily? = font?.takeIf { (theme != null || pack != null) && holds == 0 }
     fun outline(): String? = theme?.takeIf { holds == 0 }?.outline?.takeIf { it != "kav" }
     // The colors of Kav's own map in a look (MapFile.toned), or null for Kav's own map, likewise.
     fun mapTone(look: Look): Looks.MapTone? = theme?.takeIf { holds == 0 }?.map?.get(look.name.lowercase())
@@ -117,13 +123,15 @@ object ExtLook {
         return theme?.colours(key, protectedShown = holds > 0)?.let { palettes[key] } ?: palette(look)
     }
 
-    internal fun set(t: Screens.Theme?) {
-        if (t == null && theme == null) return
+    internal fun set(t: Screens.Theme?, f: Screens.Theme? = null) {
+        if (t == null && theme == null && f == null && pack == null) return
         val r = t?.resolved()
         palettes = r?.looks?.mapValues { (k, c) -> paletteOf(c, palette(Look.entries.first { it.name.lowercase() == k })) }.orEmpty()
         val d = root
-        font = if (t == null || d == null) null else r?.font?.let { fontOf(uk.noammm.kav.ext.Registry.packageDir(d, t.sha256), it) }
+        fun fontIn(s: Screens.Theme?) = if (s == null || d == null) null else s.resolved().font?.let { fontOf(uk.noammm.kav.ext.Registry.packageDir(d, s.sha256), it) }
+        font = fontIn(f) ?: fontIn(t)
         skin = if (t == null || d == null) null else r?.skin?.let { skinOf(uk.noammm.kav.ext.Registry.packageDir(d, t.sha256), it) }
+        pack = f?.resolved()
         theme = r
         K.applyTheme(K.look)
     }
@@ -191,7 +199,7 @@ object ExtLook {
     private fun hold(d: Int) {
         val before = holds > 0
         holds = (holds + d).coerceAtLeast(0)
-        if (theme != null && before != holds > 0) K.applyTheme(K.look)
+        if ((theme != null || pack != null) && before != holds > 0) K.applyTheme(K.look)
     }
 
     // On a protected surface: Kav's own look while it's shown. Costs nothing when no theme is chosen.

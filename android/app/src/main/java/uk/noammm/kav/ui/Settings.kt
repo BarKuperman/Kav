@@ -2317,6 +2317,11 @@ private fun Credits() {
                 ),
             )
             Absent(
+                T("Font", "גופן"),
+                T("Open Sans, by The Open Sans Project Authors (SIL Open Font License).",
+                    "‏Open Sans, מאת The Open Sans Project Authors ‏(SIL Open Font License)."),
+            )
+            Absent(
                 T("Buses", "אוטובוסים"),
                 T("The Ministry of Transport's file of the operators' buses, from data.gov.il.",
                     "קובץ ציי האוטובוסים של המפעילים, של משרד התחבורה, מdata.gov.il."),

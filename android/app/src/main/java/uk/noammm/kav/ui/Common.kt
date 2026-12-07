@@ -1322,16 +1322,33 @@ private fun NoPhoto(thumb: Dp, look: StopLook) {
     ) { Canvas(Modifier.size(thumb * .5f)) { streetGlyph(K.muted) } }
 }
 
-// A small turning arc, for something loading in its place.
+// A small turning arc, for something loading in its place. corner: around a rounded square, as an icon's tile is, the
+// arc running along its edge instead of a circle; the radius of its outer edge.
 @Composable
-internal fun Spinner(size: Dp, track: Color = K.surface4, arc: Color = K.accent) {
+internal fun Spinner(size: Dp, track: Color = K.surface4, arc: Color = K.accent, corner: Dp? = null) {
     val turn by rememberInfiniteTransition(label = "spinner").animateFloat(
         0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "turn",
     )
     Canvas(Modifier.size(size)) {
         val w = 2.5.dp.toPx()
         val box = Size(this.size.width - w, this.size.height - w)
-        drawArc(track, 0f, 360f, false, Offset(w / 2, w / 2), box, style = Stroke(w))
-        drawArc(arc, turn, 100f, false, Offset(w / 2, w / 2), box, style = Stroke(w, cap = StrokeCap.Round))
+        if (corner == null) {
+            drawArc(track, 0f, 360f, false, Offset(w / 2, w / 2), box, style = Stroke(w))
+            drawArc(arc, turn, 100f, false, Offset(w / 2, w / 2), box, style = Stroke(w, cap = StrokeCap.Round))
+            return@Canvas
+        }
+        val edge = androidx.compose.ui.graphics.Path().apply {
+            addRoundRect(androidx.compose.ui.geometry.RoundRect(androidx.compose.ui.geometry.Rect(Offset(w / 2, w / 2), box),
+                androidx.compose.ui.geometry.CornerRadius(corner.toPx() - w / 2)))
+        }
+        drawPath(edge, track, style = Stroke(w))
+        // The same share of the way round as the circle's arc, wrapping past where the edge starts.
+        val m = androidx.compose.ui.graphics.PathMeasure().apply { setPath(edge, false) }
+        val from = turn / 360f * m.length
+        val to = from + m.length * 100f / 360f
+        val piece = androidx.compose.ui.graphics.Path()
+        m.getSegment(from, minOf(to, m.length), piece, true)
+        if (to > m.length) m.getSegment(0f, to - m.length, piece, true)
+        drawPath(piece, arc, style = Stroke(w, cap = StrokeCap.Round))
     }
 }

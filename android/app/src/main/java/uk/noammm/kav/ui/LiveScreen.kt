@@ -111,6 +111,11 @@ private val LIVE_LIST = 260.dp
 private const val LIVE_MOTION_MS = 450
 // How long the rest of the vehicles take to fade as one is picked: gone before the camera's move has gone far.
 private const val OTHERS_OUT_MS = 120
+// The one that was open fading out on its own (LiveMap's leaving): the map's own fade of a mark's alpha (TileMap's
+// Flight: REGROUP_MS when only it changes, GLIDE_MS when it moves too) and a little after, and the alpha it fades to,
+// just above where vehicleGeometry leaves a mark out.
+private const val LEAVE_MS = 900L
+private const val LEAVE_ALPHA = .02f
 private val liveMotion = tween<Float>(LIVE_MOTION_MS, easing = FastOutSlowInEasing)
 
 internal fun liveSnapshotFresh(saved: Long, now: Long) = saved > 0 && now - saved in 0L..15L
@@ -1013,8 +1018,18 @@ private fun LiveMap(
         tween(if (pick != null) OTHERS_OUT_MS else 240), label = "liveVehicles")
     val othersBack by remember { derivedStateOf { othersShown.value >= 1f } }
     val othersGone by remember { derivedStateOf { othersShown.value <= 0f } }
+    // The one that was open, held on its own while the rest come back (kept), as Stops is picked before any of them
+    // shows: handed to the rest, drawn at no opacity yet, it went in one frame. It fades out where it is instead, drawn
+    // alone at an alpha of almost none, which the map steps it down to, and is let go once that's done.
+    val held = keptLiveVehicle(keep, chosen, look?.tripId, coming || (pick == null && wanted && !othersBack))
+    val heldBefore = remember { arrayOfNulls<Long>(1) }
+    var leaving by remember { mutableStateOf<Long?>(null) }
+    if (wanted || pick != null) { if (leaving != null) leaving = null }
+    else if (held == null && heldBefore[0] != null && othersGone) leaving = heldBefore[0]
+    heldBefore[0] = held
+    LaunchedEffect(leaving) { if (leaving != null) { delay(LEAVE_MS); leaving = null } }
     // Filtering to Stops changes opacity only. Keep the grouped marks in place for the return fade.
-    val alone = !wanted && othersGone && (pick != null || coming)
+    val alone = !wanted && othersGone && (pick != null || coming || leaving != null)
     SideEffect { if (alone) othersTaken = false; if (pick == null) solid = null }
     // The camera goes back to where it was as a vehicle's card closes (TileMap's away), so the rest are grouped again
     // for the zoom they had then from that moment: the picked line's is still the last one told when they return.
@@ -1055,10 +1070,9 @@ private fun LiveMap(
     }
     // Rebuild when positions, selection or displayed colours change; ticking ages alone need no source upload.
     val density = LocalDensity.current
-    val lookTrip = look?.tripId
     val second = System.currentTimeMillis() / 1000
     // The one that was picked stays as it is until the rest are back around it, or it would fade in again with them.
-    val kept = keptLiveVehicle(keep, chosen, lookTrip, coming || (pick == null && wanted && !othersBack))
+    val kept = held ?: leaving
     val drawnVehicles = if (alone) vehicles.filter { it.tripId == kept } else vehicles
     val freshness = remember(drawnVehicles, second) {
         drawnVehicles.map { if (it.arrival.vehicleStatus == 2) Freshness.ESTIMATED else freshnessOf(it.arrival.sampleUtc, second) }
@@ -1067,11 +1081,12 @@ private fun LiveMap(
     val distances = remember { HashMap<Long, Double>() }
     // Keyed on the vehicles drawn, not on the switch: sent again as the fade began, the map placed their marks anew and
     // most of them blinked out instead of fading.
-    val moving = remember(drawnVehicles, kept, density, freshness, MapInk.icons, mapZoom) {
+    val moving = remember(drawnVehicles, kept, leaving, density, freshness, MapInk.icons, mapZoom) {
         val ordered = drawnVehicles.sortedWith(compareByDescending<Tracked> { v ->
             distances.getOrPut(v.tripId) { metres(center.first, center.second, v.arrival.lat, v.arrival.lon) }
         }.thenBy { it.tripId })
-        val g = vehicleGeometry(ordered.map { it.arrival to modeOf(it.routeType) }, density, fade = { a -> if (a.tripId == kept) 0 else FOCUS_OUT })
+        val g = vehicleGeometry(ordered.map { it.arrival to modeOf(it.routeType) }, density,
+            alpha = { a -> if (a.tripId == leaving) LEAVE_ALPHA else 1f }, fade = { a -> if (a.tripId == kept) 0 else FOCUS_OUT })
         val images = HashMap<String, androidx.compose.ui.graphics.ImageBitmap>()
         // Placement matches by image key and position. Neighbouring buses must not borrow each other's identity. The look
         // is in the name too: the map kept drawing an image added again under the same name, so a bus whose report went

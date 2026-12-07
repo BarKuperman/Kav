@@ -519,7 +519,7 @@ internal object PayMode {
 // The switch, in Settings and in setup. Turned on with something missing since: Action required, still on, so tapping it
 // turns paying off; the row under it (and Home's Pay row) opens the setup popup for what's missing.
 @Composable
-internal fun PayModeSwitch() = ListGroup(Modifier.padding(top = K.gap6)) {
+internal fun PayModeSwitch() = ListGroup {
     row { PayModeRow() }
     if (PayMode.lost.isNotEmpty()) row { ListRow(T("Set up paying again", "הגדרת התשלום מחדש"), onClick = { PaySetup.show() }) }
 }
