@@ -93,6 +93,14 @@ fun main() {
     val two = listOf(Live("20", "דרום", lastAt + 25 * 60), Live("20", "דרום", lastAt + 2 * 60))
     check("closest live time wins", LastRide.liveLast(two, setOf("20"), emptySet(), lastAt, 30 * 60) == lastAt + 2 * 60)
 
+    // ahead: after the ride's timetable time a warning is said only while its live time is still to come.
+    check("before its time, with no live time", LastRide.ahead(lastAt, null, lastAt - 60))
+    check("at its time", LastRide.ahead(lastAt, null, lastAt))
+    check("an alert made nine minutes after it: nothing to say", !LastRide.ahead(lastAt, null, lastAt + 9 * 60))
+    check("running late and still to come", LastRide.ahead(lastAt, lastAt + 12 * 60, lastAt + 9 * 60))
+    check("its live time gone by too", !LastRide.ahead(lastAt, lastAt + 5 * 60, lastAt + 9 * 60))
+    check("before its time it is said as before, whatever the live time", LastRide.ahead(lastAt, lastAt - 4 * 60, lastAt - 2 * 60))
+
     // approach: a wake far off is aimed at in steps (4/7 of the way), a near one exactly.
     check("near wake is exact", LastRide.approach(base + 100, base) == base + 100)
     check("far wake is a step", LastRide.approach(base + 7000, base) == base + 4000)

@@ -123,6 +123,11 @@ object LastBus {
         // One that says when to leave for the last ride no later than it would warn of it only does that (LeaveNow).
         val alerts = Prefs.lineAlerts(ctx)
             .filter { it.kind == LineAlert.Kind.LAST && LastRide.warnsFirst(it.leaveNow, it.walkMin, it.warnMin) }
+        // Deleted, or changed so that it no longer warns. A warning that is up stays up through a rerun (Kav opened, an
+        // alert saved, another alert's wake), until its ride's time passes, a swipe, or its time to leave comes (left).
+        runCatching { ctx.getSystemService(android.app.NotificationManager::class.java).activeNotifications }.getOrNull().orEmpty()
+            .filter { it.tag == TAG && alerts.none { a -> notificationId(a) == it.id } }
+            .forEach { nm.cancel(TAG, it.id) }
         if (alerts.isEmpty()) {
             schedule(ctx, null)
             return
@@ -145,10 +150,6 @@ object LastBus {
         )
         schedule(ctx, plan.wakeAt?.let { LastRide.approach(it, now) })
         val due = dues.filter { it.a.id in plan.fire }
-        // Deleted, finished or swiped away.
-        runCatching { ctx.getSystemService(android.app.NotificationManager::class.java).activeNotifications }.getOrNull().orEmpty()
-            .filter { it.tag == TAG && due.none { d -> notificationId(d.a) == it.id } }
-            .forEach { nm.cancel(TAG, it.id) }
         for (d in due) {
             // Fired: quiet until its bus's time passes, so a rerun, a boot or an update today does not warn twice.
             Prefs.quietAlert(ctx, d.a.id, d.at + GRACE)
@@ -162,6 +163,7 @@ object LastBus {
     // it and is not said after it, as after a swipe, and the wake is set for the next day's.
     internal fun left(ctx: Context, a: LineAlert, at: Long, net: Net?) {
         Prefs.quietAlert(ctx, a.id, at + GRACE)
+        NotificationManagerCompat.from(ctx).cancel(TAG, notificationId(a))
         run(ctx, net)
     }
 
@@ -188,6 +190,7 @@ object LastBus {
             }
             LastRide.liveLast(arrivals, a.lines.toSet(), a.toward.map { it.name }.toSet(), at, LIVE_MATCH)
         }.getOrNull()
+        if (!LastRide.ahead(at, live, now)) return
         val time = clock.format(Date(at * 1000))
         val text = if (live != null) T(
             "Live: the last one is expected at ${clock.format(Date(live * 1000))} (timetable: $time)",

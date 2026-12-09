@@ -98,4 +98,9 @@ object LastRide {
         }
         return best
     }
+
+    // Whether a warning still has a ride to warn of: its timetable time is ahead, or the live time the server has for
+    // it is. Past both, as for an alert made just after the day's last ride or a phone that held the wake back until
+    // then, nothing is said.
+    fun ahead(lastAt: Long, live: Long?, now: Long): Boolean = now <= lastAt || live != null && now <= live
 }
