@@ -1042,7 +1042,7 @@ fun DirectionsOnline(model: KavModel) {
                         )
                     }
                     // Israel Railways' own trains for the first route that takes the train.
-                    railPair(shown, resolved)?.takeIf { sort == Sort.RECOMMENDED }?.let { rail ->
+                    railPair(shown, resolved, timeType, departAt / 1000, settings.spare)?.takeIf { sort == Sort.RECOMMENDED }?.let { rail ->
                         item(key = "rail") {
                             val scope = rememberCoroutineScope()
                             // A train journey opens as a trip of its own, like any route, in the railway's name and colours.

@@ -59,15 +59,25 @@ import uk.noammm.kav.data.IsraelRail
 import uk.noammm.kav.data.KavLive
 import uk.noammm.kav.data.Transit
 import uk.noammm.kav.data.Net
+import uk.noammm.kav.data.PlanSettings
 import uk.noammm.kav.data.RailTrip
 import java.util.Date
 
-// The stations a route's trains take, as the railway numbers them: from the first train's to the last one's.
-internal class RailPair(val from: Int, val to: Int, val fromName: String, val toName: String, val at: Long)
+// The stations a route's trains take, as the railway numbers them: from the first train's to the last one's. And the
+// search they're for: way and asked, its Transit.TIME_* and time (0 for now); before, how long the route takes from
+// setting out to the first train's station; after, from the last train to the end; board, the time at the stop the
+// rider leaves before a train.
+internal class RailPair(
+    val from: Int, val to: Int, val fromName: String, val toName: String, val at: Long,
+    val way: Int = Transit.TIME_DEPARTURE, val asked: Long = 0, val before: Long = 0, val after: Long = 0, val board: Long = 0,
+)
 
 // For the first route of the list itself that takes the train, the stations Israel Railways can be asked about. A train
 // in the other sections, such as the bike taken along that most plans add, isn't a route the list suggests.
-internal fun railPair(trips: List<Transit.Itinerary>, r: Transit.Resolved): RailPair? {
+internal fun railPair(
+    trips: List<Transit.Itinerary>, r: Transit.Resolved, way: Int = Transit.TIME_DEPARTURE, asked: Long = 0,
+    spare: PlanSettings.Spare = PlanSettings.Spare.USUAL,
+): RailPair? {
     for (t in trips) {
         if (t.sectionId >= 0 && t.sectionId != Transit.SECTION_MAIN) continue
         val trains = t.rides.filter(r::isTrain)
@@ -76,9 +86,40 @@ internal fun railPair(trips: List<Transit.Itinerary>, r: Transit.Resolved): Rail
         val from = r.stop(first.fromStop)?.ministryCode()?.let(IsraelRail::stationOf) ?: continue
         val to = r.stop(last.toStop)?.ministryCode()?.let(IsraelRail::stationOf) ?: continue
         if (from == to) continue
-        return RailPair(from, to, r.stopName(first.fromStop).orEmpty(), r.stopName(last.toStop).orEmpty(), first.dep)
+        // At the station once the way to it is done, not counting the wait on the platform.
+        val there = t.legs.subList(0, t.legs.indexOf(first)).lastOrNull { it.kind != Transit.LegKind.WAIT }?.arr ?: first.dep
+        return RailPair(
+            from, to, r.stopName(first.fromStop).orEmpty(), r.stopName(last.toStop).orEmpty(), first.dep,
+            way, asked, (there - t.dep).coerceAtLeast(0), (t.arr - last.arr).coerceAtLeast(0), RAIL_BOARD.getValue(spare),
+        )
     }
     return null
+}
+
+// The time at the stop before a train, as Kav's server plans with it (server/live.py SPARE, the board slack), and the
+// least time it leaves to change trains (TRAIN_CHANGE), whatever the setting, but where the railway boards the next train
+// across the same platform island, its own change of two minutes (Tel Aviv HaHagana, Bat Yam to Lod).
+private val RAIL_BOARD = mapOf(PlanSettings.Spare.TIGHT to 0L, PlanSettings.Spare.USUAL to 30L, PlanSettings.Spare.RELAXED to 90L)
+private const val RAIL_CHANGE = 180L
+
+// The railway's trains for the search, five at most, in the order they leave. Leaving at a time, the first that can
+// still be caught from then: the way to the station and the time at the stop after it. Arriving by a time, the last
+// that get there by then with the way on from the station; when none does, the first of the day, and fits is false.
+// The last way tonight, from a little before the route's own train. A change Kav's planner wouldn't make is no train,
+// unless it's across the platform.
+internal class RailTrains(val trains: List<IsraelRail.Journey>, val fits: Boolean)
+
+internal fun railTrains(pair: RailPair, journeys: List<IsraelRail.Journey>, now: Long): RailTrains {
+    val asked = if (pair.asked > 0) pair.asked else now
+    val made = journeys.filter { j -> j.trains.zipWithNext().all { (a, b) -> b.samePlatform || b.dep - a.arr >= RAIL_CHANGE } }
+    return when (pair.way) {
+        Transit.TIME_ARRIVAL -> {
+            val inTime = made.filter { it.arr + pair.after <= asked }.takeLast(5)
+            if (inTime.isNotEmpty()) RailTrains(inTime, true) else RailTrains(made.take(5), false)
+        }
+        Transit.TIME_LAST -> RailTrains(made.filter { it.dep >= pair.at - 600 }.take(5), true)
+        else -> RailTrains(made.filter { it.dep >= asked + pair.before + pair.board }.take(5), true)
+    }
 }
 
 private sealed class RailAnswer {
@@ -102,7 +143,8 @@ internal fun RailCard(net: Net?, pair: RailPair, modifier: Modifier = Modifier, 
                 .fold({ RailAnswer.Found(it) }, { RailAnswer.Failed })
         }
     }
-    val soon = (answer as? RailAnswer.Found)?.journeys?.filter { it.dep >= pair.at - 600 }?.take(5)
+    val trains = (answer as? RailAnswer.Found)?.journeys?.let { railTrains(pair, it, System.currentTimeMillis() / 1000) }
+    val soon = trains?.trains
     val clock = clockFormat()
     Column(modifier.fillMaxWidth().panel(K.rCard).animateContentSize(spring(dampingRatio = 1f, stiffness = 500f))) {
         Row(
@@ -119,13 +161,17 @@ internal fun RailCard(net: Net?, pair: RailPair, modifier: Modifier = Modifier, 
             Spacer(Modifier.width(K.gap3))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(T("Israel Railways", "רכבת ישראל"), fontSize = 15.sp, color = K.text, fontWeight = FontWeight.SemiBold)
-                val next = soon?.firstOrNull()
+                // Arriving by a time, the one to take is the last that gets there.
+                val arriving = pair.way == Transit.TIME_ARRIVAL
+                val next = if (arriving) soon?.lastOrNull()?.takeIf { trains?.fits == true } else soon?.firstOrNull()
                 // Kav's own names for the two stations, as the stop names are set, whichever planner made the trip.
                 val from = stationName(net, pair.from).ifBlank { pair.fromName }
                 val to = stationName(net, pair.to).ifBlank { pair.toName }
                 // Opened or closed, the line under the title fades from one wording to the other as the card's size eases.
                 AnimatedContent(
-                    if (!open && next != null) T("Next train ${clock.format(Date(next.dep * 1000))}",
+                    if (!open && next != null && arriving) T("Last train in time ${clock.format(Date(next.dep * 1000))}",
+                        "הרכבת האחרונה שמגיעה בזמן ב־${clock.format(Date(next.dep * 1000))}")
+                    else if (!open && next != null) T("Next train ${clock.format(Date(next.dep * 1000))}",
                         "הרכבת הבאה ב־${clock.format(Date(next.dep * 1000))}")
                     else T("Trains from $from to $to", "רכבות מ־$from אל $to"),
                     transitionSpec = {
@@ -151,6 +197,7 @@ internal fun RailCard(net: Net?, pair: RailPair, modifier: Modifier = Modifier, 
                     null, RailAnswer.Asking -> Asking()
                     RailAnswer.Failed -> Chip(T("Couldn't reach Israel Railways · Try again", "לא הצלחנו להגיע לרכבת ישראל · נסו שוב"), false) { ask() }
                     is RailAnswer.Found -> {
+                        if (trains?.fits == false && !soon.isNullOrEmpty()) Note(T("No train gets there in time. The day's first trains:", "אף רכבת לא מגיעה בזמן. הרכבות הראשונות באותו יום:"))
                         if (soon.isNullOrEmpty()) Note(T("No more trains that day.", "אין עוד רכבות באותו יום."))
                         // Each train set against the whole day's, not just the few shown.
                         val wait = remember(a) { betterToWait(a.journeys) }
