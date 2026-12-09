@@ -782,7 +782,8 @@ internal fun RouteStrip(it: Transit.Itinerary, r: Transit.Resolved) {
 
 // The rides few of whose departures are left today, each in a tag's words: the lines on its badge and how many more
 // times they leave that stop, the ride's own counted (data/LeftToday). A route tagged the last trip doesn't say so
-// again for a line.
+// again for a line. No "today" in the words: the ride's day may be tomorrow's, or run past midnight ("Leaves tomorrow
+// 2:05 AM" beside "last today" read as a mistake).
 @Composable
 internal fun fewLeftTags(trip: Transit.Itinerary, r: Transit.Resolved): List<String> {
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
@@ -804,7 +805,7 @@ internal fun fewLeftTags(trip: Transit.Itinerary, r: Transit.Resolved): List<Str
         }.distinct()
         val shown = numbers.joinToString(" / ") { T.iso(it) }
         val lines = if (numbers.size == 1) T("Line $shown", "קו $shown") else T("Lines $shown", "קווים $shown")
-        if (n == 1) T("$lines: last today", "$lines: אחרון להיום") else T("$lines: $n left today", "$lines: נשארו $n להיום")
+        if (n == 1) T("$lines: last ride", "$lines: נסיעה אחרונה") else T("$lines: $n rides left", "$lines: נשארו $n נסיעות")
     }
 }
 
