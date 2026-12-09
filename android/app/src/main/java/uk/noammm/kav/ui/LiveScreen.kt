@@ -440,9 +440,13 @@ private fun LiveScreenForSource(model: KavModel) {
     }
     val focusStop = (focus as? LiveFocus.Stop)?.let { f -> stopsById[f.id] ?: farStop?.takeIf { it.id == f.id } }
     LaunchedEffect(focus) { if (focus == null) farStop = null }
+    // Once nothing lists the vehicle that is open anymore (its reports stopped, it ended its run), it stays as last seen:
+    // its card goes on showing it with how old its position is, so its road, its stops and the map's frame stay too.
+    var lastOpen by remember { mutableStateOf<Tracked?>(null) }
     val focusVehicle = (focus as? LiveFocus.Vehicle)?.let { f ->
-        vehicles.firstOrNull { it.tripId == f.tripId } ?: picked?.takeIf { it.tripId == f.tripId }
+        vehicles.firstOrNull { it.tripId == f.tripId } ?: picked?.takeIf { it.tripId == f.tripId } ?: lastOpen?.takeIf { it.tripId == f.tripId }
     }
+    SideEffect { lastOpen = focusVehicle }
     // A bus's stops are those of its trip in Kav's own timetable, looked up again as soon as what it takes is in: the
     // timetable, and the bus's line from the snapshot, the stops in view or the stop that's open.
     val tripKey = focusVehicle?.arrival?.vehicleId.orEmpty()
