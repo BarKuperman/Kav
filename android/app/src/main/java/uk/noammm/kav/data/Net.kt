@@ -122,8 +122,11 @@ class Net private constructor() {
         val places = HashMap<Int, MutableList<Int>>()
         stops.forEachIndexed { i, s -> places.getOrPut(s) { ArrayList(1) }.add(i) }
         val called = BooleanArray(stops.size); val on = BooleanArray(stops.size); val off = BooleanArray(stops.size)
+        // The line's routes as a flag each: this runs as a line's page opens, over every trip of the week.
+        val mine = BooleanArray(rShort.size)
+        for (r in routes) if (r in mine.indices) mine[r] = true
         for (t in tripRoute.indices) {
-            if (tripRoute[t] !in routes) continue
+            if (!mine.getOrElse(tripRoute[t]) { false }) continue
             for (k in tripStart[t] until tripStart[t + 1]) for (i in places[stStop[k]] ?: continue) {
                 called[i] = true
                 if (takesOn(k)) on[i] = true
