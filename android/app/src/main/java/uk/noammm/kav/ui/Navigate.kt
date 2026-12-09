@@ -355,6 +355,11 @@ fun NavigateScreen(
     // A walk whose ride can't be made from where the rider went (detour()): asked about as being off the route is.
     var asked by remember(trip, currentStep) { mutableStateOf<Failure?>(null) }
     val failure = (failing ?: held?.takeIf { it.first == currentStep }?.second ?: asked)?.takeIf { it.key !in kept }
+    // A ride missed whose plan survives on its next departure: a quiet line on the wait card, not the problem card
+    // (ImNoammm/Kav issue #167, fork only). Nothing is said while a real failure shows (guarded at the card).
+    val missedKept = remember(trip, r, chosen, currentStep, fix, now / 5) {
+        if (journey == null) null else missedKeptLine(steps, currentStep, trip, r, chosen, fix, now)
+    }
     var replanning by remember(trip) { mutableStateOf(false) }
     var replanFailed by remember(trip) { mutableStateOf(false) }
     // On a walk, the sharp fixes in a row off the route (offWalk), and off the walk's own path (aside). Far off the
@@ -597,6 +602,7 @@ fun NavigateScreen(
                                     pay = Shown.payments,
                                     report = { model.openReport(it) },
                                     tripArgs = ::tripArgs,
+                                    waitNote = if (failure != null) null else missedKept?.takeIf { it.step == page }?.line,
                                 )
                             }
                         }
@@ -829,6 +835,8 @@ internal fun StepCard(
     // navigation screen (navParts), extensions' views go in the wait and ride cards (nav.wait.details, nav.ride.details).
     tripArgs: (() -> org.json.JSONObject)? = null,
     navParts: Boolean = true,
+    // A missed ride the plan survives: the wait card's quiet line (missedKeptLine), on the wait step's card only.
+    waitNote: String? = null,
 ) {
     when (step) {
         // The place is the card's first line: a Hebrew header can't end in "from" with its place on the line under it.
@@ -1008,6 +1016,10 @@ internal fun StepCard(
                         }, ownGap = true) {}
                         AlertRow(lineAlert(r, ride, wait))
                     }
+                }
+                if (waitNote != null) {
+                    Spacer(Modifier.height(K.gap2))
+                    Text(waitNote, style = K.type.subhead, color = K.textSecondary)
                 }
             }
         }
