@@ -160,22 +160,61 @@ def hms(x):
 funicular = {agency_idx[CARMELIT_AGENCY]} if CARMELIT_AGENCY in agency_idx else set()
 carmelit_trips = {t for t, r in trip_route.items() if routes[r][3] in funicular}
 
+# Where a trip only lets riders off or only takes them on: stop_times.txt's pickup_type and drop_off_type, 1 for none.
+NO_BOARDING, NO_ALIGHTING = 1, 2
+def only(pickup, drop_off):
+    return (NO_BOARDING if pickup == "1" else 0) | (NO_ALIGHTING if drop_off == "1" else 0)
+
+def told(marks):
+    """A trip's marks, one for each of its stops, as a rider needs telling: where the trip takes no one on though it
+    goes on to stops riders get off at, where it lets no one off though riders are on board, and where it does neither
+    (an operator's own stop a trip sets out from, a rest stop on the way). What goes without saying has no mark: no one
+    gets on at a trip's last stop, and no one is on board to get off until a stop has taken riders on."""
+    out, aboard = [], False
+    for i, m in enumerate(marks):
+        on = not m & NO_BOARDING and i < len(marks) - 1
+        off = not m & NO_ALIGHTING and aboard
+        out.append(NO_BOARDING | NO_ALIGHTING if not on and not off
+                   else NO_ALIGHTING if not off and aboard
+                   else NO_BOARDING if not on and i < len(marks) - 1
+                   else 0)
+        aboard = aboard or on
+    return out
+
+def runs(marks):
+    """A trip's marks, one for each of its stops, as its runs of marked stops: (unmarked stops before it since the last
+    run, how many stops, their mark). Empty for a trip with none, as most are."""
+    out, i, last = [], 0, 0
+    while i < len(marks):
+        j = i
+        while j < len(marks) and marks[j] == marks[i]: j += 1
+        if marks[i]:
+            out.append((i - last, j - i, marks[i])); last = j
+        i = j
+    return tuple(out)
+
 kept, cur, seq, rows = [], None, [], 0
 def flush(tid, sq):
     if not sq or tid not in trip_route: return
     sq.sort()                                 # stop_sequence order, which the feed's rows don't always keep
+    for i in range(len(sq) - 1, 0, -1):       # a stop listed twice in a row is one below: marked as both of them are
+        if sq[i][3] == sq[i - 1][3]:
+            both = sq[i][5] & sq[i - 1][5]
+            sq[i], sq[i - 1] = sq[i][:5] + (both,), sq[i - 1][:5] + (both,)
     sq = once(sq)                             # a stop listed twice in a row, once
     if tid in carmelit_trips:
         times = [(at, at) for at in carmelit([c[4] for c in sq], sq[0][2])]
     else:
-        times = untangle([(a, d, point.get(s)) for _, a, d, s, _ in sq])
+        times = untangle([(a, d, point.get(s)) for _, a, d, s, *_ in sq])
         if times is None: return              # due at its last stop before it leaves its first: the planner leaves it out too
     inside = [(a, d, stop_idx[c[3]]) for (a, d), c in zip(times, sq) if c[3] in stop_idx]
     if len(inside) < 2: return                # must be usable inside the region
-    kept.append((trip_route[tid], trip_days[tid], inside))
+    marks = [m for m, c in zip(told([c[5] for c in sq]), sq) if c[3] in stop_idx]
+    kept.append((trip_route[tid], trip_days[tid], inside, runs(marks)))
 
 with openf("stop_times.txt") as f:
-    dist_col = f.readline().rstrip("\r\n").split(",").index("shape_dist_traveled")
+    head = f.readline().rstrip("\r\n").split(",")
+    dist_col, pickup_col, drop_col = (head.index(c) for c in ("shape_dist_traveled", "pickup_type", "drop_off_type"))
     for line in f:
         p = line.rstrip("\n").split(",")
         if len(p) < 5: continue
@@ -184,7 +223,7 @@ with openf("stop_times.txt") as f:
         if cur in trip_route:
             try:
                 dist = float(p[dist_col] or 0) if cur in carmelit_trips else 0
-                seq.append((int(p[4]), hms(p[1]), hms(p[2]), p[3], dist))
+                seq.append((int(p[4]), hms(p[1]), hms(p[2]), p[3], dist, only(p[pickup_col], p[drop_col])))
             except Exception: pass
         rows += 1
         if rows % 5_000_000 == 0: print(f"  {rows:,} rows", flush=True)
@@ -192,14 +231,15 @@ for s in sorted(naim.get("stop_times.txt", []), key=lambda s: (s["trip_id"], int
     if s["trip_id"] != cur:
         flush(cur, seq); cur, seq = s["trip_id"], []
     if cur in trip_route:
-        seq.append((int(s["stop_sequence"]), hms(s["arrival_time"]), hms(s["departure_time"]), s["stop_id"], 0))
+        seq.append((int(s["stop_sequence"]), hms(s["arrival_time"]), hms(s["departure_time"]), s["stop_id"], 0,
+                    only(s.get("pickup_type"), s.get("drop_off_type"))))
 flush(cur, seq)
 # A trip the timetable has once for each set of days, the very same stops at the very same times, goes once with all its
 # days: seven days that span two timetables would have most trips twice. Two such on one day (a second bus at the same
-# times) stay two.
+# times) stay two. Its marks are part of what makes it the same trip.
 merged, order = {}, []
-for ridx, days, sq in kept:
-    k = (ridx, tuple(sq))
+for ridx, days, sq, marks in kept:
+    k = (ridx, tuple(sq), marks)
     groups = merged.setdefault(k, [])
     free = next((g for g in groups if not g[0] & days), None)
     if free is None:
@@ -207,7 +247,7 @@ for ridx, days, sq in kept:
         groups.append(free)
         order.append((k, free))
     free[0] |= days
-kept = [(ridx, g[0], list(sq)) for (ridx, sq), g in order]
+kept = [(ridx, g[0], list(sq), marks) for (ridx, sq, marks), g in order]
 n_conn = sum(len(t[2]) - 1 for t in kept)
 n_st = sum(len(t[2]) for t in kept)
 print(f"trips kept: {len(kept):,}   stop times: {n_st:,}   connections: {n_conn:,}")
@@ -235,7 +275,7 @@ for name, la, lo, code, ci in stops:
 for short, long, rtype, agency in routes:
     vstr(buf, short); vstr(buf, long); vint(buf, rtype); vint(buf, agency)
 
-for ridx, days, sq in kept:
+for ridx, days, sq, _ in kept:
     vint(buf, ridx); vint(buf, days); vint(buf, len(sq)); vint(buf, sq[0][0])
     pt, ps = sq[0][0], 0
     for arr, dep, s in sq:
@@ -288,6 +328,28 @@ for he in extra:
 section("en", en)
 print(f"english: {sum(1 for c in cities if in_english(c)):,} of {len(cities):,} towns, "
       f"{sum(1 for name, *_ in stops if in_english(name)):,} of {len(stops):,} stops, {len(extra):,} more line ends")
+
+# "only": the stops where a trip only takes riders on or only lets them off, which the trips above don't say. Most trips
+# that have any have the same few as the other trips of their line, so each way of marking a trip is written once: its
+# runs of marked stops, each the unmarked stops before it, its length and its mark (1 no one gets on, 2 no one gets off,
+# 3 neither). Then each trip that has marks, counted from the last such trip, and which way it's marked.
+ways = {}
+for *_, marks in kept:
+    if marks: ways.setdefault(marks, len(ways))
+marked = [(t, ways[marks]) for t, (*_, marks) in enumerate(kept) if marks]
+ob = bytearray()
+vint(ob, len(ways))
+for marks in ways:
+    vint(ob, len(marks))
+    for gap, n, mark in marks:
+        vint(ob, gap); vint(ob, n); vint(ob, mark)
+vint(ob, len(marked))
+prev = 0
+for t, way in marked:
+    vint(ob, t - prev); vint(ob, way)
+    prev = t
+section("only", ob)
+print(f"pickup or drop-off only: {len(marked):,} of {len(kept):,} trips, marked {len(ways):,} ways, {len(ob):,} bytes")
 
 path = os.path.join(OUT, REGION + ".kav")
 open(path, "wb").write(buf)
