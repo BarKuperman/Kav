@@ -57,15 +57,18 @@ internal object KavPay {
     @Volatile private var confirm: Intent? = null
     private val main by lazy { Handler(Looper.getMainLooper()) }
 
+    // sha256 is empty in F-Droid's build, which carries no APK to check.
     class Pinned(val sha256: String, val versionCode: Long)
 
     // Read once: it's part of Kav's own APK.
     @Volatile private var pin: Pinned? = null
 
     fun pinned(ctx: Context): Pinned? = pin ?: runCatching {
-        val o = JSONObject(ctx.assets.open("kavpay/kavpay.json").use { it.readBytes().decodeToString() })
-        Pinned(o.getString("sha256"), o.getLong("versionCode"))
+        pinnedOf(ctx.assets.open("kavpay/kavpay.json").use { it.readBytes().decodeToString() })
     }.getOrNull()?.also { pin = it }
+
+    // kavpay.json as the build wrote it.
+    internal fun pinnedOf(json: String): Pinned = JSONObject(json).let { Pinned(it.optString("sha256"), it.getLong("versionCode")) }
 
     private fun version(ctx: Context): Long? = runCatching {
         ctx.packageManager.getPackageInfo(BuildConfig.PAY_PACKAGE, 0).longVersionCode

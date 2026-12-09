@@ -98,21 +98,23 @@ android {
     packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
 }
 
-// Kav payments' APK as Kav installs it: its SHA-256 and version in assets/kavpay/kavpay.json, and (never in F-Droid's
-// build) the APK itself beside it. Each Kav build packs the same build type of Kav payments, signed by the same key.
+// Kav payments as Kav installs it: the APK in assets/kavpay/kavpay.apk, its SHA-256 and version in kavpay.json beside
+// it. Each Kav build packs the same build type of Kav payments, signed by the same key. F-Droid's build, which never
+// installs it, takes no APK and writes only the version: a hash of a signed file would differ with every signing key,
+// and the same source has to give the same Kav wherever it's built.
 abstract class PackKavPay : DefaultTask() {
-    @get:InputFile abstract val apk: RegularFileProperty
-    @get:Input abstract val pack: Property<Boolean>
+    @get:Optional @get:InputFile abstract val apk: RegularFileProperty
     @get:Input abstract val versionCode: Property<Int>
     @get:OutputDirectory abstract val out: DirectoryProperty
 
     @TaskAction fun run() {
         val dir = out.get().asFile.resolve("kavpay")
         dir.deleteRecursively(); dir.mkdirs()
-        val file = apk.get().asFile
-        val sha = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
-        if (pack.get()) file.copyTo(dir.resolve("kavpay.apk"))
-        dir.resolve("kavpay.json").writeText("{\"sha256\":\"$sha\",\"versionCode\":${versionCode.get()}}")
+        val sha = apk.orNull?.asFile?.let { file ->
+            file.copyTo(dir.resolve("kavpay.apk"))
+            MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+        }
+        dir.resolve("kavpay.json").writeText("{" + (sha?.let { "\"sha256\":\"$it\"," } ?: "") + "\"versionCode\":${versionCode.get()}}")
     }
 }
 
@@ -121,10 +123,11 @@ androidComponents {
         val type = v.buildType ?: return@onVariants
         val cap = type.replaceFirstChar { it.uppercase() }
         val pack = tasks.register<PackKavPay>("packKavPay${v.name.replaceFirstChar { it.uppercase() }}") {
-            dependsOn(":pay:assemble$cap")
-            apk.set(project(":pay").layout.buildDirectory.file("outputs/apk/$type/pay-$type.apk"))
-            // F-Droid installs Kav payments from F-Droid (KavPay.openStore): no copy inside Kav it would never use.
-            this.pack.set(!fdroid)
+            // F-Droid installs Kav payments from F-Droid (KavPay.openStore): nothing of its APK inside Kav.
+            if (!fdroid) {
+                dependsOn(":pay:assemble$cap")
+                apk.set(project(":pay").layout.buildDirectory.file("outputs/apk/$type/pay-$type.apk"))
+            }
             versionCode.set(project.property("kav.payVersionCode").toString().toInt())
         }
         v.sources.assets?.addGeneratedSourceDirectory(pack, PackKavPay::out)
