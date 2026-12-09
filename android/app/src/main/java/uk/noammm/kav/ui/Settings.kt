@@ -101,7 +101,10 @@ fun SettingsScreen(model: KavModel, active: Boolean = true, onClose: () -> Unit)
 
     // Each part is a row saying what it's set to, and opens on its own page.
     var page by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(active) { if (!active) { page = null; choosing = false } }
+    // The Home-cards order sheet (fork; ImNoammm/Kav issue #190): opened from the Look page, hosted beside the other
+    // sheets below. Inside the page's scrolling Column its own scroll had no height to measure against and crashed.
+    var reorder by remember { mutableStateOf(false) }
+    LaunchedEffect(active) { if (!active) { page = null; choosing = false; reorder = false } }
     LaunchedEffect(SettingsNav.wanted) { SettingsNav.wanted?.let { page = it; SettingsNav.wanted = null } }
     androidx.activity.compose.BackHandler(page != null) { page = null }
     // The header's Back is the phone's: a page that has gone a step in (Extensions, to a source or an extension) steps out first.
@@ -162,6 +165,15 @@ fun SettingsScreen(model: KavModel, active: Boolean = true, onClose: () -> Unit)
                 KavSegmented(
                     listOf(T("New", "חדש"), T("Old", "ישן")), selected = if (OldHome.on) 1 else 0,
                     onSelect = { i -> OldHome.load(ctx); OldHome.set(ctx, i == 1) },
+                )
+            }
+            // The order of Home's cards, extensions' cards their own rows (fork; ImNoammm/Kav issue #190). The new
+            // look only: the old look keeps its fixed order (Home.kt).
+            if (!OldHome.on) {
+                ListRow(
+                    T("Arrange home cards", "סידור כרטיסי הבית"),
+                    subtitle = T("What comes first, including extensions' cards", "מה מופיע קודם, כולל כרטיסים של תוספים"),
+                    onClick = { reorder = true },
                 )
             }
             Sub(T("Color", "צבע"))
@@ -304,6 +316,7 @@ fun SettingsScreen(model: KavModel, active: Boolean = true, onClose: () -> Unit)
             KavPart("settings.page.${open.id}", open.id to open.title, about) { Column(content = open.content) }
         }
     }
+    if (reorder && !OldHome.on) HomeOrderSheet { reorder = false }
     SeenPlacePicker(model, choosing) { choosing = false }
     }
 }

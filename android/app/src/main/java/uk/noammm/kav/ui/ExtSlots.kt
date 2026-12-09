@@ -49,6 +49,15 @@ internal fun HomeSlots(model: KavModel, modifier: Modifier = Modifier) {
     }
 }
 
+// The extensions with a home card switched on, in switch-on order: on Home each is its own reorderable row (HomeOrder).
+internal fun homeSlotIds(): List<String> = if (ExtShown.slots.isEmpty()) emptyList() else picked(Slots.Kind.HOME)
+
+// One extension's home card by itself, where Home's order puts it (HomeOrder.kt).
+@Composable
+internal fun HomeSlot(model: KavModel, identity: String, modifier: Modifier = Modifier) {
+    Column(modifier) { key(identity) { SlotPiece(model, identity, Slots.Kind.HOME, JSONObject(), top = K.gap4) } }
+}
+
 // The trip page: after Kav's own timeline, a section from each extension (three at most). Told about this trip.
 @Composable
 internal fun TripSlots(model: KavModel, trip: Transit.Itinerary, r: Transit.Resolved) {

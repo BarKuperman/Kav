@@ -164,43 +164,51 @@ internal fun HomeScreen(
                     return@LazyColumn
                 }
                 ext?.let { extHomeStrip(it) }
-                item(key = "favourites") { KavPart("home.places", favourites, { JSONObject() }) {
-                  CompositionLocalProvider(LocalLiquidBackdrop provides if (mapShown) mapLiquid else null) {
-                    FavouriteStrip(
-                        favourites,
-                        // A trip to a saved place goes by the name it was saved under, with where it is under that.
-                        onPick = { f -> f.place?.let { onFavourite(f.named(it)) } ?: onSetFavourite(f) },
-                        onAdd = { creating = true },
-                        onEdit = { editing = it },
-                        horizontalPadding = 0.dp,
-                        onReorder = { save(it) },
-                        onRemove = { f -> save(favourites.filter { it.id != f.id }) },
-                        glass = mapShown,
-                    )
-                  }
-                } }
-                // Each card comes, goes and moves with a fade and a glide: a trip starting or ending, the first recent trip.
-                model.activeJourney?.let { journey -> item(key = "journey") {
-                    KavPart("home.journey", journey, { JSONObject().put("trip", Slots.trip(journey.trip, journey.resolved)) }, ownGap = true) {
-                        Box(listMotion().padding(top = K.gap4)) { JourneyCard(model, journey, onResume) }
-                    }
-                } }
-                if (model.activeJourney == null) item(key = "suggestions") {
-                    KavPart("home.suggestions", Unit, { JSONObject() }, ownGap = true) { HomeSuggestions(model, onLatest, listMotion().padding(top = K.gap4)) }
-                }
-                // The bus the phone travels with, to follow (OnBus.kt).
-                item(key = "on-bus") { OnBusCard(model, listMotion()) }
-                // Extensions' cards (ExtSlots.kt), only those the rider switched on, under Kav's own.
-                if (ExtShown.slots.isNotEmpty()) item(key = "ext-slots") { HomeSlots(model, listMotion()) }
+                // Home's cards in the rider's order (Settings > Look > Home; HomeOrder.kt), each extension's card its
+                // own row. The map stays on top; the old look keeps the default order.
+                HomeOrder.load(ctx)
+                val homeExt = homeSlotIds()
                 // Extension tickets and their ride history stay on Home after the payment extension is switched off.
                 // The card only with something in it: tickets or rides.
                 val showPay = Shown.payments || PayMode.lost.isNotEmpty() || PayMode.offer
-                if ((showPay || TicketStore.kept.any { it.key.startsWith("ext:") } || TicketStore.history.any { it.key.startsWith("ext:") }) &&
-                    (OldHome.on || TicketStore.kept.isNotEmpty() || TicketStore.history.isNotEmpty())) item(key = "payments") {
-                    KavPart("home.pay", Unit, { JSONObject() }, ownGap = true) { PayCard(listMotion().padding(top = K.gap4), showPay) }
-                }
-                // Its caption and See all inside the card, as the suggestions card has its pages' captions.
-                if (recentTrips.isNotEmpty()) item(key = "recent") { KavPart("home.recent", recentTrips, { JSONObject() }, ownGap = true) {
+                fun section(id: String) {
+                    when (id) {
+                        HomeOrder.FAVOURITES -> item(key = "favourites") { KavPart("home.places", favourites, { JSONObject() }) {
+                          CompositionLocalProvider(LocalLiquidBackdrop provides if (mapShown) mapLiquid else null) {
+                            FavouriteStrip(
+                                favourites,
+                                // A trip to a saved place goes by the name it was saved under, with where it is under that.
+                                onPick = { f -> f.place?.let { onFavourite(f.named(it)) } ?: onSetFavourite(f) },
+                                onAdd = { creating = true },
+                                onEdit = { editing = it },
+                                horizontalPadding = 0.dp,
+                                onReorder = { save(it) },
+                                onRemove = { f -> save(favourites.filter { it.id != f.id }) },
+                                glass = mapShown,
+                            )
+                          }
+                        } }
+                        // Each card comes, goes and moves with a fade and a glide: a trip starting or ending, the first recent trip.
+                        HomeOrder.TRIP -> {
+                            model.activeJourney?.let { journey -> item(key = "journey") {
+                                KavPart("home.journey", journey, { JSONObject().put("trip", Slots.trip(journey.trip, journey.resolved)) }, ownGap = true) {
+                                    Box(listMotion().padding(top = K.gap4)) { JourneyCard(model, journey, onResume) }
+                                }
+                            } }
+                            if (model.activeJourney == null) item(key = "suggestions") {
+                                KavPart("home.suggestions", Unit, { JSONObject() }, ownGap = true) { HomeSuggestions(model, onLatest, listMotion().padding(top = K.gap4)) }
+                            }
+                        }
+                        // The bus the phone travels with, to follow (OnBus.kt).
+                        HomeOrder.ON_BUS -> item(key = "on-bus") { OnBusCard(model, listMotion()) }
+                        HomeOrder.PAYMENTS -> {
+                            if ((showPay || TicketStore.kept.any { it.key.startsWith("ext:") } || TicketStore.history.any { it.key.startsWith("ext:") }) &&
+                                (OldHome.on || TicketStore.kept.isNotEmpty() || TicketStore.history.isNotEmpty())) item(key = "payments") {
+                                KavPart("home.pay", Unit, { JSONObject() }, ownGap = true) { PayCard(listMotion().padding(top = K.gap4), showPay) }
+                            }
+                        }
+                        // Its caption and See all inside the card, as the suggestions card has its pages' captions.
+                        HomeOrder.RECENT -> { if (recentTrips.isNotEmpty()) item(key = "recent") { KavPart("home.recent", recentTrips, { JSONObject() }, ownGap = true) {
                     Column(listMotion().padding(top = K.gap4).fillMaxWidth().panel(K.rCard)
                         .animateContentSize(androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 500f))) {
                         Row(Modifier.fillMaxWidth()) {
@@ -218,7 +226,13 @@ internal fun HomeScreen(
                             RecentTripRow(trip) { onTrip(trip) }
                         }
                     }
-                } }
+                } } }
+                        else -> if (id.startsWith("ext:")) item(key = id) {
+                            HomeSlot(model, id.removePrefix("ext:"), listMotion())
+                        }
+                    }
+                }
+                for (id in if (OldHome.on) HomeOrder.defaults(homeExt) else HomeOrder.effective(homeExt)) section(id)
             }
             }
         }
