@@ -35,6 +35,12 @@ class LineAlert(
     // The stations the rider picked, which may be between here and where the trains end: toward holds where those trains
     // end, which is what a live time is told by. Empty for alerts made without the choice.
     val picked: List<End> = emptyList(),
+    // Minutes the walk to the stop takes, for a "leave now" alert that goes up that long before the next chosen
+    // departure in the window; 0 for the hours' rolling times instead.
+    val leaveMin: Int = 0,
+    // How leaveMin came to be: 0 chosen by the rider, 1 measured from their location when the alert was set. A
+    // measured walk is a snapshot of that moment and place; the alert does not measure again as the rider moves.
+    val leaveSrc: Int = 0,
 ) {
     // Where trains end: the timetable's name, with the stop code and place that tell it from a station of a like name.
     class End(val name: String, val code: Int, val lat: Double, val lon: Double) {
@@ -52,6 +58,8 @@ class LineAlert(
         .apply { if (lastRide) put("last", true) }
         .apply { if (lastRide && warnMin != 20) put("warnMin", warnMin) }
         .apply { if (picked.isNotEmpty()) put("picked", JSONArray(picked.map { it.json() })) }
+        .apply { if (leaveMin > 0) put("leave", leaveMin) }
+        .apply { if (leaveMin > 0 && leaveSrc > 0) put("leaveSrc", leaveSrc) }
 
     // The days' windows around now, as epoch seconds, from the day before (one running past midnight) to a week on.
     private fun windows(now: Long): List<LongRange> {
@@ -93,6 +101,8 @@ class LineAlert(
                 o.optInt("from").coerceIn(0, 1439), o.optInt("to").coerceIn(0, 1439), toward = toward,
                 lastRide = o.optBoolean("last"),
                 warnMin = o.optInt("warnMin", 20).coerceIn(5, 120), picked = ends("picked"),
+                leaveMin = o.optInt("leave", 0).coerceIn(0, 60),
+                leaveSrc = o.optInt("leaveSrc", 0).coerceIn(0, 1),
             )
         }
 
