@@ -171,6 +171,7 @@ class TripService : Service() {
         // The watch timer stops while the screen sleeps, and the fix can carry the trip past the last stop's
         // window before it runs again: every fix checks first, so "get off" isn't skipped.
         alertIfDue()
+        closeAgain()
         val shell = TripBridge.fix
         if (shell != null) shell(f) else advance()
         post()
@@ -181,6 +182,7 @@ class TripService : Service() {
         val f = Fix(location.latitude, location.longitude, location.fixTime(), location.speed, location.fixAccuracy())
         rough = f
         alertIfDue()
+        closeAgain()
         val shell = TripBridge.fix
         if (shell != null) shell(f) else advance()
         post()
@@ -191,8 +193,8 @@ class TripService : Service() {
     // the stop, where the bus's own position tells the trip where it is.
     private enum class Need(val every: Long, val quality: Int) {
         CLOSE(1_000L, LocationRequestCompat.QUALITY_HIGH_ACCURACY),
-        // Close to a step but with the screen off and the rider still far from where it matters: a fix every few seconds
-        // is enough, and GPS at full rate for the whole walk or ride is what drains the battery.
+        // On those same steps with the screen off, while the rider is still far from the step's place (farFromStep): a
+        // fix every five seconds, which every alert of a trip still comes in time by.
         AWAY(5_000L, LocationRequestCompat.QUALITY_BALANCED_POWER_ACCURACY),
         WAITING(60_000L, LocationRequestCompat.QUALITY_BALANCED_POWER_ACCURACY),
         RIDING(120_000L, LocationRequestCompat.QUALITY_LOW_POWER),
@@ -205,21 +207,11 @@ class TripService : Service() {
         return if (relaxed()) Need.AWAY else Need.CLOSE
     }
 
-    // Whether the screen is off and the latest fix, fresh and accurate, is still well away from the step's place (where
-    // the rider boards or gets off, or where the walk ends). With no such fix, or a step with no place, it is false.
     private fun relaxed(): Boolean {
         val power = getSystemService(android.os.PowerManager::class.java) ?: return false
-        if (power.isInteractive) return false
-        val f = fix ?: return false
-        if (System.currentTimeMillis() / 1000 - f.at > AWAY_FIX_AGE_S || f.accuracy > AWAY_FIX_ACCURACY_M) return false
         val (journey, step) = journey() ?: return false
-        val s = buildSteps(journey.trip, journey.fromLabel, journey.toLabel).getOrNull(step) ?: return false
-        val place = when (s) {
-            is Step.Walk, is Step.Ride -> s.focus.lastOrNull()
-            is Step.Wait -> s.focus.firstOrNull()
-            else -> null
-        } ?: return false
-        return uk.noammm.kav.ui.metres(f.lat, f.lon, place.first, place.second) > AWAY_M
+        val s = buildSteps(journey.trip, journey.fromLabel, journey.toLabel).getOrNull(step)
+        return farFromStep(s, fix, System.currentTimeMillis() / 1000, power.isInteractive, need == Need.AWAY)
     }
 
     private fun closeNeed(): Need {
@@ -238,6 +230,10 @@ class TripService : Service() {
             else -> Need.CLOSE
         }
     }
+
+    // While the position is asked for less often far from the step's place, each fix says whether that still holds:
+    // the tick that picks the rate sleeps with the screen, and the rider would be at the stop before it ran again.
+    private fun closeAgain() { if (need == Need.AWAY) retune() }
 
     // Asks for the position as often as the step needs, whenever that changes.
     private fun retune() {
@@ -409,10 +405,6 @@ class TripService : Service() {
         private const val EXTRA_ALERT = "uk.noammm.kav.trip.ALERT"
         private const val PROMOTED = "android.requestPromotedOngoing"
         private const val TICK_MS = 15_000L
-        // Beyond this many metres from the step's place, with the screen off, the position is asked for less often.
-        private const val AWAY_M = 400.0
-        private const val AWAY_FIX_AGE_S = 60L
-        private const val AWAY_FIX_ACCURACY_M = 50f
         private const val MIN_GAP_MS = 2_000L
         private const val ALERT_MS = 5_000L
 
@@ -583,6 +575,26 @@ class TripService : Service() {
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
                 .build()
     }
+}
+
+// With the screen off, the position is asked for less often once the rider is over AWAY_M from the step's place, and
+// closely again inside AWAY_BACK_M, so a rider standing at the edge doesn't switch at every fix.
+private const val AWAY_M = 500.0
+private const val AWAY_BACK_M = 400.0
+private const val AWAY_FIX_AGE_S = 60L
+private const val AWAY_FIX_ACCURACY_M = 50f
+
+// Whether a trip may ask for the position less often (already: it does now): the screen is off and the latest fix,
+// fresh and accurate, is well away from the step's place, where the walk ends or the rider boards or gets off. With no
+// such fix, or on a step with no place, it may not.
+internal fun farFromStep(step: Step?, fix: Fix?, now: Long, screenOn: Boolean, already: Boolean): Boolean {
+    if (screenOn || fix == null || now - fix.at > AWAY_FIX_AGE_S || fix.accuracy > AWAY_FIX_ACCURACY_M) return false
+    val place = when (step) {
+        is Step.Walk, is Step.Ride -> step.focus.lastOrNull()
+        is Step.Wait -> step.focus.firstOrNull()
+        else -> null
+    } ?: return false
+    return uk.noammm.kav.ui.metres(fix.lat, fix.lon, place.first, place.second) > if (already) AWAY_BACK_M else AWAY_M
 }
 
 object TripBridge {
