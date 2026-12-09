@@ -1677,28 +1677,22 @@ private fun VehicleCard(
 internal fun ReportButton(onClick: () -> Unit) =
     KavIconButton(Icons.Rounded.OutlinedFlag, T("Report a problem on this ride", "דיווח על בעיה בנסיעה הזו"), onClick, size = 36.dp)
 
-// Changing trains where the ride ends: whether the next one leaves from the platform this one comes in at. The next
-// train's platform whenever it is known, as the trip's details show it; the one this train comes in at only comes with
-// the live times where the rider gets off, often not yet. Null when it isn't a change of trains there, or the next
-// one's platform isn't known.
+// Getting off a train: the platform it comes in at, whether or not the rider changes there, once it is known (the live
+// times where the rider gets off have it, often not yet). Changing trains at that station: whether the next one leaves
+// from the same platform, and which, as the trip's details show it. On to a light rail, which has no platform numbers,
+// the way it goes; on to a bus, its platform where the station numbers them. Null when none of it is known, and for a
+// ride that isn't a train.
 internal fun platformChange(step: Step.Ride, ride: Transit.Leg, r: Transit.Resolved, chosen: Map<Int, Int>): String? {
-    // A train comes in at a platform whether or not the rider changes there: the live times have it, often not yet.
-    val inAt = if (r.isTrain(ride)) r.alightPlatform(ride) else ""
-    val (next, nextWait) = step.change?.let { boardingChoice(it.ride, it.wait, chosen[it.legIndex] ?: 0) }
-        ?: return inAt.takeIf { it.isNotBlank() }?.let { T("You arrive on platform $it", "מגיעים לרציף $it") }
+    if (!r.isTrain(ride)) return null
+    val inAt = r.alightPlatform(ride)
+    val arrives = inAt.takeIf { it.isNotBlank() }?.let { T("You arrive on platform $it", "מגיעים לרציף $it") }
+    val (next, nextWait) = step.change?.let { boardingChoice(it.ride, it.wait, chosen[it.legIndex] ?: 0) } ?: return arrives
+    if (!r.isTrain(next)) return listOfNotNull(arrives, onwardFromTrain(next, nextWait, r)).joinToString(" · ").ifBlank { null }
     // The same station by the ministry's code; an extension's stops only by their own ids.
     val code = r.stop(next.fromStop)?.ministryCode()?.toString()
     val alight = r.stop(ride.toStop)?.ministryCode()?.toString()
     val there = next.fromStop == ride.toStop || !code.isNullOrBlank() && code == alight
-    val arrives = inAt.takeIf { it.isNotBlank() }?.let { T("You arrive on platform $it", "מגיעים לרציף $it") }
-    if (!there || !r.isTrain(ride)) return arrives
-    if (!r.isTrain(next)) {
-        // A light rail has no platform numbers, so it is told by its direction; a bus by its platform where numbered.
-        val onward = if (legMode(next, r) == Mode.TRAM) lightRailToward(next, r)?.let { T("Light rail $it", "הרכבת הקלה $it") }
-            else r.platform(next, nextWait).takeIf { it.isNotBlank() }?.let { T("Your bus leaves from platform $it", "האוטובוס יוצא מרציף $it") }
-        return listOfNotNull(arrives, onward).joinToString(" · ").ifBlank { null }
-    }
-    val out = r.platform(next, nextWait)
+    val out = if (there) r.platform(next, nextWait) else ""
     if (out.isBlank()) return arrives
     return when {
         inAt.isBlank() -> T("Your next train leaves from platform $out", "הרכבת הבאה יוצאת מרציף $out")

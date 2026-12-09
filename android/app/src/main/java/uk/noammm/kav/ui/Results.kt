@@ -882,6 +882,11 @@ internal fun BikeGlyph(tint: Color = K.muted, size: androidx.compose.ui.unit.Dp 
     } }
 }
 
+// The platform a card's train leaves from, for its line of departures. Only when the first time listed there is that
+// train's: after an earlier train's time it would read as that one's platform.
+internal fun cardPlatform(ride: Transit.Leg?, wait: Transit.Leg?, r: Transit.Resolved, labels: List<DepLabel>): String =
+    if (ride != null && r.isTrain(ride) && labels.firstOrNull()?.let { it.dep.tripId == ride.tripId } != false) r.platform(ride, wait) else ""
+
 @Composable
 private fun DepartureLine(it: Transit.Itinerary, r: Transit.Resolved, now: Long, asked: Long) {
     val taxi = it.legs.take(2).firstOrNull { l -> l.kind == Transit.LegKind.TAXI }
@@ -914,7 +919,7 @@ private fun DepartureLine(it: Transit.Itinerary, r: Transit.Resolved, now: Long,
     val amount = Shown.fareProfile.price(it)
     val fare = if (amount >= 0) "%s%.2f".format(Locale.US, it.currency.ifBlank { "" }, amount / 100.0) else null
 
-    val platform = if (ride != null && r.isTrain(ride)) r.platform(ride, wait) else ""
+    val platform = cardPlatform(ride, wait, r, labels)
     val lead = labels.firstOrNull()?.dep
     // The line opens once its departures or stop come in, and a new live time rolls in where the old one was, the rest
     // of the line staying put or sliding over to make room.

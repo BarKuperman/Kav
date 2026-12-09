@@ -478,8 +478,19 @@ object KavPlan {
             alertCategory = alertCategory, alertText = alertText, alertIds = alertIds,
             shape = shape.ifEmpty { ids.mapNotNull { stops[it]?.point } },
             // Where the plan says the ride is boarded and left, when an extension's planner knows (plan 2.1).
-            platform = l.optString("fp").trim().take(12), toPlatform = l.optString("tp").trim().take(12),
+            platform = planPlatform(l.opt("fp")), toPlatform = planPlatform(l.opt("tp")),
         )
+    }
+
+    // A platform as a plan names it: a short label of letters and digits, "2" or "5A", as text or as a whole number.
+    // Anything else (a sentence, a list, a fraction, nothing but zeros) names no platform, and none is shown.
+    internal fun planPlatform(named: Any?): String {
+        val label = when (named) {
+            is String -> named.trim()
+            is Number -> named.toDouble().takeIf { it == Math.floor(it) && it in 1.0..99_999.0 }?.toLong()?.toString() ?: return ""
+            else -> return ""
+        }
+        return label.takeIf { it.length in 1..5 && it.all(Char::isLetterOrDigit) && it.any { c -> c != '0' } }.orEmpty()
     }
 
     // When the timetable has the trip of that line that set out at first stop at the stop with that code, from Kav's own

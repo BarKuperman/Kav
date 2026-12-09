@@ -255,9 +255,13 @@ internal class TrainChange(
     val onward: String? = null,
 )
 
-// Which way a light rail goes, as its line's end: "towards Bat Yam". Null when the line doesn't say.
-internal fun lightRailToward(next: Transit.Leg, r: Transit.Resolved): String? =
-    r.line(next.lineId)?.destination?.takeIf { it.isNotBlank() }?.let { T("towards $it", "לכיוון $it") }
+// The ride on from a train that isn't a train, in words. A light rail has no platform numbers, so the way it goes, by
+// its line's end ("Light rail towards Bat Yam"); a bus by its platform, where the station numbers them. Null when the
+// line doesn't say where it ends, or the bus's platform isn't known.
+internal fun onwardFromTrain(next: Transit.Leg, nextWait: Transit.Leg?, r: Transit.Resolved): String? =
+    if (legMode(next, r) == Mode.TRAM) r.line(next.lineId)?.destination?.takeIf { it.isNotBlank() }
+        ?.let { T("Light rail towards $it", "הרכבת הקלה לכיוון $it") }
+    else r.platform(next, nextWait).takeIf { it.isNotBlank() }?.let { T("Your bus leaves from platform $it", "האוטובוס יוצא מרציף $it") }
 
 internal fun trainChange(arriving: Transit.Leg, next: Transit.Leg, nextWait: Transit.Leg?, r: Transit.Resolved): TrainChange? {
     if (!r.isTrain(arriving)) return null
@@ -268,13 +272,12 @@ internal fun trainChange(arriving: Transit.Leg, next: Transit.Leg, nextWait: Tra
     if (next.fromStop != arriving.toStop && (code.isNullOrBlank() || code != alight)) return null
     val inAt = r.alightPlatform(arriving)
     val out = r.platform(next, nextWait)
-    val onward = if (toTrain) null
-        else if (legMode(next, r) == Mode.TRAM) lightRailToward(next, r)?.let { T("Light rail $it", "הרכבת הקלה $it") }
-        else out.takeIf { it.isNotBlank() }?.let { T("Your bus leaves from platform $it", "האוטובוס יוצא מרציף $it") }
+    // On to a light rail or a bus with nothing to tell of where it leaves from, the stop's own row says all there is.
+    val onward = if (toTrain) null else onwardFromTrain(next, nextWait, r) ?: return null
     val leaves = r.departures(next, nextWait).firstOrNull { it.tripId == next.tripId }?.timeUtc ?: next.dep
     return TrainChange(
         r.stopName(arriving.toStop).orEmpty(), inAt, out,
-        across = inAt.isNotBlank() && out.isNotBlank() && inAt != out && RailTrip.across(next),
+        across = toTrain && inAt.isNotBlank() && out.isNotBlank() && inAt != out && RailTrip.across(next),
         waitMin = ((leaves - r.alightAt(arriving)) / 60).toInt().coerceAtLeast(1),
         onward = onward,
     )

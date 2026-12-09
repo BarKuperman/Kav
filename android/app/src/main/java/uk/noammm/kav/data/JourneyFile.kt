@@ -202,7 +202,7 @@ object JourneyFile {
         meters = o.optInt("m"), insideMeters = o.optInt("im"), insideSeconds = o.optInt("is"),
         nextDeps = objects(o.optJSONArray("deps")).map { departure(it, m) },
         shortName = o.optString("name"), pathway = o.optBoolean("pathway"),
-        platform = o.optString("platform"), toPlatform = o.optString("toPlatform"),
+        platform = KavPlan.planPlatform(o.opt("platform")), toPlatform = KavPlan.planPlatform(o.opt("toPlatform")),
         fare = o.optInt("fare", -1), currency = o.optString("cur"),
         shape = points(o.optJSONArray("shape")),
         alertCategory = o.optInt("alertCat"), alertText = o.optString("alertText"),
