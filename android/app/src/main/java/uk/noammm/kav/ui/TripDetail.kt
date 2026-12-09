@@ -124,6 +124,8 @@ fun TripDetailScreen(
     onHome: () -> Unit = onBack,
     // The time a search leaving at a time was for, when opened from its list: no boarding time before its minute.
     asked: Long = 0,
+    // The stops on the way it was planned through, kept with it when the rider saves it.
+    stopovers: List<Transit.Place> = emptyList(),
 ) {
     val r = rememberFresher(trip, resolved)
     PlannedPlatforms(trip, r)
@@ -198,7 +200,7 @@ fun TripDetailScreen(
     }
     FreshAlerts(trip.rides.map { it to r })
     FreshCrowd(trip.rides.map { it to r })
-    val savedEntry = model.savedTrip(ctx, trip)
+    val savedEntry = model.savedTrip(trip, fromLabel, toLabel)
     CompositionLocalProvider(LocalLineOpener provides openLine) {
     Box(Modifier.fillMaxSize()) {
     val plan: @Composable () -> Unit = {
@@ -218,7 +220,7 @@ fun TripDetailScreen(
             onSave = {
                 val kept = savedEntry
                 if (kept != null) model.removeSavedTrip(ctx, kept.id)
-                else model.saveTrip(ctx, ActiveJourney(trip, r, fromLabel, toLabel))
+                else model.saveTrip(ctx, ActiveJourney(trip, r, fromLabel, toLabel, stopovers = stopovers))
             },
             onShare = { if (!Actions.take(ctx, "share") { JSONObject().put("trip", Slots.trip(trip, r)) }) sharingOpen = true }, asked = asked)
     }
@@ -271,7 +273,7 @@ fun TripDetailScreen(
 private fun SaveTripButton(saved: Boolean, onClick: () -> Unit) =
     KavIconButton(
         if (saved) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-        if (saved) T("Saved, tap to remove", "שמור, הקישו להסרה") else T("Save this trip", "שמירת הנסיעה"),
+        if (saved) T("Saved, tap to remove", "שמורה, הקישו להסרה") else T("Save this trip", "שמירת הנסיעה"),
         onClick, floating = true, tint = if (saved) K.accentInk else K.text,
     )
 

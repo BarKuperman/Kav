@@ -40,6 +40,7 @@ object Backup {
                 .put("kav", VERSION)
                 .put("saved", System.currentTimeMillis())
                 .put("app", Updates.installedVersion(ctx))
+                .put("savedTrips", SavedTrips.backup(SavedTrips.dir(ctx)))
             val out = ctx.contentResolver.openOutputStream(uri, "wt") ?: throw java.io.IOException("no stream")
             out.use { it.write(doc.toString(2).toByteArray(Charsets.UTF_8)) }
         }
@@ -52,6 +53,8 @@ object Backup {
             val o = try { JSONObject(text) } catch (e: Exception) { throw NotABackup() }
             if (o.optInt("kav", -1) !in 1..VERSION) throw NotABackup()
             Prefs.restoreBackup(ctx, o)
+            // Only what the file holds is restored: a backup from before trips were kept leaves the phone's as they are.
+            o.optJSONArray("savedTrips")?.let { SavedTrips.restore(SavedTrips.dir(ctx), it) }
             Restored(
                 o.optJSONArray("favourites")?.length() ?: 0,
                 o.optJSONArray("trips")?.length() ?: 0,

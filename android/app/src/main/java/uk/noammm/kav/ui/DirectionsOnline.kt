@@ -93,11 +93,12 @@ private fun herePlace(at: Pair<Double, Double>) = Place(hereName(), "", at.first
 
 private fun isHere(p: Place?) = p != null && p.name in HERE
 
-// How long after its first bus left a latest route is planned again when opened, rather than shown as it was.
+// How long after its first bus left a kept route (the latest one, a saved trip) is planned again when opened, rather
+// than shown as it was.
 private const val LEFT_S = 120L
 
-private fun departed(trip: Transit.Itinerary): Boolean =
-    trip.rides.firstOrNull()?.let { it.dep + LEFT_S < System.currentTimeMillis() / 1000 } == true
+internal fun departed(trip: Transit.Itinerary, now: Long = System.currentTimeMillis() / 1000): Boolean =
+    trip.rides.firstOrNull()?.let { it.dep + LEFT_S < now } == true
 
 // A trip with nothing on a timetable, a walk, sets out when it's started. The latest route opens as it was, so one
 // planned hours before kept its times, and its arrival long past ended the trip as soon as it began.
@@ -319,6 +320,26 @@ fun DirectionsOnline(model: KavModel) {
         linkTrip = null; lastLink = null
         planAgain++
         showResults = true
+    }
+    // A route kept as it was, the latest one or a saved trip, opens as it was while its first bus is still ahead.
+    fun openKept(journey: ActiveJourney) {
+        val start = journey.trip.legs.firstOrNull { it.shape.isNotEmpty() }?.shape?.firstOrNull()
+        val end = journey.trip.legs.lastOrNull { it.shape.isNotEmpty() }?.shape?.lastOrNull()
+        if (!departed(journey.trip) || start == null || end == null) {
+            openTrip(OpenTrip(journey.trip, journey.resolved, journey.fromLabel, journey.toLabel, backHome = true, stopovers = journey.stopovers))
+        } else {
+            // Its first bus has left: the route as it can be ridden now, through the same stops on the way. A route
+            // from where the rider was is planned from where they are.
+            hereOrigin = null; stopovers = journey.stopovers; linkTrip = null
+            val from = if (journey.fromLabel in HERE) null else Place(journey.fromLabel, "", start.first, start.second)
+            val to = Place(journey.toLabel, "", end.first, end.second)
+            fromPlace = from; toPlace = to
+            // Planned again by the planner that planned it, when that was an extension (as a recent trip is).
+            recent = RecentTrip(from, to, 0L, journey.stopovers, journey.trip.provider)
+            departAt = 0L; timeType = Transit.TIME_DEPARTURE
+            againTrip = journey.trip.rides.map { TripLink.Ride(it.lineId, it.tripId, it.dep) }
+            showResults = true
+        }
     }
     LaunchedEffect(model.pendingRecent) { model.pendingRecent?.let { model.pendingRecent = null; planRecent(it) } }
     LaunchedEffect(model.pendingFrom, model.pendingTo) {
@@ -736,6 +757,7 @@ fun DirectionsOnline(model: KavModel) {
                 trip, detailResolved,
                 fromLabel = active?.fromLabel ?: chosen.fromLabel,
                 toLabel = chosen.toLabel,
+                stopovers = active?.stopovers ?: chosen.stopovers,
                 // Once started, the trip's times are the journey's, not the search's.
                 asked = if (active == null) chosen.asked else 0L,
                 onBack = { open = null; if (chosen.resume || chosen.backHome) showResults = false },
@@ -775,34 +797,13 @@ fun DirectionsOnline(model: KavModel) {
             },
             onSetFavourite = { f -> model.settingFavourite = f },
             onTrip = ::planRecent,
-            onSavedTrip = { entry ->
-                openTrip(OpenTrip(entry.journey.trip, entry.journey.resolved, entry.journey.fromLabel, entry.journey.toLabel,
-                    backHome = true, stopovers = entry.journey.stopovers))
-            },
+            onSavedTrip = { openKept(it.journey) },
             onResume = {
                 model.activeJourney?.let { journey ->
                     openTrip(OpenTrip(journey.trip, journey.resolved, journey.fromLabel, journey.toLabel, resume = true, stopovers = journey.stopovers))
                 }
             },
-            onLatest = { journey ->
-                val start = journey.trip.legs.firstOrNull { it.shape.isNotEmpty() }?.shape?.firstOrNull()
-                val end = journey.trip.legs.lastOrNull { it.shape.isNotEmpty() }?.shape?.lastOrNull()
-                if (!departed(journey.trip) || start == null || end == null) {
-                    openTrip(OpenTrip(journey.trip, journey.resolved, journey.fromLabel, journey.toLabel, backHome = true, stopovers = journey.stopovers))
-                } else {
-                    // Its first bus has left: the route as it can be ridden now, through the same stops on the way. A route
-                    // from where the rider was is planned from where they are.
-                    hereOrigin = null; stopovers = journey.stopovers; linkTrip = null
-                    val from = if (journey.fromLabel in HERE) null else Place(journey.fromLabel, "", start.first, start.second)
-                    val to = Place(journey.toLabel, "", end.first, end.second)
-                    fromPlace = from; toPlace = to
-                    // Planned again by the planner that planned it, when that was an extension (as a recent trip is).
-                    recent = RecentTrip(from, to, 0L, journey.stopovers, journey.trip.provider)
-                    departAt = 0L; timeType = Transit.TIME_DEPARTURE
-                    againTrip = journey.trip.rides.map { TripLink.Ride(it.lineId, it.tripId, it.dep) }
-                    showResults = true
-                }
-            },
+            onLatest = ::openKept,
         )
         return@AnimatedContent
     }

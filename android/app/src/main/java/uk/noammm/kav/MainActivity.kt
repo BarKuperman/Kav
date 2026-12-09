@@ -624,30 +624,44 @@ class KavModel(net: Net? = null, ctx: Context? = null) : ViewModel() {
     }
     fun saveLinesOwn(ctx: Context, keys: List<String>) { savedLines = keys; Prefs.setSavedLines(ctx, keys) }
 
-    // The trips the rider kept from a trip's page (SavedTrips), read off the phone on first ask.
+    // The trips the rider kept from a trip's page (SavedTrips), in their order. Read off the phone as Kav starts and
+    // after a backup is imported, and written there behind each change, one at a time in the order they were made, so
+    // the files end as the list did.
     var savedTrips by mutableStateOf<List<uk.noammm.kav.data.SavedTrips.Entry>>(emptyList())
-    private var savedTripsRead = false
-    fun savedTrips(ctx: Context): List<uk.noammm.kav.data.SavedTrips.Entry> {
-        if (!savedTripsRead) { savedTrips = uk.noammm.kav.data.SavedTrips.list(ctx); savedTripsRead = true }
-        return savedTrips
+        private set
+    private val savedTripsFiles = Mutex()
+    private suspend fun <T> savedTripsFile(work: () -> T): T = savedTripsFiles.withLock { withContext(Dispatchers.IO) { work() } }
+    fun loadSavedTrips(ctx: Context) {
+        val dir = uk.noammm.kav.data.SavedTrips.dir(ctx)
+        val asked = System.currentTimeMillis()
+        viewModelScope.launch {
+            val onPhone = savedTripsFile { uk.noammm.kav.data.SavedTrips.list(dir) }
+            // One kept while the files were being read is not among them yet.
+            savedTrips = savedTrips.filter { it.id > asked } + onPhone
+        }
     }
-    fun savedTrip(ctx: Context, trip: Transit.Itinerary): uk.noammm.kav.data.SavedTrips.Entry? =
-        savedTrips(ctx).firstOrNull { uk.noammm.kav.data.SavedTrips.keyOf(it.journey.trip) == uk.noammm.kav.data.SavedTrips.keyOf(trip) }
+    fun savedTrip(trip: Transit.Itinerary, fromLabel: String, toLabel: String): uk.noammm.kav.data.SavedTrips.Entry? =
+        savedTrips.firstOrNull { uk.noammm.kav.data.SavedTrips.same(it.journey, trip, fromLabel, toLabel) }
     fun saveTrip(ctx: Context, journey: ActiveJourney) {
-        if (savedTrip(ctx, journey.trip) != null) return
-        uk.noammm.kav.data.SavedTrips.save(ctx, journey)
-        savedTrips = uk.noammm.kav.data.SavedTrips.list(ctx)
+        if (savedTrip(journey.trip, journey.fromLabel, journey.toLabel) != null) return
+        val dir = uk.noammm.kav.data.SavedTrips.dir(ctx)
+        val entry = uk.noammm.kav.data.SavedTrips.Entry(System.currentTimeMillis(), journey)
+        savedTrips = listOf(entry) + savedTrips
+        viewModelScope.launch {
+            // Not kept after all when the phone couldn't write it.
+            if (!savedTripsFile { uk.noammm.kav.data.SavedTrips.save(dir, entry) }) savedTrips = savedTrips.filter { it.id != entry.id }
+        }
     }
     fun removeSavedTrip(ctx: Context, id: Long) {
-        uk.noammm.kav.data.SavedTrips.remove(ctx, id)
-        savedTrips = uk.noammm.kav.data.SavedTrips.list(ctx)
+        val dir = uk.noammm.kav.data.SavedTrips.dir(ctx)
+        savedTrips = savedTrips.filter { it.id != id }
+        viewModelScope.launch { savedTripsFile { uk.noammm.kav.data.SavedTrips.remove(dir, id) } }
     }
-    fun moveSavedTrip(ctx: Context, from: Int, to: Int) {
-        val now = savedTrips.toMutableList()
-        if (from !in now.indices || to !in now.indices) return
-        now.add(to, now.removeAt(from))
-        savedTrips = now
-        uk.noammm.kav.data.SavedTrips.reorder(ctx, now.map { it.id })
+    fun orderSavedTrips(ctx: Context, ids: List<Long>) {
+        val dir = uk.noammm.kav.data.SavedTrips.dir(ctx)
+        savedTrips = ids.mapNotNull { id -> savedTrips.firstOrNull { it.id == id } } + savedTrips.filter { it.id !in ids }
+        val all = savedTrips.map { it.id }
+        viewModelScope.launch { savedTripsFile { uk.noammm.kav.data.SavedTrips.reorder(dir, all) } }
     }
     var lineAlerts by mutableStateOf(ctx?.let { Prefs.lineAlerts(it) } ?: emptyList())
     // The rider adding or deleting a line alert: an extension holding line.alerts.save is told the whole list as it would
@@ -753,6 +767,7 @@ class KavModel(net: Net? = null, ctx: Context? = null) : ViewModel() {
         favourites = Prefs.favourites(ctx)
         savedStops = Prefs.savedStops(ctx)
         savedLines = Prefs.savedLines(ctx)
+        loadSavedTrips(ctx)
         lineAlerts = Prefs.lineAlerts(ctx)
         LineAlerts.reschedule(ctx)
         LastBus.reschedule(ctx)
@@ -1127,6 +1142,8 @@ private fun Shell(model: KavModel) {
         launch { uk.noammm.kav.ui.warmStops(net, snapshotFlow { model.here }.first { it != null }) }
         launch { uk.noammm.kav.ui.warmLines(ctx, net, model.here) }
     }
+
+    LaunchedEffect(model) { model.loadSavedTrips(ctx) }
 
     LaunchedEffect(model) {
         withContext(Dispatchers.IO) { JourneyFile.load(ctx) }?.let { (journey, step) ->

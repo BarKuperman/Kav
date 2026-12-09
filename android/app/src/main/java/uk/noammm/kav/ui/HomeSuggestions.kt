@@ -377,7 +377,7 @@ private fun stepSaid(s: RouteStep, r: Transit.Resolved): String = when (s.kind) 
 // starts where the title's does. "+N" and the minutes don't change in place, so their figures take their own widths
 // (pnum), not a column's: a 1 has no more room after it than a 4.
 @Composable
-private fun RouteLine(route: ActiveJourney) {
+internal fun RouteLine(route: ActiveJourney) {
     val r = route.resolved
     val steps = remember(route.trip) { routeSteps(route.trip) }
     val said = remember(steps, T.lang) {

@@ -24,6 +24,7 @@ internal object HomeOrder {
     const val ON_BUS = "on-bus"
     const val PAYMENTS = "payments"
     const val RECENT = "recent"
+    const val SAVED = "saved"
     fun ext(identity: String) = "ext:$identity"
 
     // Null until the rider arranges anything: the default order.
@@ -47,7 +48,7 @@ internal object HomeOrder {
     // The default: Kav's own, with the extensions' home cards between the on-bus card and paying, in the order they were
     // switched on.
     fun defaults(homeExt: List<String>): List<String> =
-        listOf(TRIP, ON_BUS) + homeExt.map { ext(it) } + listOf(PAYMENTS, RECENT)
+        listOf(TRIP, ON_BUS) + homeExt.map { ext(it) } + listOf(PAYMENTS, RECENT, SAVED)
 
     // Home's order: the saved one without the cards gone since, and each card it doesn't hold (an extension's switched on
     // since) right under the card the default has before it. A card gone stays in what is saved, so an extension
@@ -91,6 +92,7 @@ internal object HomeOrder {
         ON_BUS -> T("Recognize the bus", "זיהוי האוטובוס")
         PAYMENTS -> T("Paying", "תשלום")
         RECENT -> T("Recent trips", "נסיעות אחרונות")
+        SAVED -> T("Saved trips", "נסיעות שמורות")
         else -> id.removePrefix("ext:").let { uk.noammm.kav.ext.Native.nameOf(it) ?: it }
     }
 }
