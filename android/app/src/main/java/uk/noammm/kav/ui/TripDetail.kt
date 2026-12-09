@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.StrokeCap
@@ -306,7 +307,12 @@ private fun TripDetailBody(
             horizontalArrangement = Arrangement.spacedBy(K.gap3),
         ) {
             BackButton(onBack)
-            Text(T("Trip", "נסיעה"), style = K.type.title, color = topBarInk, maxLines = 1, modifier = Modifier.weight(1f))
+            // With three buttons after it a narrow screen may have no room for the title: then it is left out, never
+            // shown cut.
+            var cut by remember { mutableStateOf(false) }
+            Text(T("Trip", "נסיעה"), style = K.type.title, color = topBarInk, maxLines = 1, softWrap = false,
+                onTextLayout = { cut = it.hasVisualOverflow },
+                modifier = Modifier.weight(1f).graphicsLayer { alpha = if (cut) 0f else 1f })
             ShareButton(onShare)
             SaveTripButton(saved, onSave)
             val taxiOnly = trip.legs.any { it.kind == Transit.LegKind.TAXI } &&

@@ -65,6 +65,8 @@ internal fun HomeScreen(
     var creating by remember { mutableStateOf(false) }
     var allTrips by remember { mutableStateOf(false) }
     var allSaved by remember { mutableStateOf(false) }
+    // The page of kept trips opened to change them, from the card's Edit.
+    var editSaved by remember { mutableStateOf(false) }
     val savedTrips = model.savedTrips
     androidx.activity.compose.BackHandler(allTrips || allSaved) { allTrips = false; allSaved = false }
     androidx.compose.animation.AnimatedContent(
@@ -72,19 +74,20 @@ internal fun HomeScreen(
         transitionSpec = { if (targetState.first || targetState.second) forward() else backward() }, label = "recentTrips",
     ) { (history, savedPage) ->
     if (savedPage) {
-        // In the rider's own order, changed by a row's handle as the saved stops are: Reorder puts the handles where
-        // the rows' X is.
-        var arranging by remember { mutableStateOf(false) }
-        androidx.activity.compose.BackHandler(arranging) { arranging = false }
+        // In the rider's own order. A row opens its trip; Edit gives each row its X and, as the saved stops have, a
+        // handle to move it by, so a trip is never removed by a tap that missed its row. Back ends editing first,
+        // unless the page was opened for it: then it was one step from Home, and Back is one step to it.
+        var arranging by remember { mutableStateOf(editSaved) }
+        androidx.activity.compose.BackHandler(arranging && !editSaved) { arranging = false }
         val arrange = rememberArranging(savedTrips.map { it.id }) { model.orderSavedTrips(ctx, it) }
         val rows = arrange.order.mapNotNull { id -> savedTrips.firstOrNull { it.id == id } }
         // The last one removed leaves nothing to list.
         LaunchedEffect(savedTrips.isEmpty()) { if (savedTrips.isEmpty()) allSaved = false }
         Column(Modifier.fillMaxSize().background(K.bg)) {
             ScreenHeader(T("Saved trips", "נסיעות שמורות"), back = { allSaved = false }) {
-                if (savedTrips.size > 1) ChangingText(if (arranging) T("Done", "סיום") else T("Reorder", "סידור")) {
+                ChangingText(if (arranging) T("Done", "סיום") else T("Edit", "עריכה")) {
                     Text(it, style = K.type.caption, color = K.accentInk,
-                        modifier = Modifier.clip(K.capsule).clickable(role = Role.Button) { arranging = !arranging }
+                        modifier = Modifier.clip(K.capsule).clickable(role = Role.Button) { arranging = !arranging; editSaved = false }
                             .heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = K.gap2))
                 }
             }
@@ -99,10 +102,12 @@ internal fun HomeScreen(
                                 .background(K.surfaceRaised.copy(alpha = lift)),
                             onClick = if (arranging) null else ({ allSaved = false; onSavedTrip(entry) }),
                         ) {
-                            if (arranging) ArrangeHandle(arrange, entry.id, entry.journey.toLabel)
-                            else Icon(Icons.Rounded.Close, contentDescription = T("Remove", "הסרה"), tint = K.textTertiary,
-                                modifier = Modifier.size(48.dp).clip(CircleShape)
-                                    .clickable(role = Role.Button) { model.removeSavedTrip(ctx, entry.id) }.padding(12.dp))
+                            if (arranging) {
+                                Icon(Icons.Rounded.Close, contentDescription = T("Remove ${entry.journey.toLabel}", "הסרת ${entry.journey.toLabel}"), tint = K.textTertiary,
+                                    modifier = Modifier.size(48.dp).clip(CircleShape)
+                                        .clickable(role = Role.Button) { model.removeSavedTrip(ctx, entry.id) }.padding(12.dp))
+                                if (rows.size > 1) ArrangeHandle(arrange, entry.id, entry.journey.toLabel)
+                            }
                         }
                     }
                 }
@@ -273,7 +278,8 @@ internal fun HomeScreen(
                             }
                         } }
                         // The trips the rider kept, the first few: the page with all of them is where one is removed
-                        // and they are put in order, so the card always leads to it.
+                        // and they are put in order, so the card always leads to it, ready to change them when it
+                        // already shows them all.
                         HomeOrder.SAVED -> if (savedTrips.isNotEmpty()) item(key = "saved") {
                             val shown = if (model.activeJourney != null) 2 else 3
                             Column(listMotion().padding(top = K.gap4).fillMaxWidth().panel(K.rCard)
@@ -283,7 +289,7 @@ internal fun HomeScreen(
                                         modifier = Modifier.weight(1f).padding(start = K.gap4, end = K.gap2, top = K.gap4, bottom = K.gap1))
                                     Text(
                                         if (savedTrips.size > shown) T("See all", "הכול") else T("Edit", "עריכה"), style = K.type.caption, color = K.accentInk,
-                                        modifier = Modifier.clip(RoundedCornerShape(K.rTile)).clickable(role = Role.Button) { allSaved = true }
+                                        modifier = Modifier.clip(RoundedCornerShape(K.rTile)).clickable(role = Role.Button) { editSaved = savedTrips.size <= shown; allSaved = true }
                                             .padding(start = K.gap2, end = K.gap4, top = K.gap4, bottom = K.gap1),
                                     )
                                 }
@@ -377,11 +383,11 @@ internal fun RecentTripRow(trip: RecentTrip, onClick: () -> Unit) {
 }
 
 // A kept trip's row: where to, and the way there as the latest route's row draws it (RouteLine), which is what was
-// kept. When it leaves only while that is still ahead: after it, the trip is planned again for now when opened.
+// kept. No time: the trip is planned again for now when opened, and a bare time here would read as when it was kept.
+// The place's name wraps in full, since two kept trips can differ only in how their names end.
 @Composable
 internal fun SavedTripRow(entry: SavedTrips.Entry, modifier: Modifier = Modifier, onClick: (() -> Unit)?, trailing: (@Composable () -> Unit)? = null) {
     val journey = entry.journey
-    val leaves = journey.trip.rides.firstOrNull()?.dep?.takeIf { it > System.currentTimeMillis() / 1000 }
     Row(
         modifier.fillMaxWidth().heightIn(min = 64.dp)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
@@ -391,10 +397,9 @@ internal fun SavedTripRow(entry: SavedTrips.Entry, modifier: Modifier = Modifier
     ) {
         Icon(Icons.Rounded.Star, contentDescription = null, tint = K.textTertiary, modifier = Modifier.size(24.dp))
         Column(Modifier.weight(1f)) {
-            Text(journey.toLabel, style = K.type.body, color = K.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(journey.toLabel, style = K.type.body, color = K.text)
             Box(Modifier.padding(top = 2.dp)) { RouteLine(journey) }
         }
-        if (leaves != null) Text(tripWhen(leaves * 1000), style = K.type.subhead.tabular, maxLines = 1)
         trailing?.invoke()
     }
 }

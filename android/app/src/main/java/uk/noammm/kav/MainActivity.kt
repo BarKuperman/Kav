@@ -1613,8 +1613,8 @@ internal fun ImportPrompt(model: KavModel) {
             // A failed import fades in over what the import does, in red, and the dialog eases to its new height.
             uk.noammm.kav.ui.ChangingText(
                 failed ?: T(
-                    "It replaces your saved places, trip history and settings.",
-                    "הוא מחליף את המקומות השמורים, היסטוריית הנסיעות וההגדרות שלכם.",
+                    "It replaces your saved places, trips, searches and settings.",
+                    "הוא מחליף את המקומות השמורים, הנסיעות, החיפושים וההגדרות שלכם.",
                 ),
             ) { said -> Text(said, fontSize = 14.sp, color = if (said == failed) K.critical else K.dim, lineHeight = 20.sp) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(K.gap2)) {
