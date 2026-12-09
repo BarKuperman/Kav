@@ -2089,6 +2089,16 @@ object Prefs {
         o.keys().asSequence().toList().forEach { if (o.optLong(it) < now) o.remove(it) }
         store(ctx).edit().putString("alertsQuiet", o.put(id.toString(), until).toString()).apply()
     }
+    // The departures a When to leave alert has told of (LeaveNow.kt), newest last. alerts: the ones there are, so what
+    // a deleted one told of goes.
+    fun leaveTold(ctx: Context, id: Long): List<String> = runCatching {
+        org.json.JSONObject(store(ctx).getString("leaveTold", "{}")!!).optJSONArray(id.toString())?.let { a -> List(a.length()) { a.getString(it) } }
+    }.getOrNull().orEmpty()
+    fun setLeaveTold(ctx: Context, id: Long, told: List<String>, alerts: Set<Long>) {
+        val o = runCatching { org.json.JSONObject(store(ctx).getString("leaveTold", "{}")!!) }.getOrDefault(org.json.JSONObject())
+        o.keys().asSequence().toList().forEach { if (it.toLongOrNull() !in alerts) o.remove(it) }
+        store(ctx).edit().putString("leaveTold", o.put(id.toString(), org.json.JSONArray(told)).toString()).apply()
+    }
 
     fun accent(ctx: Context): Int = store(ctx).getInt("accent", DefaultAccent.toArgb())
     fun setAccent(ctx: Context, argb: Int) = store(ctx).edit().putInt("accent", argb).apply()

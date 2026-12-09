@@ -109,7 +109,7 @@ object LeaveNow {
             if (t in placed) continue
             val line = board?.lines?.get(t.due.route)
             val wanted = if (a.toward.isNotEmpty()) LineAlerts.forTrain(net, a, t.due, line, now) else t.due.number in a.lines
-            if (wanted) out.add(LeaveNowTimes.Dep(t.due.number, line?.to.orEmpty(), if (t.trip >= 0) midnight + t.static else 0L, t.due.expected))
+            if (wanted) out.add(LeaveNowTimes.Dep(t.due.number, line?.to.orEmpty(), if (t.trip >= 0) midnight + t.static else 0L, t.due.expected, t.due.key))
         }
         return out
     }
@@ -147,9 +147,12 @@ object LeaveNow {
         if (net == null) wake = minOf(wake ?: Long.MAX_VALUE, now + 600)
         for (a in active) {
             val until = a.window(now)!!.last
-            val quiet = Prefs.alertQuietUntil(ctx, a.id)
-            val turn = LeaveNowTimes.turn(departures(net, a, board, now), a.lines.toSet(), a.toward.map { it.name }.toSet(), a.walkMin, quiet, until, now)
-            if (turn.quietUntil != quiet) Prefs.quietAlert(ctx, a.id, turn.quietUntil)
+            val told = Prefs.leaveTold(ctx, a.id)
+            val turn = LeaveNowTimes.turn(
+                departures(net, a, board, now), a.lines.toSet(), a.toward.map { it.name }.toSet(), a.walkMin,
+                Prefs.alertQuietUntil(ctx, a.id), told, until, now,
+            )
+            if (turn.told != told) Prefs.setLeaveTold(ctx, a.id, turn.told, alerts.mapTo(HashSet()) { it.id })
             turn.alert?.let { post(ctx, a, it, now, until) }
             turn.wakeAt?.let { wake = minOf(wake ?: it, it) }
         }
