@@ -224,49 +224,7 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
                 listOf(T("Next rides", "נסיעות קרובות"), T("When to leave", "מתי לצאת"), T("Last ride", "נסיעה אחרונה")),
                 kind.ordinal, { kind = LineAlert.Kind.entries[it]; editing = null },
             )
-            if (numbers.isEmpty()) {
-                Heading(T("Trains to", "רכבות אל"))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(K.gap2), verticalArrangement = Arrangement.spacedBy(K.gap2)) {
-                    ends.forEach { e ->
-                        KavChip(net.stopName(e), e in toward, { toward = if (e in toward) toward - e else toward + e }, check = true)
-                    }
-                }
-            } else Heading(T("Lines", "קווים"))
-            if (numbers.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(K.gap2), verticalArrangement = Arrangement.spacedBy(K.gap2)) {
-                numbers.forEach { n ->
-                    KavChip(n, n in lines, { lines = if (n in lines) lines - n else lines + n }, Modifier.semantics { contentDescription = T("Line $n", "קו $n") }, check = true)
-                }
-            }
-            Heading(T("Days", "ימים"))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (d in 0..6) DayToggle(dayName(d), days and (1 shl d) != 0, Modifier.weight(1f)) { days = days xor (1 shl d) }
-            }
-            // What each kind asks for comes and goes as the kind is chosen.
-            Unfolding(kind == LineAlert.Kind.LAST) {
-                Column {
-                    Heading(T("Minutes before", "כמה דקות לפני"))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (m in listOf(10, 15, 20, 30, 45)) DayToggle("$m", warnMin == m, Modifier.weight(1f)) { warnMin = m }
-                    }
-                }
-            }
-            Unfolding(kind != LineAlert.Kind.LAST) {
-                Column {
-                    Heading(T("Hours", "שעות"))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(K.gap2)) {
-                        TimeButton(T("From", "משעה"), from, editing == 0, Modifier.weight(1f)) { edit(0) }
-                        TimeButton(T("Until", "עד שעה"), to, editing == 1, Modifier.weight(1f)) { edit(1) }
-                    }
-                    Unfolding(editing == 0 || editing == 1) {
-                        key(last) {
-                            // Moving the start carries the end along, so the window keeps its length, as a calendar does.
-                            TimeWheels(if (last == 0) from else to) { m ->
-                                if (last == 0) { to = Math.floorMod(to + m - from, 1440); from = m } else to = m
-                            }
-                        }
-                    }
-                }
-            }
+            // The walk, right under the choice that asks for it: it shows what the choice did, with what it sent.
             Unfolding(kind == LineAlert.Kind.LEAVE) {
                 Column {
                     Row(Modifier.fillMaxWidth().padding(top = K.gap2), verticalAlignment = Alignment.CenterVertically) {
@@ -294,6 +252,49 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
                     )
                     Unfolding(editing == 2) {
                         WalkWheel(walk.coerceAtLeast(1)) { if (it != walk) { walk = it; walkFromHere = false } }
+                    }
+                }
+            }
+            if (numbers.isEmpty()) {
+                Heading(T("Trains to", "רכבות אל"))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(K.gap2), verticalArrangement = Arrangement.spacedBy(K.gap2)) {
+                    ends.forEach { e ->
+                        KavChip(net.stopName(e), e in toward, { toward = if (e in toward) toward - e else toward + e }, check = true)
+                    }
+                }
+            } else Heading(T("Lines", "קווים"))
+            if (numbers.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(K.gap2), verticalArrangement = Arrangement.spacedBy(K.gap2)) {
+                numbers.forEach { n ->
+                    KavChip(n, n in lines, { lines = if (n in lines) lines - n else lines + n }, Modifier.semantics { contentDescription = T("Line $n", "קו $n") }, check = true)
+                }
+            }
+            Heading(T("Days", "ימים"))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (d in 0..6) DayToggle(dayName(d), days and (1 shl d) != 0, Modifier.weight(1f)) { days = days xor (1 shl d) }
+            }
+            // What the kind asks for comes and goes as the kind is chosen.
+            Unfolding(kind == LineAlert.Kind.LAST) {
+                Column {
+                    Heading(T("Minutes before", "כמה דקות לפני"))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (m in listOf(10, 15, 20, 30, 45)) DayToggle("$m", warnMin == m, Modifier.weight(1f)) { warnMin = m }
+                    }
+                }
+            }
+            Unfolding(kind != LineAlert.Kind.LAST) {
+                Column {
+                    Heading(T("Hours", "שעות"))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(K.gap2)) {
+                        TimeButton(T("From", "משעה"), from, editing == 0, Modifier.weight(1f)) { edit(0) }
+                        TimeButton(T("Until", "עד שעה"), to, editing == 1, Modifier.weight(1f)) { edit(1) }
+                    }
+                    Unfolding(editing == 0 || editing == 1) {
+                        key(last) {
+                            // Moving the start carries the end along, so the window keeps its length, as a calendar does.
+                            TimeWheels(if (last == 0) from else to) { m ->
+                                if (last == 0) { to = Math.floorMod(to + m - from, 1440); from = m } else to = m
+                            }
+                        }
                     }
                 }
             }
