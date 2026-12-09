@@ -64,8 +64,9 @@ fun PipOverlay(model: KavModel) {
                     FitText(listOf(listOf(n.brief, n.arrive), listOf(n.brief)).map { it.filter(String::isNotBlank).joinToString(" · ") }
                         .filter { it.isNotEmpty() }.distinct().ifEmpty { listOf(n.arrive) }, K.type.subhead)
                 }
-                if (n.chip.isNotBlank()) LiveText(
-                    n.chip, style = K.type.caption, color = due ?: K.text, maxLines = 1,
+                val chip = pipChip(n)
+                if (chip.isNotBlank()) LiveText(
+                    chip, style = K.type.caption, color = due ?: K.text, maxLines = 1,
                     modifier = Modifier.clip(K.capsule).background(K.plate).padding(horizontal = 7.dp, vertical = 2.dp),
                 )
             }
@@ -123,6 +124,9 @@ internal fun pipTitle(n: TripNotice): String = when {
     n.chip.isNotEmpty() && n.title.startsWith("${n.chip} · ") -> n.title.removePrefix("${n.chip} · ")
     else -> n.title
 }
+
+// The chip, left off where the title still says its time ("Leave at 2:47 PM" beside a "2:47 PM" chip said it twice).
+internal fun pipChip(n: TripNotice): String = n.chip.takeUnless { it.isNotEmpty() && it in pipTitle(n) }.orEmpty()
 
 // The smallest a line of the small window gets, and the smallest at which a fuller way to say it is still chosen
 // over a shorter one.
