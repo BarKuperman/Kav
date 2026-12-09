@@ -949,6 +949,14 @@ internal fun StepCard(
             val order = boardingOrder(depsOf, pick)
             val choice = order.size > 1
             Card(if (choice) T("Select a line", "בחרו קו") else T("Wait for", "המתנה ל-"), active) {
+                // A missed ride the plan goes on without, said first: under the lines it sat below the card's edge when
+                // there were two lines to choose from, or one with a notice. It opens and closes in its place, saying
+                // what it said to the end.
+                var note by remember { mutableStateOf(waitNote) }
+                if (waitNote != null) note = waitNote
+                androidx.compose.animation.AnimatedVisibility(waitNote != null, enter = problemIn, exit = problemOut) {
+                    Text(note.orEmpty(), style = K.type.subhead, color = K.textSecondary, modifier = Modifier.padding(bottom = K.gap2))
+                }
                 // The rider can reach the station's gates once this card is up, and the train is paid there before it is
                 // picked: its paying first, in sight above the trains.
                 val payFor = options[pick].first
@@ -1021,12 +1029,6 @@ internal fun StepCard(
                         }, ownGap = true) {}
                         AlertRow(lineAlert(r, ride, wait))
                     }
-                }
-                // It opens under the lines and closes the same way, saying what it said to the end.
-                var note by remember { mutableStateOf(waitNote) }
-                if (waitNote != null) note = waitNote
-                androidx.compose.animation.AnimatedVisibility(waitNote != null, enter = problemIn, exit = problemOut) {
-                    Text(note.orEmpty(), style = K.type.subhead, color = K.textSecondary, modifier = Modifier.padding(top = K.gap2))
                 }
             }
         }
