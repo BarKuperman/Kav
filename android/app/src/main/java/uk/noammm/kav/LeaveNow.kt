@@ -101,7 +101,7 @@ object LeaveNow {
                     // The live time of this very trip: the board's row for it, or for its twin that runs on other days.
                     val rt = live.firstOrNull { it.trip >= 0 && net.tripRoute[it.trip] == route && abs(midnight + it.static - at) <= 60 }
                     if (rt != null) placed.add(rt)
-                    out.add(LeaveNowTimes.Dep(net.rShort[route], net.name[net.tripLast(trip)], at, rt?.due?.expected ?: 0))
+                    out.add(LeaveNowTimes.Dep(net.rShort[route], net.name[net.tripLast(trip)], at, rt?.due?.expected ?: 0L))
                 }
             }
         }
@@ -109,7 +109,7 @@ object LeaveNow {
             if (t in placed) continue
             val line = board?.lines?.get(t.due.route)
             val wanted = if (a.toward.isNotEmpty()) LineAlerts.forTrain(net, a, t.due, line, now) else t.due.number in a.lines
-            if (wanted) out.add(LeaveNowTimes.Dep(t.due.number, line?.to.orEmpty(), if (t.trip >= 0) midnight + t.static else 0, t.due.expected))
+            if (wanted) out.add(LeaveNowTimes.Dep(t.due.number, line?.to.orEmpty(), if (t.trip >= 0) midnight + t.static else 0L, t.due.expected))
         }
         return out
     }
