@@ -623,6 +623,32 @@ class KavModel(net: Net? = null, ctx: Context? = null) : ViewModel() {
         saveLinesOwn(ctx, keys)
     }
     fun saveLinesOwn(ctx: Context, keys: List<String>) { savedLines = keys; Prefs.setSavedLines(ctx, keys) }
+
+    // The trips the rider kept from a trip's page (SavedTrips), read off the phone on first ask.
+    var savedTrips by mutableStateOf<List<uk.noammm.kav.data.SavedTrips.Entry>>(emptyList())
+    private var savedTripsRead = false
+    fun savedTrips(ctx: Context): List<uk.noammm.kav.data.SavedTrips.Entry> {
+        if (!savedTripsRead) { savedTrips = uk.noammm.kav.data.SavedTrips.list(ctx); savedTripsRead = true }
+        return savedTrips
+    }
+    fun savedTrip(ctx: Context, trip: Transit.Itinerary): uk.noammm.kav.data.SavedTrips.Entry? =
+        savedTrips(ctx).firstOrNull { uk.noammm.kav.data.SavedTrips.keyOf(it.journey.trip) == uk.noammm.kav.data.SavedTrips.keyOf(trip) }
+    fun saveTrip(ctx: Context, journey: ActiveJourney) {
+        if (savedTrip(ctx, journey.trip) != null) return
+        uk.noammm.kav.data.SavedTrips.save(ctx, journey)
+        savedTrips = uk.noammm.kav.data.SavedTrips.list(ctx)
+    }
+    fun removeSavedTrip(ctx: Context, id: Long) {
+        uk.noammm.kav.data.SavedTrips.remove(ctx, id)
+        savedTrips = uk.noammm.kav.data.SavedTrips.list(ctx)
+    }
+    fun moveSavedTrip(ctx: Context, from: Int, to: Int) {
+        val now = savedTrips.toMutableList()
+        if (from !in now.indices || to !in now.indices) return
+        now.add(to, now.removeAt(from))
+        savedTrips = now
+        uk.noammm.kav.data.SavedTrips.reorder(ctx, now.map { it.id })
+    }
     var lineAlerts by mutableStateOf(ctx?.let { Prefs.lineAlerts(it) } ?: emptyList())
     // The rider adding or deleting a line alert: an extension holding line.alerts.save is told the whole list as it would
     // be kept, and keeps it itself.

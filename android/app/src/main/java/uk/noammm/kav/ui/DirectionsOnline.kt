@@ -775,6 +775,10 @@ fun DirectionsOnline(model: KavModel) {
             },
             onSetFavourite = { f -> model.settingFavourite = f },
             onTrip = ::planRecent,
+            onSavedTrip = { entry ->
+                openTrip(OpenTrip(entry.journey.trip, entry.journey.resolved, entry.journey.fromLabel, entry.journey.toLabel,
+                    backHome = true, stopovers = entry.journey.stopovers))
+            },
             onResume = {
                 model.activeJourney?.let { journey ->
                     openTrip(OpenTrip(journey.trip, journey.resolved, journey.fromLabel, journey.toLabel, resume = true, stopovers = journey.stopovers))
