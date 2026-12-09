@@ -54,10 +54,11 @@ object LastRide {
     // in steps (the same rule as nextWake for line alerts): each step comes in time however late it runs.
     fun approach(at: Long, now: Long): Long = if (at - now <= 120) at else now + (at - now) * 4 / 7
 
-    // An alert that also says when to leave for the last ride warns first only when the warning comes before that: with
-    // a walk as long as the warning's lead, the minute to get going counted (LeaveNowTimes.READY), the two would come
-    // together, so only the time to leave is said.
-    fun warnsFirst(leaveNow: Boolean, walkMin: Int, warnMin: Int): Boolean = !leaveNow || walkMin + 1 < warnMin
+    // An alert that also says when to leave for the last ride warns first only when the warning comes well before that:
+    // with a walk nearly as long as the warning's lead, the minute to get going counted (LeaveNowTimes.READY), the two
+    // would come one on top of the other, so only the time to leave is said.
+    const val WARN_APART_MIN = 5
+    fun warnsFirst(leaveNow: Boolean, walkMin: Int, warnMin: Int): Boolean = !leaveNow || walkMin + 1 + WARN_APART_MIN <= warnMin
 
     // Saying when to leave for a last ride, it is watched from this long before the walk's length before it, the
     // server asked for its live time, to this long after its timetable time, for one that runs late.

@@ -105,12 +105,19 @@ fun main() {
     check("yesterday's quieted gives way to today's", LastRide.pick(listOf(yest + 600, tod), 20, yest + 600, base, grace) == tod)
     check("nothing left", LastRide.pick(listOf(yest), 20, 0, base, grace) == null)
 
-    // warnsFirst: an alert that also says when to leave warns first only when the warning comes before that.
+    // warnsFirst: an alert that also says when to leave warns first only when the warning comes well before that.
     check("no time to leave asked: it warns", LastRide.warnsFirst(false, 45, 10))
-    check("a walk shorter than the lead: both", LastRide.warnsFirst(true, 7, 20) && LastRide.warnsFirst(true, 18, 20))
-    check("a walk and its minute as long as the lead: the time to leave alone", !LastRide.warnsFirst(true, 19, 20))
+    check("the warning five minutes before the time to leave, or more: both", LastRide.warnsFirst(true, 7, 20) && LastRide.warnsFirst(true, 14, 20))
+    check("the warning under five minutes before the time to leave: the time to leave alone", !LastRide.warnsFirst(true, 15, 20) && !LastRide.warnsFirst(true, 8, 10))
     check("a walk as long as the lead: the time to leave alone", !LastRide.warnsFirst(true, 20, 20))
     check("a walk longer than the lead: the time to leave alone", !LastRide.warnsFirst(true, 30, 20))
+
+    // Once the time to leave for a last ride has come, its warning is quieted as after it fired: the next day's is
+    // picked and waked for, and this one is not said late.
+    val gone = base + 600L
+    val next = gone + 86400L
+    check("the ride whose time to leave came is passed over", LastRide.pick(listOf(gone, next), 20, gone + grace, base, grace) == next)
+    check("and the wake is the next day's warning", LastRide.plan(listOf(LastRide.State(1, next, 20, gone + grace)), base, grace).let { it.fire.isEmpty() && it.wakeAt == next - 1200 })
 
     // watched, nextWatch: a last ride is watched from half an hour before the walk's length before it to half an hour
     // after its timetable time, and between two the next watch is waited for.
