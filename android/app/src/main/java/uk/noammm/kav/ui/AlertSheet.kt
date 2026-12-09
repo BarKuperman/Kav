@@ -66,7 +66,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -291,9 +290,13 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (m in listOf(10, 15, 20, 30, 45)) DayToggle("$m", warnMin == m, Modifier.weight(1f)) { warnMin = m }
                     }
-                    SwitchField(T("Also when to leave", "גם מתי לצאת"), leaveNow, Modifier.padding(top = K.gap3)) {
-                        leaveNow = it
-                        if (editing == 2) editing = null
+                    ListGroup(Modifier.padding(top = K.gap3)) {
+                        row {
+                            SwitchRow(T("Also when to leave", "גם מתי לצאת"), leaveNow) {
+                                leaveNow = it
+                                if (editing == 2) editing = null
+                            }
+                        }
                     }
                     Unfolding(leaveNow) { walkRow() }
                 }
@@ -357,13 +360,6 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
                         ) else T(
                             "On those days, an alert comes when it's time to leave for the last bus of these lines.",
                             "בימים האלה תגיע התראה כשהגיע הזמן לצאת לאוטובוס האחרון של הקווים האלה.",
-                        )
-                        leaveNow -> if (numbers.isEmpty()) T(
-                            "On those days, an alert comes $warnMin minutes before the last train to these places leaves, and another when it's time to leave.",
-                            "בימים האלה תגיע התראה $warnMin דקות לפני שהרכבת האחרונה ליעדים האלה יוצאת, ועוד אחת כשהגיע הזמן לצאת.",
-                        ) else T(
-                            "On those days, an alert comes $warnMin minutes before the last bus of these lines leaves this stop, and another when it's time to leave.",
-                            "בימים האלה תגיע התראה $warnMin דקות לפני שהאוטובוס האחרון של הקווים האלה יוצא מהתחנה, ועוד אחת כשהגיע הזמן לצאת.",
                         )
                         numbers.isEmpty() -> T(
                             "On those days, an alert comes $warnMin minutes before the last train to these places leaves.",
@@ -460,23 +456,6 @@ private fun TimeButton(label: String, minutes: Int, open: Boolean, modifier: Mod
     ) {
         Text(label, style = K.type.subhead, modifier = Modifier.weight(1f))
         Text(hhmm(minutes * 60), style = K.type.bodyStrong.tabular, color = if (open) K.accentInk else K.text)
-    }
-}
-
-// A choice that is on or off, as a field of the sheet is: its name, and the switch the whole field flips.
-@Composable
-private fun SwitchField(label: String, on: Boolean, modifier: Modifier, onChange: (Boolean) -> Unit) {
-    Row(
-        modifier.heightIn(min = 52.dp).clip(K.capsule).background(K.fill)
-            .semantics(mergeDescendants = true) {
-                toggleableState = if (on) androidx.compose.ui.state.ToggleableState.On else androidx.compose.ui.state.ToggleableState.Off
-            }
-            .clickable(role = Role.Switch) { onChange(!on) }
-            .padding(horizontal = K.gap4),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = K.type.subhead, modifier = Modifier.weight(1f))
-        KavSwitch(on)
     }
 }
 
