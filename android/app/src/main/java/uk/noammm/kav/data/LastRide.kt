@@ -11,18 +11,18 @@ object LastRide {
     // 24*3600, so a 1:20am bus still belongs to the day it started on.
     class Row(val line: String, val endName: String, val daysMask: Int, val depSecs: Long)
 
-    // The day's last departure of the chosen lines at the stop: epoch seconds, or null when none runs that day.
+    // The day's last departure of the chosen lines at the stop, which leaves depSecs after the day's base, or null when
+    // none runs that day.
     // Trains have no line numbers, so for them the choice is which ends the trip reaches.
-    fun lastDeparture(rows: List<Row>, lines: Set<String>, towardNames: Set<String>, day: Int, base: Long): Long? {
+    fun lastRow(rows: List<Row>, lines: Set<String>, towardNames: Set<String>, day: Int): Row? {
         val bit = 1 shl day
-        var last = -1L
+        var last: Row? = null
         for (r in rows) {
             val wanted = if (towardNames.isNotEmpty()) r.endName in towardNames else r.line in lines
             if (!wanted || r.daysMask and bit == 0) continue
-            val at = base + r.depSecs
-            if (at > last) last = at
+            if (last == null || r.depSecs > last.depSecs) last = r
         }
-        return if (last < 0) null else last
+        return last
     }
 
     // One alert as the planner sees it: when its next last bus leaves, how far before it to warn, and until when it
@@ -53,6 +53,23 @@ object LastRide {
     // An inexact alarm may be held back by up to three quarters of the time until it, so a wake far off is aimed at
     // in steps (the same rule as nextWake for line alerts): each step comes in time however late it runs.
     fun approach(at: Long, now: Long): Long = if (at - now <= 120) at else now + (at - now) * 4 / 7
+
+    // An alert that also says when to leave for the last ride warns first only when the warning comes before that: with
+    // a walk as long as the warning's lead the two would come together, so only the time to leave is said.
+    fun warnsFirst(leaveNow: Boolean, walkMin: Int, warnMin: Int): Boolean = !leaveNow || walkMin < warnMin
+
+    // Saying when to leave for a last ride, it is watched from this long before the walk's length before it, the
+    // server asked for its live time, to this long after its timetable time, for one that runs late.
+    const val WATCH_AHEAD = 30 * 60L
+    const val WATCH_LATE = 30 * 60L
+
+    // The last ride being watched now, of an alert's candidate last departures in order, or null between them.
+    fun watched(lastAts: List<Long>, walkMin: Int, now: Long): Long? =
+        lastAts.firstOrNull { now >= it - walkMin * 60L - WATCH_AHEAD && now <= it + WATCH_LATE }
+
+    // When the next one starts being watched, after now.
+    fun nextWatch(lastAts: List<Long>, walkMin: Int, now: Long): Long? =
+        lastAts.map { it - walkMin * 60L - WATCH_AHEAD }.filter { it > now }.minOrNull()
 
     // Which of an alert's candidate last departures (yesterday's first, then today's and the days after, in order)
     // the planner should look at: the first whose grace has not run out and that is not already quieted. After

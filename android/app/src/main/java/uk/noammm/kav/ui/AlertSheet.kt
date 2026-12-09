@@ -66,6 +66,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -77,6 +78,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import uk.noammm.kav.KavModel
 import uk.noammm.kav.data.KavPlan
+import uk.noammm.kav.data.LastRide
 import uk.noammm.kav.data.LineAlert
 import uk.noammm.kav.data.Net
 import uk.noammm.kav.data.PlanRequest
@@ -109,10 +111,14 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
     var kind by remember { mutableStateOf(LineAlert.Kind.TIMES) }
     // How far before the last ride its warning goes up; the rider's choice.
     var warnMin by remember { mutableIntStateOf(20) }
+    // Whether an alert before the last ride says when to leave for it too.
+    var leaveNow by remember { mutableStateOf(false) }
     // The walk to the stop in minutes, for an alert of when to leave; 0 until it's measured or chosen.
     var walk by remember(stop) { mutableIntStateOf(0) }
     // Whether those minutes are the walk from where the rider is, as just measured.
     var walkFromHere by remember(stop) { mutableStateOf(false) }
+    // Whether they are the ones the alert being changed was kept with, so nothing is measured for it.
+    var walkKept by remember { mutableStateOf(false) }
     var walkInfo by remember { mutableStateOf(false) }
     // What is on the wheels: 0 from, 1 until, 2 the walk, null none. last keeps the hour's while its wheels fold away.
     var editing by remember { mutableStateOf<Int?>(null) }
@@ -121,6 +127,7 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
     var last by remember { mutableIntStateOf(0) }
     fun clear() {
         changing = null
+        walkKept = false
         lines = emptySet()
         toward = emptySet()
         editing = null
@@ -136,17 +143,21 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
         to = a.to
         kind = a.kind
         warnMin = a.warnMin
+        leaveNow = a.leaveNow
         // Its own minutes, not measured again from wherever it's being changed.
-        if (a.kind == LineAlert.Kind.LEAVE) { walk = a.walkMin; walkFromHere = false }
+        walkKept = a.kind == LineAlert.Kind.LEAVE || a.leaveNow
+        if (walkKept) { walk = a.walkMin; walkFromHere = false }
         editing = null
     }
     fun edit(which: Int) {
         if (editing == which) editing = null else { editing = which; if (which < 2) last = which }
     }
+    // Whether the alert says when to leave: for each ride in its hours, or for the last ride.
+    val leaves = kind == LineAlert.Kind.LEAVE || kind == LineAlert.Kind.LAST && leaveNow
     // Choosing when to leave measures the walk from where the rider is, once. With no location or no answer the minutes
     // are theirs to choose, and the wheel opens for them.
-    LaunchedEffect(kind == LineAlert.Kind.LEAVE && walk == 0) {
-        if (kind != LineAlert.Kind.LEAVE || walk != 0) return@LaunchedEffect
+    LaunchedEffect(leaves && walk == 0) {
+        if (!leaves || walk != 0) return@LaunchedEffect
         val measured = measuredWalk(ctx, net.lat[stop] to net.lon[stop])
         if (measured != null) { walk = measured; walkFromHere = true } else { walk = 10; editing = 2 }
     }
@@ -225,7 +236,7 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
                 kind.ordinal, { kind = LineAlert.Kind.entries[it]; editing = null },
             )
             // The walk, right under the choice that asks for it: it shows what the choice did, with what it sent.
-            Unfolding(kind == LineAlert.Kind.LEAVE) {
+            val walkRow = @Composable {
                 Column {
                     Row(Modifier.fillMaxWidth().padding(top = K.gap2), verticalAlignment = Alignment.CenterVertically) {
                         WalkButton(
@@ -236,11 +247,11 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
                             if (walk == 0) walk = 10
                             edit(2)
                         }
-                        // Changing an alert measures nothing, so there is nothing to say of it.
-                        if (changing == null) InfoButton(walkInfo, T("the walk", "ההליכה")) { walkInfo = !walkInfo }
+                        // An alert changed with the walk it has measures nothing, so there is nothing to say of it.
+                        if (!walkKept) InfoButton(walkInfo, T("the walk", "ההליכה")) { walkInfo = !walkInfo }
                     }
                     InfoNote(
-                        walkInfo && changing == null,
+                        walkInfo && !walkKept,
                         if (KavPlan.source == Source.OWN) T(
                             "Choosing this sends your location once to your own server's trip planner, to measure the walk to the stop.",
                             "הבחירה הזו שולחת את המיקום שלכם פעם אחת למתכנן המסלולים של השרת שלכם, כדי למדוד את ההליכה לתחנה.",
@@ -255,6 +266,7 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
                     }
                 }
             }
+            Unfolding(kind == LineAlert.Kind.LEAVE) { walkRow() }
             if (numbers.isEmpty()) {
                 Heading(T("Trains to", "רכבות אל"))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(K.gap2), verticalArrangement = Arrangement.spacedBy(K.gap2)) {
@@ -279,6 +291,11 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (m in listOf(10, 15, 20, 30, 45)) DayToggle("$m", warnMin == m, Modifier.weight(1f)) { warnMin = m }
                     }
+                    SwitchField(T("Also when to leave", "גם מתי לצאת"), leaveNow, Modifier.padding(top = K.gap3)) {
+                        leaveNow = it
+                        if (editing == 2) editing = null
+                    }
+                    Unfolding(leaveNow) { walkRow() }
                 }
             }
             Unfolding(kind != LineAlert.Kind.LAST) {
@@ -300,7 +317,7 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
             }
             Spacer(Modifier.height(K.gap5))
             // The walk still being measured: the button waits for it.
-            val measuring = kind == LineAlert.Kind.LEAVE && walk == 0
+            val measuring = leaves && walk == 0
             val ready = (lines.isNotEmpty() || toward.isNotEmpty()) && days != 0 && !measuring
             // Until it can be added, it says what's missing.
             KavButton(
@@ -320,6 +337,7 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
                             changing ?: System.currentTimeMillis(), key, net.stopName(stop), numbers.filter { it in lines }, days, from, to,
                             toward = ending.map(::end), picked = chosen.map(::end),
                             kind = kind, warnMin = warnMin, walkMin = walk.coerceAtLeast(1),
+                            leaveNow = kind == LineAlert.Kind.LAST && leaveNow,
                         )
                         // Changing one keeps its place in the list.
                         model.saveAlerts(ctx, if (changing != null) model.lineAlerts.map { if (it.id == alert.id) alert else it } else model.lineAlerts + alert)
@@ -331,13 +349,31 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
             )
             ChangingText(
                 when (kind) {
-                    LineAlert.Kind.LAST -> if (numbers.isEmpty()) T(
-                        "On those days, an alert comes $warnMin minutes before the last train to these places leaves.",
-                        "בימים האלה תגיע התראה $warnMin דקות לפני שהרכבת האחרונה ליעדים האלה יוצאת.",
-                    ) else T(
-                        "On those days, an alert comes $warnMin minutes before the last bus of these lines leaves this stop.",
-                        "בימים האלה תגיע התראה $warnMin דקות לפני שהאוטובוס האחרון של הקווים האלה יוצא מהתחנה.",
-                    )
+                    LineAlert.Kind.LAST -> when {
+                        // The walk as long as the warning's lead: the time to leave is the one alert.
+                        leaveNow && !LastRide.warnsFirst(true, walk, warnMin) -> if (numbers.isEmpty()) T(
+                            "On those days, an alert comes when it's time to leave for the last train to these places.",
+                            "בימים האלה תגיע התראה כשהגיע הזמן לצאת לרכבת האחרונה ליעדים האלה.",
+                        ) else T(
+                            "On those days, an alert comes when it's time to leave for the last bus of these lines.",
+                            "בימים האלה תגיע התראה כשהגיע הזמן לצאת לאוטובוס האחרון של הקווים האלה.",
+                        )
+                        leaveNow -> if (numbers.isEmpty()) T(
+                            "On those days, an alert comes $warnMin minutes before the last train to these places leaves, and another when it's time to leave.",
+                            "בימים האלה תגיע התראה $warnMin דקות לפני שהרכבת האחרונה ליעדים האלה יוצאת, ועוד אחת כשהגיע הזמן לצאת.",
+                        ) else T(
+                            "On those days, an alert comes $warnMin minutes before the last bus of these lines leaves this stop, and another when it's time to leave.",
+                            "בימים האלה תגיע התראה $warnMin דקות לפני שהאוטובוס האחרון של הקווים האלה יוצא מהתחנה, ועוד אחת כשהגיע הזמן לצאת.",
+                        )
+                        numbers.isEmpty() -> T(
+                            "On those days, an alert comes $warnMin minutes before the last train to these places leaves.",
+                            "בימים האלה תגיע התראה $warnMin דקות לפני שהרכבת האחרונה ליעדים האלה יוצאת.",
+                        )
+                        else -> T(
+                            "On those days, an alert comes $warnMin minutes before the last bus of these lines leaves this stop.",
+                            "בימים האלה תגיע התראה $warnMin דקות לפני שהאוטובוס האחרון של הקווים האלה יוצא מהתחנה.",
+                        )
+                    }
                     LineAlert.Kind.LEAVE -> if (numbers.isEmpty()) T(
                         "On those days and hours, an alert comes when it's time to leave for each train to these places.",
                         "בימים ובשעות האלה, תגיע התראה כשהגיע הזמן לצאת לכל רכבת ליעדים האלה.",
@@ -424,6 +460,23 @@ private fun TimeButton(label: String, minutes: Int, open: Boolean, modifier: Mod
     ) {
         Text(label, style = K.type.subhead, modifier = Modifier.weight(1f))
         Text(hhmm(minutes * 60), style = K.type.bodyStrong.tabular, color = if (open) K.accentInk else K.text)
+    }
+}
+
+// A choice that is on or off, as a field of the sheet is: its name, and the switch the whole field flips.
+@Composable
+private fun SwitchField(label: String, on: Boolean, modifier: Modifier, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier.heightIn(min = 52.dp).clip(K.capsule).background(K.fill)
+            .semantics(mergeDescendants = true) {
+                toggleableState = if (on) androidx.compose.ui.state.ToggleableState.On else androidx.compose.ui.state.ToggleableState.Off
+            }
+            .clickable(role = Role.Switch) { onChange(!on) }
+            .padding(horizontal = K.gap4),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = K.type.subhead, modifier = Modifier.weight(1f))
+        KavSwitch(on)
     }
 }
 
@@ -552,10 +605,12 @@ internal fun alertWhen(a: LineAlert): String {
         runs -> "${dayName(on.first())}-${dayName(on.last())}"
         else -> on.joinToString(", ") { dayName(it) }
     }
-    if (a.kind == LineAlert.Kind.LAST) return days + " · " + T("${a.warnMin} min before the last ride", "${a.warnMin} דקות לפני הנסיעה האחרונה")
+    val walk = " · " + T("${a.walkMin} min walk", "${a.walkMin} דק׳ הליכה")
+    if (a.kind == LineAlert.Kind.LAST) return days + " · " +
+        T("${a.warnMin} min before the last ride", "${a.warnMin} דקות לפני הנסיעה האחרונה") + if (a.leaveNow) walk else ""
     // The hours as one left-to-right piece: with AM and PM, Hebrew put the later time first ("9:00 AM-8:00 AM").
     val hours = "$days · ${T.ltr("${hhmm(a.from * 60)}-${hhmm(a.to * 60)}")}"
-    return if (a.kind == LineAlert.Kind.LEAVE) hours + " · " + T("${a.walkMin} min walk", "${a.walkMin} דק׳ הליכה") else hours
+    return if (a.kind == LineAlert.Kind.LEAVE) hours + walk else hours
 }
 
 // "12, 18", or "To Tel Aviv Center" at a station: what an alert is for.

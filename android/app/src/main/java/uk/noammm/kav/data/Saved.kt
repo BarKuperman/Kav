@@ -37,9 +37,11 @@ class LineAlert(
     // How many minutes the walk to the stop takes, which is how long before each ride a LEAVE alert goes up: measured
     // once from where the rider was when they set it, or their own choice.
     val walkMin: Int = 10,
+    // A LAST alert that says when to leave for the last ride too, the walk before it.
+    val leaveNow: Boolean = false,
 ) {
     // What an alert does on its days: keeps the next rides' times in the notifications through its hours, says when to
-    // leave for each ride in its hours, or warns before the day's last ride.
+    // leave for each ride in its hours, or warns before the day's last ride and, asked to, says when to leave for it.
     enum class Kind(val key: String) { TIMES(""), LEAVE("leave"), LAST("last") }
 
     // Where trains end: the timetable's name, with the stop code and place that tell it from a station of a like name.
@@ -60,7 +62,8 @@ class LineAlert(
         .apply { if (kind == Kind.LAST) put("last", true) }
         .apply { if (kind == Kind.LAST && warnMin != 20) put("warnMin", warnMin) }
         .apply { if (picked.isNotEmpty()) put("picked", JSONArray(picked.map { it.json() })) }
-        .apply { if (kind == Kind.LEAVE) put("walk", walkMin) }
+        .apply { if (leaveNow) put("leave", true) }
+        .apply { if (kind == Kind.LEAVE || leaveNow) put("walk", walkMin) }
 
     // The days' windows around now, as epoch seconds, from the day before (one running past midnight) to a week on.
     private fun windows(now: Long): List<LongRange> {
@@ -97,13 +100,15 @@ class LineAlert(
                 .map { End(it.optString("name"), it.optInt("code"), it.optDouble("lat"), it.optDouble("lon")) }
             val toward = ends("toward")
             if ((lines.isEmpty() && toward.isEmpty()) || o.optString("stop").isBlank()) return null
+            val kind = Kind.entries.firstOrNull { it != Kind.TIMES && it.key == o.optString("kind") }
+                ?: if (o.optBoolean("last")) Kind.LAST else Kind.TIMES
             return LineAlert(
                 o.optLong("id"), o.optString("stop"), o.optString("name"), lines, o.optInt("days", WEEKDAYS) and 0x7F,
                 o.optInt("from").coerceIn(0, 1439), o.optInt("to").coerceIn(0, 1439), toward = toward,
-                kind = Kind.entries.firstOrNull { it != Kind.TIMES && it.key == o.optString("kind") }
-                    ?: if (o.optBoolean("last")) Kind.LAST else Kind.TIMES,
+                kind = kind,
                 warnMin = o.optInt("warnMin", 20).coerceIn(5, 120), picked = ends("picked"),
                 walkMin = o.optInt("walk", 10).coerceIn(1, 60),
+                leaveNow = kind == Kind.LAST && o.optBoolean("leave"),
             )
         }
 

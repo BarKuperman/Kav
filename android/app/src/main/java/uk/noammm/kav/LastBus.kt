@@ -11,6 +11,7 @@ import androidx.core.app.NotificationManagerCompat
 import kotlinx.coroutines.runBlocking
 import uk.noammm.kav.data.KavLive
 import uk.noammm.kav.data.LastRide
+import uk.noammm.kav.data.LeaveNowTimes
 import uk.noammm.kav.data.LineAlert
 import uk.noammm.kav.data.Net
 import uk.noammm.kav.data.Schedules
@@ -20,7 +21,6 @@ import uk.noammm.kav.ui.T
 import uk.noammm.kav.ui.clockFormat
 import java.time.Instant
 import java.time.ZoneId
-import java.time.LocalDate
 import java.util.Date
 
 // The phone's alarm, a restart, an update or a new clock: the last-bus warnings brought up to date and the next wake
@@ -63,6 +63,10 @@ object LastBus {
     // After the alerts change, and when Kav opens (a force stop drops its alarms).
     fun reschedule(ctx: Context) {
         val app = ctx.applicationContext
+        // Loaded holds its timetable in snapshot state, and the first read creates that state. Here, on the caller's thread
+        // (the main one when Kav starts), so it is never first created by the thread below while the screen is being
+        // composed, which a screen reading it then fails on ("state created after the snapshot was taken").
+        Loaded.net
         Thread { run(app) }.start()
     }
 
@@ -91,9 +95,19 @@ object LastBus {
         return out
     }
 
-    // The day's last departure of the alert's lines (or train ends) at its stop, epoch seconds; null when none runs.
-    private fun lastDeparture(rows: List<LastRide.Row>, a: LineAlert, day: LocalDate): Long? =
-        LastRide.lastDeparture(rows, a.lines.toSet(), a.toward.map { it.name }.toSet(), day.dayOfWeek.value % 7, Schedules.base(day))
+    // The last ride of each of the alert's days around now, in order, as the timetable has it: its line, where it ends
+    // and when it leaves. Yesterday's service day too: after midnight its last bus can still be ahead. A day none of its
+    // lines runs on has none.
+    internal fun lastRides(net: Net, a: LineAlert, now: Long): List<LeaveNowTimes.Dep> {
+        val rows = rows(net, a)
+        val today = Instant.ofEpochSecond(now).atZone(ZoneId.of("Asia/Jerusalem")).toLocalDate()
+        return (-1L..7L).mapNotNull { d ->
+            val day = today.plusDays(d)
+            if (a.days and (1 shl (day.dayOfWeek.value % 7)) == 0) null
+            else LastRide.lastRow(rows, a.lines.toSet(), a.toward.map { it.name }.toSet(), day.dayOfWeek.value % 7)
+                ?.let { LeaveNowTimes.Dep(it.line, it.endName, Schedules.base(day) + it.depSecs, 0) }
+        }
+    }
 
     @Synchronized fun run(ctx: Context) {
         T.lang = Prefs.lang(ctx)
@@ -105,7 +119,9 @@ object LastBus {
             schedule(ctx, null)
             return
         }
-        val alerts = Prefs.lineAlerts(ctx).filter { it.kind == LineAlert.Kind.LAST }
+        // One that says when to leave for the last ride no later than it would warn of it only does that (LeaveNow).
+        val alerts = Prefs.lineAlerts(ctx)
+            .filter { it.kind == LineAlert.Kind.LAST && LastRide.warnsFirst(it.leaveNow, it.walkMin, it.warnMin) }
         if (alerts.isEmpty()) {
             schedule(ctx, null)
             return
@@ -116,18 +132,10 @@ object LastBus {
             schedule(ctx, now + 3600)
             return
         }
-        val zone = ZoneId.of("Asia/Jerusalem")
-        val today = Instant.ofEpochSecond(now).atZone(zone).toLocalDate()
         // Each alert's next last departure, today or the first day it runs on after it.
         class Due(val a: LineAlert, val at: Long)
         val dues = alerts.mapNotNull { a ->
-            val rows = rows(net, a)
-            // Yesterday's service day too: after midnight its last bus can still be ahead.
-            val ats = (-1L..7L).mapNotNull { d ->
-                val day = today.plusDays(d)
-                if (a.days and (1 shl (day.dayOfWeek.value % 7)) == 0) null else lastDeparture(rows, a, day)
-            }
-            LastRide.pick(ats, a.warnMin, Prefs.alertQuietUntil(ctx, a.id), now, GRACE)?.let { Due(a, it) }
+            LastRide.pick(lastRides(net, a, now).map { it.aimed }, a.warnMin, Prefs.alertQuietUntil(ctx, a.id), now, GRACE)?.let { Due(a, it) }
         }
         // Which to fire and when to wake, from the tested time logic; the wake first, so a run the system cuts
         // short for taking too long has already set the next one.
@@ -148,6 +156,9 @@ object LastBus {
     }
 
     private fun notificationId(a: LineAlert) = a.id.hashCode()
+
+    // An alert's warning taken down: the time to leave for the same ride comes in its place.
+    internal fun clear(ctx: Context, a: LineAlert) = NotificationManagerCompat.from(ctx).cancel(TAG, notificationId(a))
 
     private fun post(ctx: Context, net: Net, a: LineAlert, at: Long, now: Long) {
         val nm = NotificationManagerCompat.from(ctx)
