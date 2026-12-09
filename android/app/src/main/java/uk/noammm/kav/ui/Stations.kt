@@ -481,15 +481,25 @@ private fun DepartureBoard(model: KavModel, net: Net, stop: Int, onBack: () -> U
         // fades out as the rest move up, and one that's new fades in.
         val keys = uniqueKeys(lines.map { it.key })
         // At the top, the board stays there as departures come in above its first row, so the soonest are always in
-        // view; a list keyed by departure would otherwise keep that row first and push the new ones off the top.
+        // view; a list keyed by departure would otherwise keep that row first and push the new ones off the top. "At the
+        // top" can't be read off the list's first index alone: the item before the rows (the extensions' slot) is empty
+        // for most riders, the list then counts the first row as its first visible item, and the board followed that
+        // row down when its live time came in half an hour later. So also: the first item in view is the one the rows
+        // began with (shownLead), with nothing of it scrolled off.
         val boardState = androidx.compose.foundation.lazy.rememberLazyListState()
         val board = rememberPart("stop.board", stop, about)
         val shownKeys = remember { arrayOfNulls<List<String>>(1) }
+        val shownLead = remember { arrayOfNulls<String>(1) }
         SideEffect {
-            if (shownKeys[0] != keys && boardState.firstVisibleItemIndex == 0 && boardState.firstVisibleItemScrollOffset == 0) {
-                boardState.requestScrollToItem(0)
-            }
+            val atTop = boardState.firstVisibleItemScrollOffset == 0 && (boardState.firstVisibleItemIndex == 0 ||
+                boardState.layoutInfo.visibleItemsInfo.firstOrNull()?.key.let { it != null && it == shownLead[0] })
+            if (shownKeys[0] != keys && atTop) boardState.requestScrollToItem(0)
             shownKeys[0] = keys
+            shownLead[0] = when {
+                lines.isEmpty() -> if (standIn) "skeleton-0" else null
+                lines[0].tomorrow -> "tomorrow"
+                else -> keys[0]
+            }
         }
         LazyColumn(Modifier.fillMaxSize(), state = boardState, contentPadding = PaddingValues(
             start = K.gap1, end = K.gap1, bottom = LocalBottomBarInset.current + K.gap4,
