@@ -191,12 +191,38 @@ class TripService : Service() {
     // the stop, where the bus's own position tells the trip where it is.
     private enum class Need(val every: Long, val quality: Int) {
         CLOSE(1_000L, LocationRequestCompat.QUALITY_HIGH_ACCURACY),
+        // Close to a step but with the screen off and the rider still far from where it matters: a fix every few seconds
+        // is enough, and GPS at full rate for the whole walk or ride is what drains the battery.
+        AWAY(5_000L, LocationRequestCompat.QUALITY_BALANCED_POWER_ACCURACY),
         WAITING(60_000L, LocationRequestCompat.QUALITY_BALANCED_POWER_ACCURACY),
         RIDING(120_000L, LocationRequestCompat.QUALITY_LOW_POWER),
     }
     private var need = Need.CLOSE
 
     private fun needNow(): Need {
+        val close = closeNeed()
+        if (close != Need.CLOSE) return close
+        return if (relaxed()) Need.AWAY else Need.CLOSE
+    }
+
+    // Whether the screen is off and the latest fix, fresh and accurate, is still well away from the step's place (where
+    // the rider boards or gets off, or where the walk ends). With no such fix, or a step with no place, it is false.
+    private fun relaxed(): Boolean {
+        val power = getSystemService(android.os.PowerManager::class.java) ?: return false
+        if (power.isInteractive) return false
+        val f = fix ?: return false
+        if (System.currentTimeMillis() / 1000 - f.at > AWAY_FIX_AGE_S || f.accuracy > AWAY_FIX_ACCURACY_M) return false
+        val (journey, step) = journey() ?: return false
+        val s = buildSteps(journey.trip, journey.fromLabel, journey.toLabel).getOrNull(step) ?: return false
+        val place = when (s) {
+            is Step.Walk, is Step.Ride -> s.focus.lastOrNull()
+            is Step.Wait -> s.focus.firstOrNull()
+            else -> null
+        } ?: return false
+        return uk.noammm.kav.ui.metres(f.lat, f.lon, place.first, place.second) > AWAY_M
+    }
+
+    private fun closeNeed(): Need {
         val (journey, step) = journey() ?: return Need.CLOSE
         val now = System.currentTimeMillis() / 1000
         return when (val s = buildSteps(journey.trip, journey.fromLabel, journey.toLabel).getOrNull(step)) {
@@ -383,6 +409,10 @@ class TripService : Service() {
         private const val EXTRA_ALERT = "uk.noammm.kav.trip.ALERT"
         private const val PROMOTED = "android.requestPromotedOngoing"
         private const val TICK_MS = 15_000L
+        // Beyond this many metres from the step's place, with the screen off, the position is asked for less often.
+        private const val AWAY_M = 400.0
+        private const val AWAY_FIX_AGE_S = 60L
+        private const val AWAY_FIX_ACCURACY_M = 50f
         private const val MIN_GAP_MS = 2_000L
         private const val ALERT_MS = 5_000L
 
