@@ -327,16 +327,18 @@ private fun Summary(trip: Transit.Itinerary, r: Transit.Resolved) {
         Text(facts.joinToString(" · "), style = K.type.subhead.tabular)
         Spacer(Modifier.height(K.gap3))
         RouteStrip(trip, r)
-        RouteTags(trip, Modifier.padding(top = K.gap3))
+        RouteTags(trip, Modifier.padding(top = K.gap3), few = fewLeftTags(trip, r))
     }
 }
 
 // What a route is best at, as small ovals on its card and its page: a late train's in red, and a route likely missed.
 // last: one more oval of the caller's after them, as a card's wheelchair accessible.
 @Composable
-internal fun RouteTags(trip: Transit.Itinerary, modifier: Modifier = Modifier, last: String? = null) {
+internal fun RouteTags(trip: Transit.Itinerary, modifier: Modifier = Modifier, last: String? = null, few: List<String> = emptyList()) {
+    // The lines with few departures left come after the rest: they're read from the timetable a moment after the
+    // card shows, and a tag at the end moves no other.
     val tags = trip.tags.mapNotNull { tag -> KavPlan.tagWord(tag)?.let { it to (KavPlan.isLate(tag) || tag == KavPlan.LIKELY_MISSED) } } +
-        listOfNotNull(last?.let { it to false })
+        listOfNotNull(last?.let { it to false }) + few.map { it to false }
     // Tags that come with a later answer open in place, and go the same way.
     var tagged by remember { mutableStateOf(tags) }
     if (tags.isNotEmpty()) tagged = tags

@@ -173,6 +173,14 @@ internal object Timetable {
         refresh(ctx)
     }
 
+    // Whether the copy in use was made for that date: its trips' days are weekdays, each standing for one date of its
+    // week. Its dates are read once for each timetable in memory, as a copy changes only at a start.
+    @Volatile private var made: Pair<Net, TimetableStore.Manifest?>? = null
+    fun covers(ctx: Context, net: Net, day: LocalDate): Boolean {
+        val m = (made?.takeIf { it.first === net } ?: (net to store(ctx).installed()).also { made = it }).second ?: return false
+        return !day.isBefore(m.from) && day.isBefore(m.from.plusDays(m.days.toLong()))
+    }
+
     // At start: the copy downloaded last run, else the one taken in before; null when there's none yet. One that doesn't
     // read is let go and fetched again.
     fun load(ctx: Context): Net? {
