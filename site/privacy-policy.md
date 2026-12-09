@@ -207,9 +207,9 @@ keeps on your phone (your places, favorites, recent trips and settings, and tick
 Rav-Pass or egg). It can send any of this to any server, and that server gets your IP
 address too. Kav can't limit or see what an extension does.
 
-An extension can also draw over other apps, but only after you turn on Display over other apps for Kav in Android's
-settings. Kav declares that permission for extensions alone: it comes off, Kav never asks for it, and Kav itself draws
-nothing over other apps.
+An extension can also draw over other apps, or open Kav over them, but only after you turn on Display over other apps
+for Kav in Android's settings. Kav declares that permission for extensions alone: it comes off, Kav never asks for it,
+and Kav itself draws nothing over other apps.
 
 For each extension, Kav keeps a log on your phone, shown on its page: the lines the extension writes there itself, and
 its failures. An extension connects to the internet by itself, not through Kav, so its requests aren't in that log.

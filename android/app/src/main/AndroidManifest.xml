@@ -37,10 +37,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 
-    <!-- Display over other apps, for extensions: an extension runs inside Kav, so one that draws over other apps (a
-         countdown to the bus, say) can only where Kav declares this. Android lists Kav on its "Display over other apps"
-         screen only once it's declared, and it is turned on there, by hand. Kav itself draws nothing over other apps
-         and never asks for it. -->
+    <!-- Display over other apps, for extensions: an extension runs inside Kav, so one that draws over other apps, or
+         opens Kav over them (an alarm as your stop comes, say), can only where Kav declares this. Android lists Kav on
+         its "Display over other apps" screen only once it's declared, and it is turned on there, by hand. Kav itself
+         draws nothing over other apps and never asks for it. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!-- Line alerts you set wake Kav at their times; a restart drops the phone's alarms,
