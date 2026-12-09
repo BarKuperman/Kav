@@ -85,10 +85,10 @@ object LeftToday {
                 val st = net.dConn[i]
                 val trip = net.tripOf(st)
                 val route = net.tripRoute[trip]
-                // Only trips going the ride's way: those that reach the alighting stop after boarding.
+                // Only trips going the ride's way: those that reach the alighting stop after boarding, and let riders off there.
                 val takes = lines.any { l ->
                     l.from == net.code[s] && l.type == net.rType[route] && l.number == net.rShort[route] &&
-                        (st + 1 until net.tripStart[trip + 1]).any { net.code[net.stStop[it]] == l.toward }
+                        (st + 1 until net.tripStart[trip + 1]).any { net.code[net.stStop[it]] == l.toward && net.letsOff(it) }
                 }
                 if (!takes) continue
                 for ((base, dow) in days) if (net.runsOn(trip, dow)) times.add(base + net.stDep[st])

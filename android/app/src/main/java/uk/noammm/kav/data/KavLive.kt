@@ -720,13 +720,14 @@ object KavLive {
     // One the timetable hasn't (a trip it doesn't run that day, works, a change made after it was built) is on a row of
     // its own: dropped, a stop can look as if nothing there were live. Only the stop's own: a
     // station's platforms share its code, so
-    // there one of a line the platform's timetable has.
+    // there one of a line the platform's timetable has. Not one of a line that only lets riders off at the stop: it
+    // takes no one from there, as a bus at its last stop doesn't.
     fun boardTimes(net: Net, stop: Int, board: Board, now: Long): List<BoardTime> {
         val midnight = now - secondOfDay(now)
         val code = net.code.getOrElse(stop) { 0 }
         val platform = net.platform.getOrElse(stop) { "" }.isNotEmpty()
         fun own(d: Due): BoardTime? {
-            if (d.stop != code || platform && !net.serves(stop, d.number)) return null
+            if (d.stop != code || platform && !net.serves(stop, d.number) || net.onlyLetsOff(stop, d.number)) return null
             val rt = (d.expected - midnight).toInt()
             return BoardTime(d, -1, rt, rt, board.lines[d.route]?.to?.ifEmpty { null })
         }

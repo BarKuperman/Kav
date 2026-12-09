@@ -22,7 +22,7 @@ internal fun Net.nextDepartures(
             val trip = tripOf(st)
             val route = tripRoute[trip]
             if (rType[route] != type) continue
-            if ((st + 1 until tripStart[trip + 1]).any { code[stStop[it]] == to }) rows += st
+            if ((st + 1 until tripStart[trip + 1]).any { code[stStop[it]] == to && letsOff(it) }) rows += st
         }
     }
     fun grouped(deps: List<Pair<Int, Transit.Departure>>, labels: Map<Int, String> = emptyMap()): List<LineDepartures> = deps
@@ -42,7 +42,7 @@ internal fun Net.nextDepartures(
                             val station = name[stStop[it]]
                             station.startsWith(dest) || dest.startsWith(station)
                         } ?: return@any false
-                    (st + 1..end).any { code[stStop[it]] == to }
+                    (st + 1..end).any { code[stStop[it]] == to && letsOff(it) }
                 } == true
                 if (!reaches && time.to != null && time.trip in byTrip)
                     excluded += time.trip to (now - KavLive.secondOfDay(now) + time.static)

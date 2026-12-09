@@ -44,11 +44,12 @@ object Schedules {
     )
 
     // One way a line runs: its provider's id for it, where it ends, its stops in order and its road (empty when the
-    // provider gives none, and the stops are joined instead); alight, the places in it where riders only get off; also,
-    // the provider's ids of ways calling at the very same stops, whose trips are this one's too.
+    // provider gives none, and the stops are joined instead); alight, the places in it where riders only get off; board,
+    // the places where they only get on; also, the provider's ids of ways calling at the very same stops, whose trips
+    // are this one's too.
     class Way(
         val id: String, val to: String, val stops: List<Stop>, val shape: List<Pair<Double, Double>>,
-        val alight: Set<Int> = emptySet(), val also: List<String> = emptyList(),
+        val alight: Set<Int> = emptySet(), val also: List<String> = emptyList(), val board: Set<Int> = emptySet(),
     )
     class Stop(val code: Int, val name: String, val city: String, val lat: Double, val lon: Double)
 
@@ -133,13 +134,13 @@ object Schedules {
         val one = groups.values.map { same ->
             if (same.size == 1) return@map same[0]
             val main = same.maxBy { it.stops.size }
-            // Riders only get off at a stop where none of them takes any on.
-            val alight = if (!byEnd) same.map { it.alight }.reduce { a, b -> a intersect b }
+            // Riders only get off at a stop where none of them takes any on, and only get on where none lets any off.
+            fun only(marked: (Way) -> Set<Int>): Set<Int> = if (!byEnd) same.map(marked).reduce { a, b -> a intersect b }
                 else main.stops.indices.filterTo(HashSet()) { i ->
-                    same.all { w -> w.stops.indices.filter { w.stops[it].code == main.stops[i].code }.all { it in w.alight } }
+                    same.all { w -> w.stops.indices.filter { w.stops[it].code == main.stops[i].code }.all { it in marked(w) } }
                 }
             Way(main.id, main.to, main.stops, main.shape.ifEmpty { same.firstOrNull { it.shape.isNotEmpty() }?.shape.orEmpty() },
-                alight, main.also + same.filter { it !== main }.flatMap { listOf(it.id) + it.also })
+                only { it.alight }, main.also + same.filter { it !== main }.flatMap { listOf(it.id) + it.also }, only { it.board })
         }
         val firsts = one.distinctBy { it.stops.last().code }
         return firsts + one.filter { it !in firsts }

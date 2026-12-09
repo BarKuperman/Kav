@@ -59,8 +59,13 @@ class Net private constructor() {
     lateinit var stStop: StopOfTime; private set
     lateinit var stDep: IntArray; private set
 
-    // Each stop's departures: dConn[dStart[s] until dStart[s + 1]] are its stop times that aren't their trip's last, as
-    // indexes into stStop and stDep, by departure and at the same second by that index.
+    // The stop times where the trip takes no one on, and those where it lets no one off, a bit each, as the timetable's
+    // "only" section marks them. Empty where a timetable has no such section, and every stop is for both.
+    private var noBoarding = LongArray(0)
+    private var noAlighting = LongArray(0)
+
+    // Each stop's departures: dConn[dStart[s] until dStart[s + 1]] are its stop times that aren't their trip's last and
+    // take riders on, as indexes into stStop and stDep, by departure and at the same second by that index.
     lateinit var dStart: IntArray; private set
     lateinit var dConn: IntArray; private set
 
@@ -96,6 +101,52 @@ class Net private constructor() {
     private val hebrew: Map<String, String> by lazy { HashMap<String, String>().apply { for ((he, en) in english) putIfAbsent(en, he) } }
     fun agencyOf(r: Int): String = agency.getOrElse(rAgency.getOrElse(r) { -1 }) { "" }
     fun tripLast(t: Int): Int = stStop[tripStart[t + 1] - 1]
+
+    // Whether the trip takes riders on at that stop time, and whether it lets them off there, as the timetable marks
+    // it. A trip's last stop has no mark for taking no one on: no trip does.
+    fun takesOn(stopTime: Int): Boolean = !marked(noBoarding, stopTime)
+    fun letsOff(stopTime: Int): Boolean = !marked(noAlighting, stopTime)
+
+    private fun marked(bits: LongArray, i: Int): Boolean = (i ushr 6) < bits.size && bits[i ushr 6] ushr (i and 63) and 1L != 0L
+
+    // Whether a line of that number calls at the stop only to let riders off: it leaves there with no one new.
+    fun onlyLetsOff(stop: Int, number: String): Boolean =
+        lettingOff[stop]?.any { rShort[it] == number } == true &&
+            (dStart[stop] until dStart[stop + 1]).none { rShort[tripRoute[tripOf(dConn[it])]] == number }
+
+    // What a line's trips say of each stop of one of its ways (routes: the line's; stops: the way's, in order): 1 where
+    // none of them takes riders on, 2 where none lets them off, 3 where neither, 0 at a stop like any other.
+    fun onlyAt(routes: Set<Int>, stops: List<Int>): IntArray {
+        val out = IntArray(stops.size)
+        if (noBoarding.isEmpty()) return out
+        val places = HashMap<Int, MutableList<Int>>()
+        stops.forEachIndexed { i, s -> places.getOrPut(s) { ArrayList(1) }.add(i) }
+        val called = BooleanArray(stops.size); val on = BooleanArray(stops.size); val off = BooleanArray(stops.size)
+        for (t in tripRoute.indices) {
+            if (tripRoute[t] !in routes) continue
+            for (k in tripStart[t] until tripStart[t + 1]) for (i in places[stStop[k]] ?: continue) {
+                called[i] = true
+                if (takesOn(k)) on[i] = true
+                if (letsOff(k)) off[i] = true
+            }
+        }
+        for (i in out.indices) if (called[i]) out[i] = (if (on[i]) 0 else NO_BOARDING) or (if (off[i]) 0 else NO_ALIGHTING)
+        return out
+    }
+
+    // Each stop's routes that have a trip taking no one on there.
+    private val lettingOff: Map<Int, IntArray> by lazy {
+        val found = HashMap<Int, HashSet<Int>>()
+        for (w in noBoarding.indices) {
+            var bits = noBoarding[w]
+            while (bits != 0L) {
+                val st = w * 64 + java.lang.Long.numberOfTrailingZeros(bits)
+                bits = bits and (bits - 1)
+                found.getOrPut(stStop[st]) { HashSet() }.add(tripRoute[tripOf(st)])
+            }
+        }
+        found.mapValues { it.value.toIntArray() }
+    }
     fun runsOn(t: Int, day: Int): Boolean = tripDays[t] and (1 shl day) != 0
 
     fun tripOf(stopTime: Int): Int {
@@ -285,6 +336,7 @@ class Net private constructor() {
                     moreEn = HashMap<String, String>().apply { repeat(vi()) { put(vs(), vs()) } }
                     if (nameEn.size != nS || cityEn.size != nC) { nameEn = emptyArray(); cityEn = emptyArray(); moreEn = emptyMap() }
                 }
+                if (section == "only") readOnly(nT)
                 p = end
             }
         }
@@ -297,6 +349,32 @@ class Net private constructor() {
         unpacking = null; filled = Int.MAX_VALUE
     }
 
+    // The "only" section: each way a trip is marked, as its runs of marked stops (the unmarked stops before the run,
+    // its length, and its mark: 1 the trip takes no one on there, 2 it lets no one off, 3 neither), then each marked trip,
+    // counted from the last one, and which way it's marked. Marks that don't fit the trips they name are all left out.
+    private fun readOnly(nT: Int) {
+        val ways = Array(vi()) { IntArray(vi() * 3) { vi() } }
+        val on = LongArray((stStop.size + 63) ushr 6); val off = LongArray(on.size)
+        var t = 0
+        repeat(vi()) {
+            t += vi()
+            val way = ways.getOrNull(vi())
+            if (way == null || t !in 0 until nT) return
+            var k = tripStart[t]
+            for (r in way.indices step 3) {
+                k += way[r]
+                val end = k + way[r + 1]
+                if (way[r] < 0 || end < k || end > tripStart[t + 1]) return
+                while (k < end) {
+                    if (way[r + 2] and NO_BOARDING != 0) on[k ushr 6] = on[k ushr 6] or (1L shl (k and 63))
+                    if (way[r + 2] and NO_ALIGHTING != 0) off[k ushr 6] = off[k ushr 6] or (1L shl (k and 63))
+                    k++
+                }
+            }
+        }
+        noBoarding = on; noAlighting = off
+    }
+
     // The stop times go to their stops as they come in the file, which reads it once from end to end, and each stop's
     // few are then put in order. Sorting them all by time first, then dealing them out, jumped about the week's 6.7
     // million stop times three times over and took most of the time the timetable needs to open.
@@ -307,7 +385,7 @@ class Net private constructor() {
         dStart = IntArray(nS + 1)
         for (t in 0 until nT) {
             var k = start[t]; val z = start[t + 1] - 1
-            while (k < z) { dStart[stop[k] + 1]++; k++ }
+            while (k < z) { if (takesOn(k)) dStart[stop[k] + 1]++; k++ }
         }
         var most = 0
         for (s in 0 until nS) {
@@ -320,8 +398,10 @@ class Net private constructor() {
         for (t in 0 until nT) {
             var k = start[t]; val z = start[t + 1] - 1
             while (k < z) {
-                val i = fill[stop[k]]++
-                conn[i] = k; at[i] = dep[k]
+                if (takesOn(k)) {
+                    val i = fill[stop[k]]++
+                    conn[i] = k; at[i] = dep[k]
+                }
                 k++
             }
         }
@@ -359,6 +439,10 @@ class Net private constructor() {
     }
 
     companion object {
+        // A stop's marks, as the "only" section and onlyAt have them.
+        const val NO_BOARDING = 1
+        const val NO_ALIGHTING = 2
+
         fun read(input: InputStream): Net = read(input.buffered().use { it.readBytes() })
 
         // A gzip file ends with its size unpacked, so it's unpacked straight into an array of that size, on a thread of

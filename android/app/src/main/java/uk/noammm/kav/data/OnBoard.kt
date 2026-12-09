@@ -68,7 +68,8 @@ object OnBoard {
             val dow = day.dayOfWeek.value % 7
             for (t in trips) {
                 if (!net.runsOn(t, dow)) continue
-                val off = (net.tripStart[t] + 1 until net.tripStart[t + 1]).firstOrNull { net.stStop[it] == alight } ?: continue
+                // Not a run that only takes riders on at that stop: no one gets off it there.
+                val off = (net.tripStart[t] + 1 until net.tripStart[t + 1]).firstOrNull { net.stStop[it] == alight && net.letsOff(it) } ?: continue
                 // Keep the displayed direction even without a location: it must pass the preceding stop first.
                 if ((net.tripStart[t] until off).none { net.stStop[it] == preceding }) continue
                 if (base + net.stDep[off] < now - LATE_S) continue
