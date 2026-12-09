@@ -82,6 +82,9 @@ internal data class TripNotice(
     // title's dot a bare time reads as when the notification came.
     val arriveShort: List<String> = emptyList(),
     val arriveTime: String = "",
+    // text for the small picture-in-picture window, which has little room and a chip whose color already says how live
+    // the time is: waiting, the stop and its platform; riding, only the stops left.
+    val brief: String = text,
 ) {
     val max get() = parts.sumOf { it.first }
 }
@@ -102,7 +105,7 @@ private class Run(
 
 private class Say(
     val title: String, val text: String, val chip: String, val glyph: Glyph, val tint: Int,
-    val dueText: String = "", val due: Transit.Departure? = null,
+    val dueText: String = "", val due: Transit.Departure? = null, val brief: String = text,
 )
 
 private fun lengthOf(leg: Transit.Leg): Double =
@@ -243,15 +246,16 @@ internal fun tripNotice(journey: ActiveJourney, current: Int, fix: Fix?, now: Lo
                 // Another train of the line than the plan's can leave from another platform: its own, when known.
                 val platform = if (dep.tripId == ride.tripId || !r.isTrain(ride)) r.platform(ride, wait)
                     else r.live[Transit.ArrivalKey(ride.fromStop, dep.tripId)]?.platform?.ifBlank { null } ?: dep.platform
+                val where = listOfNotNull(
+                    r.stopName(ride.fromStop)?.takeIf { it.isNotBlank() },
+                    platform.takeIf { it.isNotBlank() }?.let { T("Platform $it", "רציף $it") },
+                )
+                val timed = if (dep.live && r.live[Transit.ArrivalKey(ride.fromStop, dep.tripId)] != null) T("Live", "בזמן אמת") else T("Scheduled", "מתוזמן")
                 Say(
                     "${lineName(ride)} · $leaves",
-                    listOfNotNull(
-                        r.stopName(ride.fromStop)?.takeIf { it.isNotBlank() },
-                        platform.takeIf { it.isNotBlank() }?.let { T("Platform $it", "רציף $it") },
-                        if (dep.live && r.live[Transit.ArrivalKey(ride.fromStop, dep.tripId)] != null) T("Live", "בזמן אמת") else T("Scheduled", "מתוזמן"),
-                    ).joinToString(" · "),
+                    (where + timed).joinToString(" · "),
                     if (mins == 0L) T("now", "עכשיו") else T("$mins min", "$mins דק׳"),
-                    glyph, colourOf(ride), leaves, dep,
+                    glyph, colourOf(ride), leaves, dep, brief = where.joinToString(" · "),
                 )
             }
         }
@@ -294,6 +298,7 @@ internal fun tripNotice(journey: ActiveJourney, current: Int, fix: Fix?, now: Lo
                 "$soon · ${place(ride.toStop)}",
                 T("On ${lineName(ride)} · $stopsText · $timed", "ב${lineName(ride)} · $stopsText · $timed"),
                 soon, Glyph(legMode(ride, r)), colourOf(ride), soon, bus?.departure() ?: Transit.Departure(ride.tripId, ride.arr),
+                brief = stopsText,
             )
         }
         is Step.Taxi -> Say(
@@ -323,6 +328,7 @@ internal fun tripNotice(journey: ActiveJourney, current: Int, fix: Fix?, now: Lo
         say.title, say.text, T("Arrive ${time(arrive)}", "הגעה ב-${time(arrive)}"),
         say.chip, parts, progress, say.glyph, say.tint, dueText = say.dueText, due = say.due, stops = stops,
         arriveShort = if (twelve) listOf(T("Arrive $bare", "הגעה ב-$bare")) else emptyList(), arriveTime = bare,
+        brief = say.brief,
     )
 }
 

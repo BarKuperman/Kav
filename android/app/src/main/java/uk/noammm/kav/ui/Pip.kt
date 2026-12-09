@@ -16,8 +16,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -59,23 +57,10 @@ fun PipOverlay(model: KavModel) {
                 // When the bus leaves your stop, or gets you to yours, in the search results' colours for that time.
                 val due = n.due?.let { depColour(it) }
                 Column(Modifier.weight(1f)) {
-                    // The time (the chip on the right already says it) and the bus's "Live" word are left off here, so
-                    // the station and the arrival get the room.
-                    val dueTxt = n.dueText
-                    val title = when {
-                        dueTxt.isEmpty() -> n.title
-                        n.title.endsWith(" · $dueTxt") -> n.title.removeSuffix(" · $dueTxt")
-                        n.title.startsWith("$dueTxt · ") && n.chip == dueTxt -> n.title.removePrefix("$dueTxt · ")
-                        else -> n.title
-                    }
-                    FitText(title, style = K.type.subhead.copy(color = K.text, fontWeight = FontWeight.SemiBold), min = 0.7f)
-                    // Riding: just the stops left and the arrival. Other steps keep their own line, without "Live".
-                    val live = T(" · Live", " · בזמן אמת")
-                    val stops = n.text.split(" · ").firstOrNull { Regex("stops? left|^עוד .*תחנ").containsMatchIn(it) }
-                    FitText(
-                        listOf(stops ?: n.text.replace(live, ""), n.arrive).filter { it.isNotBlank() }.joinToString(" · "),
-                        style = K.type.caption.copy(fontSize = 15.sp), min = 0.9f,
-                    )
+                    // What the chip beside it already says (the minutes, or how far) is left off the title, which is then
+                    // the line waited for or the place gone to, and gets the room.
+                    FitText(pipTitle(n), K.type.subhead.copy(color = K.text, fontWeight = FontWeight.SemiBold))
+                    FitText(listOf(n.brief, n.arrive).filter { it.isNotBlank() }.joinToString(" · "), K.type.subhead)
                 }
                 if (n.chip.isNotBlank()) LiveText(
                     n.chip, style = K.type.caption, color = due ?: K.text, maxLines = 1,
@@ -129,12 +114,31 @@ private fun TripBar(n: TripNotice) {
     }
 }
 
-// One line that shrinks, down to `min` of its size, until all of it fits.
+// The notice's title without what its chip says: the time a ride leaves or arrives at ("Bus 7 · 3 min", "3 min · Savidor"),
+// or how far a walk still is ("350 m · Savidor").
+internal fun pipTitle(n: TripNotice): String = when {
+    n.dueText.isNotEmpty() && n.title.endsWith(" · ${n.dueText}") -> n.title.removeSuffix(" · ${n.dueText}")
+    n.chip.isNotEmpty() && n.title.startsWith("${n.chip} · ") -> n.title.removePrefix("${n.chip} · ")
+    else -> n.title
+}
+
+// The smallest a line of the small window gets, as a segment's label elsewhere.
+private const val FIT_MIN_SP = 10f
+
+// One line at the largest size, from the style's own down to FIT_MIN_SP, at which all of it fits: measured before it
+// is drawn, so it never shows cut and then shrinks. Too long even then, it ends in "…".
 @Composable
-private fun FitText(text: String, style: androidx.compose.ui.text.TextStyle, min: Float) {
-    var scale by remember(text) { mutableFloatStateOf(1f) }
-    Text(
-        text, style = style.copy(fontSize = style.fontSize * scale), maxLines = 1, softWrap = false,
-        onTextLayout = { if (it.hasVisualOverflow && scale > min) scale = (scale * 0.94f).coerceAtLeast(min) },
-    )
+private fun FitText(text: String, style: androidx.compose.ui.text.TextStyle) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val room = constraints.maxWidth
+        val size = remember(text, style, room) {
+            var s = style.fontSize.value
+            while (s > FIT_MIN_SP && measurer.measure(text = text, style = style.copy(fontSize = s.sp), softWrap = false, maxLines = 1).size.width > room) {
+                s = (s - 1f).coerceAtLeast(FIT_MIN_SP)
+            }
+            s.sp
+        }
+        Text(text, style = style.copy(fontSize = size), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+    }
 }
