@@ -1407,7 +1407,9 @@ private fun Shell(model: KavModel) {
             // Settings covers the bar in the overlay above this scaffold; its opening doesn't resize the tabs.
             val covered = model.report != null
             val shown = !model.navigating && !covered
-            Box(Modifier.graphicsLayer { alpha = if (model.settingsOpen || uk.noammm.kav.ui.Sheets.open > 0) 0f else 1f }) {
+            // While Settings or a sheet is open, the bar keeps its size but isn't placed: hidden only by its alpha it still
+            // took taps, so a sheet's button over it (Done in the time sheet) opened a tab instead.
+            androidx.compose.ui.layout.Layout({
                 if (!shown) Spacer(Modifier.fillMaxWidth().windowInsetsBottomHeight(WindowInsets.safeDrawing))
                 androidx.compose.animation.AnimatedVisibility(
                     shown,
@@ -1416,6 +1418,13 @@ private fun Shell(model: KavModel) {
                     exit = androidx.compose.animation.slideOutVertically(tween(200)) { it } +
                         androidx.compose.animation.fadeOut(tween(150)),
                 ) { uk.noammm.kav.ui.KavPart("tabbar", model.tab, { org.json.JSONObject().put("tab", model.tab.name.lowercase()) }) { TabBar(model) } }
+            }) { parts, limits ->
+                val placed = parts.map { it.measure(limits.copy(minWidth = 0, minHeight = 0)) }
+                val width = maxOf(limits.minWidth, placed.maxOfOrNull { it.width } ?: 0)
+                val height = maxOf(limits.minHeight, placed.maxOfOrNull { it.height } ?: 0)
+                layout(width, height) {
+                    if (!model.settingsOpen && uk.noammm.kav.ui.Sheets.open == 0) placed.forEach { it.place(0, 0) }
+                }
             }
         },
     ) { pad ->
@@ -2661,4 +2670,3 @@ object Prefs {
         LineBadgeAppearance.of(store(ctx).getString("lineBadgeAppearance", null))
     fun setLineBadges(ctx: Context, a: LineBadgeAppearance) = store(ctx).edit().putString("lineBadgeAppearance", a.name).apply()
 }
-
