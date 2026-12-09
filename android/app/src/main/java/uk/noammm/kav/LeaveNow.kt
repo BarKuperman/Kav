@@ -175,7 +175,7 @@ object LeaveNow {
             )
             if (turn.told != told) Prefs.setLeaveTold(ctx, a.id, turn.told, alerts.mapTo(HashSet()) { it.id })
             turn.alert?.let {
-                if (a.kind == LineAlert.Kind.LAST) LastBus.clear(ctx, a)
+                watched(a)?.let { ride -> LastBus.left(ctx, a, ride.aimed, net) }
                 post(ctx, a, it, now, until)
             }
             turn.wakeAt?.let { wake = minOf(wake ?: it, it) }

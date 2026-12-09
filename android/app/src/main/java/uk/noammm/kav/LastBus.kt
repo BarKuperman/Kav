@@ -109,7 +109,8 @@ object LastBus {
         }
     }
 
-    @Synchronized fun run(ctx: Context) {
+    // loaded: the timetable, where the caller has it read already.
+    @Synchronized fun run(ctx: Context, loaded: Net? = null) {
         T.lang = Prefs.lang(ctx)
         Shown.twelveHour = Prefs.twelveHour(ctx)
         val now = System.currentTimeMillis() / 1000
@@ -126,7 +127,7 @@ object LastBus {
             schedule(ctx, null)
             return
         }
-        val net = Loaded.net ?: runBlocking { runCatching { loadNet(ctx) }.getOrNull() }
+        val net = loaded ?: Loaded.net ?: runBlocking { runCatching { loadNet(ctx) }.getOrNull() }
         if (net == null) {
             // The timetable could not be read: try again in an hour rather than dropping the warnings.
             schedule(ctx, now + 3600)
@@ -157,8 +158,12 @@ object LastBus {
 
     private fun notificationId(a: LineAlert) = a.id.hashCode()
 
-    // An alert's warning taken down: the time to leave for the same ride comes in its place.
-    internal fun clear(ctx: Context, a: LineAlert) = NotificationManagerCompat.from(ctx).cancel(TAG, notificationId(a))
+    // The time to leave for an alert's last ride, the one at this timetable time, has come: its warning gives way to
+    // it and is not said after it, as after a swipe, and the wake is set for the next day's.
+    internal fun left(ctx: Context, a: LineAlert, at: Long, net: Net?) {
+        Prefs.quietAlert(ctx, a.id, at + GRACE)
+        run(ctx, net)
+    }
 
     private fun post(ctx: Context, net: Net, a: LineAlert, at: Long, now: Long) {
         val nm = NotificationManagerCompat.from(ctx)
