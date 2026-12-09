@@ -1597,6 +1597,8 @@ internal fun NavigateMap(
     val reach = with(LocalDensity.current) { 36.dp.toPx() }
     Box(Modifier.fillMaxSize()) {
         TileMap(framedPoints, modifier, focusKey = step to chosenRide?.tripId, name = "trip view",
+            // Extensions' "trip" shapes (KavMap) show here too, as on the trip page; not on Home's still picture of it.
+            extOn = if (still) null else "trip",
             fitMaxZoom = if (step is Step.Walk || step is Step.Arrive) 18.4f else Geo.MAX_Z.toFloat(),
             recenterOn = if (step is Step.Ride) null else remember(shownHere, legs) { recentreOn(shownHere, legs.map { it.shape }) },
             showRouteControl = !still && step is Step.Ride && follow == null,
