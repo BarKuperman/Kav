@@ -956,7 +956,10 @@ private fun DepartureLine(it: Transit.Itinerary, r: Transit.Resolved, now: Long,
                     append("\u2068$stop\u2069")
                 }
             }
-            if (platform.isNotBlank()) withStyle(SpanStyle(color = K.dim)) { append(T(" • Platform $platform", " • רציף $platform")) }
+            // The platform belongs to the stop, so it follows its name, and never parts from its number at a line's end.
+            if (platform.isNotBlank()) withStyle(SpanStyle(color = K.dim)) {
+                append(if (stop != null) T(", platform\u00A0$platform", ", רציף\u00A0$platform") else T(" • Platform\u00A0$platform", " • רציף\u00A0$platform"))
+            }
             if (fare != null) withStyle(SpanStyle(color = K.dim)) { append(" • $fare") }
         },
         inlineContent = mapOf(
@@ -972,7 +975,8 @@ private fun DepartureLine(it: Transit.Itinerary, r: Transit.Resolved, now: Long,
         ),
         modifier = labels.firstOrNull { l -> l.own }?.let { o -> Modifier.semantics { stateDescription = ownSaid(o) } } ?: Modifier,
         style = K.type.subhead,
-        maxLines = 2, overflow = TextOverflow.Ellipsis,
+        // A third line only with a platform, so a long station's name never costs the line its fare.
+        maxLines = if (platform.isNotBlank()) 3 else 2, overflow = TextOverflow.Ellipsis,
     )
     }
 }
