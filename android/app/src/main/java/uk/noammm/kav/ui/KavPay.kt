@@ -152,10 +152,19 @@ internal object KavPay {
     // The rider says Play Protect's refusal was their own Don't install: not installed, Install again.
     fun chose() { if (step == Step.Blocked) step = Step.Canceled }
 
-    // The F-Droid build: Kav payments' page in the store the phone has.
-    fun openStore(ctx: Context) = runCatching {
-        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + BuildConfig.PAY_PACKAGE)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }.isSuccess
+    // The F-Droid build: Kav payments' page in the store the phone has. The Play Store and Aurora Store answer the same
+    // link and can't have Kav payments, so they're passed over; with no other store, its page on F-Droid's site.
+    internal fun storeFor(answering: Collection<String>): String? = answering.firstOrNull { pkg -> RavPass.Store.entries.none { it.pkg == pkg } }
+
+    fun openStore(ctx: Context): Boolean {
+        val page = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + BuildConfig.PAY_PACKAGE))
+        val store = storeFor(runCatching {
+            @Suppress("DEPRECATION") ctx.packageManager.queryIntentActivities(page, 0).map { it.activityInfo.packageName }
+        }.getOrDefault(emptyList()))
+        fun go(i: Intent) = runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        return store != null && go(page.setPackage(store)) ||
+            go(Intent(Intent.ACTION_VIEW, Uri.parse("https://f-droid.org/packages/" + BuildConfig.PAY_PACKAGE + "/")))
+    }
 
     fun install(ctx: Context) {
         // One at a time: a second tap (the button fading out still takes one) doesn't start another.
