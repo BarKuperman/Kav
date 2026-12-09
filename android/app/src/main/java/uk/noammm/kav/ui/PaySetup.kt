@@ -452,11 +452,13 @@ private fun Install(installedNow: Boolean, scanOff: Boolean, onClose: () -> Unit
         PaySetup.moved -> T("Paying now has its own small app, Kav payments. $asks", "התשלום עבר לתשלומי Kav, אפליקציה קטנה משלו. $asks")
         else -> T("A small second app that reads your ticket in ${app.en}. $asks", "אפליקציה קטנה נוספת שקוראת את הכרטיס ב${app.he}. $asks")
     }
+    // Kav's way past Play Protect follows only an install Kav made itself, which F-Droid's build never makes.
+    val past = if (KavPay.installs) T(" If Play\u00A0Protect stops it, Kav shows you the way past it.", " אם Play\u00A0Protect עוצר אותה, Kav מראה לכם איך לעבור אותו.") else ""
     val why = if (update || installedNow) null else T(
         "It reads only ${app.en}'s ticket screens and brings you back to Kav after you pay. It's separate so that Kav itself " +
-            "never reads the screen, and only riders who pay add it. If Play\u00A0Protect stops it, Kav shows you the way past it.",
+            "never reads the screen, and only riders who pay add it.",
         "היא קוראת רק את מסכי הכרטיס ${app.heOf} ומחזירה אתכם לKav אחרי התשלום. היא נפרדת כדי שKav עצמה לא תקרא את המסך, " +
-            "ורק מי שמשלמים מוסיפים אותה. אם Play\u00A0Protect עוצר אותה, Kav מראה לכם איך לעבור אותו.")
+            "ורק מי שמשלמים מוסיפים אותה.") + past
     val source = said("Allow from this source", "לאפשר מהמקור הזה")
     val allow = T("Turn on $source for Kav. It installs only Kav payments and its own updates.",
         "הפעילו את $source עבור Kav. היא מתקינה רק את תשלומי Kav ואת העדכונים שלה.")
