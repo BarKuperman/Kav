@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -204,15 +205,39 @@ private fun RailJourney(net: Net?, j: IsraelRail.Journey) {
                 1 -> T("1 change", "החלפה אחת")
                 else -> T("$changes changes", "$changes החלפות")
             })
+            TrainTag(first.number)
             PlatformTag(first.fromPlatform)
             for (t in j.trains.drop(1)) {
                 val at = stationName(net, t.from)
-                if (at.isNotBlank()) Tag(T("Change at $at", "החלפה ב$at"))
+                // The train to change to, by its number, beside the station it's boarded at.
+                val number = t.number.takeIf { it > 0 }
+                when {
+                    at.isNotBlank() && number != null -> Tag(T("Change at $at to $number", "החלפה ב$at לרכבת $number"))
+                    at.isNotBlank() -> Tag(T("Change at $at", "החלפה ב$at"))
+                    number != null -> Tag(T("Change to $number", "החלפה לרכבת $number"))
+                }
                 if (t.samePlatform) Tag(T("Same platform", "באותו רציף")) else PlatformTag(t.fromPlatform)
             }
             val late = j.trains.mapNotNull { it.late }.maxOrNull()
             if (late != null && late > 0) Tag(lateLabel(late), late = true)
         }
+    }
+}
+
+// A train's number, as the railway gives it, in the same box as its platform.
+@Composable
+private fun TrainTag(number: Int) {
+    if (number <= 0) return
+    Row(
+        Modifier.panel(K.rBadge)
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            T("Train $number", "רכבת $number"),
+            fontSize = 12.sp, color = K.text, fontWeight = FontWeight.Medium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
