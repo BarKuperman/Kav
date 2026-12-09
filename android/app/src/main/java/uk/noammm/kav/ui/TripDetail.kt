@@ -533,13 +533,11 @@ private fun Timeline(
                         boarded = n
                     } else {
                         // Getting off one train to walk to another: the platform it comes in at.
-                        val walkingToTrain = r.isTrain(l) &&
-                            trip.legs.drop(i + 1).firstOrNull { it.kind == Transit.LegKind.RIDE }?.let(r::isTrain) == true
                         Rail(Mark.STOP, ride, walk, tint) {
                             StopRowDetail(
                                 stopRowName(r, l.toStop, T("Get off here", "ירידה כאן")), alight?.code,
                                 hm.format(Date((if (r.isTrain(l)) r.alightAt(l) else l.arr) * 1000)), mode,
-                                platform = if (walkingToTrain) r.alightPlatform(l) else "",
+                                platform = if (r.isTrain(l)) r.alightPlatform(l) else "",
                                 stopId = if (l === lastRide) l.toStop else -1,
                                 streetView = alight?.point?.let { lookAt(it, l, r, alight) },
                             )

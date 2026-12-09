@@ -914,11 +914,12 @@ private fun DepartureLine(it: Transit.Itinerary, r: Transit.Resolved, now: Long,
     val amount = Shown.fareProfile.price(it)
     val fare = if (amount >= 0) "%s%.2f".format(Locale.US, it.currency.ifBlank { "" }, amount / 100.0) else null
 
+    val platform = if (ride != null && r.isTrain(ride)) r.platform(ride, wait) else ""
     val lead = labels.firstOrNull()?.dep
     // The line opens once its departures or stop come in, and a new live time rolls in where the old one was, the rest
     // of the line staying put or sliding over to make room.
     androidx.compose.animation.AnimatedVisibility(
-        labels.isNotEmpty() || stop != null || fare != null,
+        labels.isNotEmpty() || stop != null || fare != null || platform.isNotBlank(),
         enter = androidx.compose.animation.expandVertically(androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 500f), expandFrom = androidx.compose.ui.Alignment.Top) +
         androidx.compose.animation.fadeIn(tween(200, delayMillis = 60)),
         exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 500f), shrinkTowards = androidx.compose.ui.Alignment.Top) +
@@ -950,6 +951,7 @@ private fun DepartureLine(it: Transit.Itinerary, r: Transit.Resolved, now: Long,
                     append("\u2068$stop\u2069")
                 }
             }
+            if (platform.isNotBlank()) withStyle(SpanStyle(color = K.dim)) { append(T(" • Platform $platform", " • רציף $platform")) }
             if (fare != null) withStyle(SpanStyle(color = K.dim)) { append(" • $fare") }
         },
         inlineContent = mapOf(

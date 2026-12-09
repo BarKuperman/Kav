@@ -477,6 +477,8 @@ object KavPlan {
             fromStop = from, toStop = to, nextDeps = listOf(mine), shortName = label,
             alertCategory = alertCategory, alertText = alertText, alertIds = alertIds,
             shape = shape.ifEmpty { ids.mapNotNull { stops[it]?.point } },
+            // Where the plan says the ride is boarded and left, when an extension's planner knows (plan 2.1).
+            platform = l.optString("fp").trim().take(12), toPlatform = l.optString("tp").trim().take(12),
         )
     }
 

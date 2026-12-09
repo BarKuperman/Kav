@@ -1682,14 +1682,24 @@ internal fun ReportButton(onClick: () -> Unit) =
 // the live times where the rider gets off, often not yet. Null when it isn't a change of trains there, or the next
 // one's platform isn't known.
 internal fun platformChange(step: Step.Ride, ride: Transit.Leg, r: Transit.Resolved, chosen: Map<Int, Int>): String? {
-    val (next, nextWait) = step.change?.let { boardingChoice(it.ride, it.wait, chosen[it.legIndex] ?: 0) } ?: return null
+    // A train comes in at a platform whether or not the rider changes there: the live times have it, often not yet.
+    val inAt = if (r.isTrain(ride)) r.alightPlatform(ride) else ""
+    val (next, nextWait) = step.change?.let { boardingChoice(it.ride, it.wait, chosen[it.legIndex] ?: 0) }
+        ?: return inAt.takeIf { it.isNotBlank() }?.let { T("You arrive on platform $it", "מגיעים לרציף $it") }
     // The same station by the ministry's code; an extension's stops only by their own ids.
     val code = r.stop(next.fromStop)?.ministryCode()?.toString()
     val alight = r.stop(ride.toStop)?.ministryCode()?.toString()
     val there = next.fromStop == ride.toStop || !code.isNullOrBlank() && code == alight
-    val out = if (there && r.isTrain(ride) && r.isTrain(next)) r.platform(next, nextWait) else ""
-    if (out.isBlank()) return null
-    val inAt = r.alightPlatform(ride)
+    val arrives = inAt.takeIf { it.isNotBlank() }?.let { T("You arrive on platform $it", "מגיעים לרציף $it") }
+    if (!there || !r.isTrain(ride)) return arrives
+    if (!r.isTrain(next)) {
+        // A light rail has no platform numbers, so it is told by its direction; a bus by its platform where numbered.
+        val onward = if (legMode(next, r) == Mode.TRAM) lightRailToward(next, r)?.let { T("Light rail $it", "הרכבת הקלה $it") }
+            else r.platform(next, nextWait).takeIf { it.isNotBlank() }?.let { T("Your bus leaves from platform $it", "האוטובוס יוצא מרציף $it") }
+        return listOfNotNull(arrives, onward).joinToString(" · ").ifBlank { null }
+    }
+    val out = r.platform(next, nextWait)
+    if (out.isBlank()) return arrives
     return when {
         inAt.isBlank() -> T("Your next train leaves from platform $out", "הרכבת הבאה יוצאת מרציף $out")
         inAt == out -> T("Your next train leaves from the same platform", "הרכבת הבאה יוצאת מאותו רציף")

@@ -206,6 +206,10 @@ object Transit {
         val insideMeters: Int = 0,
         // Of a walk's seconds, the station's own time inside it (a plan's "is"), from its entrance to its platforms.
         val insideSeconds: Int = 0,
+        // A ride's platforms where its plan names them (an extension's plan, "fp" and "tp"): where it is
+        // boarded and where it is left. Live times, once they have a platform, say it after the plan.
+        val platform: String = "",
+        val toPlatform: String = "",
     ) {
         val options get() = alternatives.ifEmpty { listOf(this) }
         // Every line that can take the ride by when it leaves, as a route card lists them: the card's own first of those
@@ -383,13 +387,15 @@ object Transit {
                 ?: departures(ride, wait).firstOrNull { it.tripId == ride.tripId && it.platform.isNotBlank() }?.platform
                 ?: wait?.options?.firstOrNull { it.lineId == ride.lineId }?.nextDeps
                     ?.firstOrNull { it.tripId == ride.tripId && it.platform.isNotBlank() }?.platform
+                ?: ride.platform.ifBlank { null }
                 ?: plannedPlatform(ride, ride.fromStop).ifBlank { null }
                 ?: railPlatforms(ride)?.from.orEmpty()
 
         // The platform a train stops at where the rider gets off it, once the live times there have it, else as the
         // railway has it.
         fun alightPlatform(ride: Leg): String =
-            live[ArrivalKey(ride.toStop, ride.tripId)]?.platform?.ifBlank { null } ?: railPlatforms(ride)?.to.orEmpty()
+            live[ArrivalKey(ride.toStop, ride.tripId)]?.platform?.ifBlank { null }
+                ?: ride.toPlatform.ifBlank { null } ?: railPlatforms(ride)?.to.orEmpty()
 
         // The railway's own platforms for a train, once asked (RailPlatforms).
         private fun railPlatforms(ride: Leg): RailPlatforms.Platforms? {

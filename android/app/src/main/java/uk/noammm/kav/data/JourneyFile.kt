@@ -174,6 +174,8 @@ object JourneyFile {
             .put("m", l.meters)
             .apply { if (l.insideMeters > 0) put("im", l.insideMeters) }
             .apply { if (l.insideSeconds > 0) put("is", l.insideSeconds) }
+            .apply { if (l.platform.isNotEmpty()) put("platform", l.platform) }
+            .apply { if (l.toPlatform.isNotEmpty()) put("toPlatform", l.toPlatform) }
             .put("deps", JSONArray().apply { l.nextDeps.forEach { put(json(it)) } })
             .put("name", l.shortName).put("pathway", l.pathway)
             .put("fare", l.fare).put("cur", l.currency)
@@ -200,6 +202,7 @@ object JourneyFile {
         meters = o.optInt("m"), insideMeters = o.optInt("im"), insideSeconds = o.optInt("is"),
         nextDeps = objects(o.optJSONArray("deps")).map { departure(it, m) },
         shortName = o.optString("name"), pathway = o.optBoolean("pathway"),
+        platform = o.optString("platform"), toPlatform = o.optString("toPlatform"),
         fare = o.optInt("fare", -1), currency = o.optString("cur"),
         shape = points(o.optJSONArray("shape")),
         alertCategory = o.optInt("alertCat"), alertText = o.optString("alertText"),

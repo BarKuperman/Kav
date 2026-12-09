@@ -249,21 +249,34 @@ private fun stationName(net: Net?, station: Int): String {
 // Changing from one train to another at a station, as Better Rail tells it: the platform the next one leaves from, set
 // against the one the first comes in at, whether that's across the same platform (the railway says so of its own
 // journeys), and the wait between them.
-internal class TrainChange(val station: String, val inAt: String, val out: String, val across: Boolean, val waitMin: Int)
+internal class TrainChange(
+    val station: String, val inAt: String, val out: String, val across: Boolean, val waitMin: Int,
+    // Changing to a light rail or a bus: its own line in words (a light rail has no platform numbers, so its direction).
+    val onward: String? = null,
+)
+
+// Which way a light rail goes, as its line's end: "towards Bat Yam". Null when the line doesn't say.
+internal fun lightRailToward(next: Transit.Leg, r: Transit.Resolved): String? =
+    r.line(next.lineId)?.destination?.takeIf { it.isNotBlank() }?.let { T("towards $it", "לכיוון $it") }
 
 internal fun trainChange(arriving: Transit.Leg, next: Transit.Leg, nextWait: Transit.Leg?, r: Transit.Resolved): TrainChange? {
-    if (!r.isTrain(arriving) || !r.isTrain(next)) return null
+    if (!r.isTrain(arriving)) return null
+    val toTrain = r.isTrain(next)
     // The same station by the ministry's code; an extension's stops only by their own ids.
     val code = r.stop(next.fromStop)?.ministryCode()?.toString()
     val alight = r.stop(arriving.toStop)?.ministryCode()?.toString()
     if (next.fromStop != arriving.toStop && (code.isNullOrBlank() || code != alight)) return null
     val inAt = r.alightPlatform(arriving)
     val out = r.platform(next, nextWait)
+    val onward = if (toTrain) null
+        else if (legMode(next, r) == Mode.TRAM) lightRailToward(next, r)?.let { T("Light rail $it", "הרכבת הקלה $it") }
+        else out.takeIf { it.isNotBlank() }?.let { T("Your bus leaves from platform $it", "האוטובוס יוצא מרציף $it") }
     val leaves = r.departures(next, nextWait).firstOrNull { it.tripId == next.tripId }?.timeUtc ?: next.dep
     return TrainChange(
         r.stopName(arriving.toStop).orEmpty(), inAt, out,
         across = inAt.isNotBlank() && out.isNotBlank() && inAt != out && RailTrip.across(next),
         waitMin = ((leaves - r.alightAt(arriving)) / 60).toInt().coerceAtLeast(1),
+        onward = onward,
     )
 }
 
@@ -275,7 +288,9 @@ internal fun ChangeBlock(c: TrainChange, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(K.gap1),
     ) {
         if (c.station.isNotBlank()) Text(T("Change at ${c.station}", "החלפה ב${c.station}"), style = K.type.bodyStrong)
+        if (c.onward != null && c.inAt.isNotBlank()) ChangeLine(Icons.Rounded.SwapHoriz, T("You arrive on platform ${c.inAt}", "מגיעים לרציף ${c.inAt}"))
         when {
+            c.onward != null -> c.onward
             c.out.isBlank() -> null
             c.inAt == c.out -> T("Stay at platform ${c.out}", "יש להישאר ברציף ${c.out}")
             c.inAt.isBlank() -> T("Your next train leaves from platform ${c.out}", "הרכבת הבאה יוצאת מרציף ${c.out}")
