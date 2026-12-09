@@ -6610,6 +6610,15 @@ WEIGHED_WINDOW = "PT40M"
 # Beside them, the routes list's own question with WEIGHED_SLACK at every change instead of half a minute: the
 # connections with time to spare, which the planner drops beside a tight one setting out later or arriving sooner.
 WEIGHED_SLACK = "PT3M"
+# Arriving by a time and the last way tonight, the same: the routes list's question again with WEIGHED_SLACK at every
+# change, beside it. The planner searches those backwards from the time, and its backward search keeps no train's
+# transfer time (prepare.py's TRAIN_CHANGE): it changes trains with a minute to spare and drops beside it the same
+# trains with time to change, which changes_kept() then leaves out, so no train route with a change is left (arriving
+# by 09:40 at Rishon LeZion Moshe Dayan from Herzliya on a Wednesday: no 08:41 train changing at Tel Aviv Savidor to
+# the 09:09, for routes leaving half an hour sooner). Its routes that change trains join the routes list's answer (its
+# others would only crowd the list with buses the planner had no trouble with), if they come within WEIGHED_BY seconds
+# of the trip being asked for, or SPARED_LEAST after that answer.
+SPARED, SPARED_LEAST = True, 2
 
 
 def same_line(route, lines):
@@ -6659,6 +6668,22 @@ def weighed_answers(frm, to, when, modes, at, ask=None, bans=WEIGHED_BANS, by=WE
     finally:
         asking.shutdown(wait=False)
     return docs
+
+
+def train_change(edge):
+    """Whether a route of OpenTripPlanner's answer changes from one train to another."""
+    rides = [l["mode"] for l in edge["node"]["legs"] if l["mode"] not in ("WALK", "BICYCLE", "CAR")]
+    return any(a == b == "RAIL" for a, b in zip(rides, rides[1:]))
+
+
+def with_train_changes(doc, other):
+    """doc, OpenTripPlanner's answer, with other's routes that change trains after its own (the same routes twice are
+    left to choose())."""
+    edges = [e for e in ((other.get("data") or {}).get("planConnection") or {}).get("edges") or [] if train_change(e)]
+    mine = ((doc.get("data") or {}).get("planConnection") or {})
+    if not edges or "edges" not in mine:
+        return doc
+    return dict(doc, data=dict(doc["data"], planConnection=dict(mine, edges=(mine["edges"] or []) + edges)))
 
 
 def shown_order(it):
@@ -9059,11 +9084,23 @@ class Handler(BaseHTTPRequestHandler):
             like = asking.submit(as_rider, rider()[0] + "nn" + rider()[3], weighed_answers, frm, to, when, allowed, at, by=WEIGHED_BY - 0.5,
                                  main=lambda wait: main_answer.result(timeout=wait))
             asking.shutdown(wait=False)
+        sparing = None
+        if SPARED and arrive:
+            spared = plan_variables(frm, to, when, arrive, allowed, "main", via, window, at=at)
+            spared["prefs"]["transit"]["transfer"]["slack"] = WEIGHED_SLACK
+            asking = ThreadPoolExecutor(1)
+            sparing = asking.submit(ask_planner, spared)
+            asking.shutdown(wait=False)
         try:
             doc, more = ask_all(frm, to, when, arrive, allowed, way == "n", via, window, at, main_answer.set_result)
         except Exception as e:
             log("planner failed:", repr(e))
             return self.answer(503, {"error": "the planner didn't answer"})
+        if sparing is not None:
+            try:
+                doc = with_train_changes(doc, sparing.result(timeout=max(SPARED_LEAST, WEIGHED_BY - (time.time() - started))))
+            except Exception as e:
+                log("planner failed on the spared question:", repr(e))
         if rest and not any(i["rides"] for i in itineraries(doc, {}, {}, {})):
             ask_rest()
         again = lambda routes: ask_planner(plan_variables(frm, to, when, arrive, allowed, "main", via, window, routes, at))
