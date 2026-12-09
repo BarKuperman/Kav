@@ -37,7 +37,6 @@ import uk.noammm.kav.data.Transit
 import uk.noammm.kav.data.SavedTrips
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.foundation.shape.CircleShape
@@ -404,15 +403,16 @@ internal fun SavedTripRow(entry: SavedTrips.Entry, modifier: Modifier = Modifier
     }
 }
 
+// When a trip was searched, in Israel's time as every other time Kav shows, wherever the phone's clock is set to.
 private fun tripWhen(at: Long): String {
-    val now = java.util.Calendar.getInstance()
-    val then = java.util.Calendar.getInstance().apply { timeInMillis = at }
+    val now = java.util.Calendar.getInstance(ISRAEL)
+    val then = java.util.Calendar.getInstance(ISRAEL).apply { timeInMillis = at }
     fun sameDay() = now.get(java.util.Calendar.YEAR) == then.get(java.util.Calendar.YEAR) &&
         now.get(java.util.Calendar.DAY_OF_YEAR) == then.get(java.util.Calendar.DAY_OF_YEAR)
-    if (sameDay()) return SimpleDateFormat(CLOCK, Locale.US).format(Date(at))
+    if (sameDay()) return clockFormat().format(Date(at))
     now.add(java.util.Calendar.DAY_OF_YEAR, -1)
     if (sameDay()) return T("Yesterday", "אתמול")
-    return SimpleDateFormat("d MMM", T.locale).format(Date(at))
+    return SimpleDateFormat("d MMM", T.locale).apply { timeZone = ISRAEL }.format(Date(at))
 }
 
 @Composable
