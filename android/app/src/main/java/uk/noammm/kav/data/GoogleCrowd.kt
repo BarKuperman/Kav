@@ -45,10 +45,22 @@ object GoogleCrowd {
         data object Unknown : Crowd
         // Kav's own, from the ministry's Rav-Kav taps (KavCrowd): how the hour compares with the line's own, and the month.
         data class Usual(val level: Char, val month: String) : Crowd
+        // Israel Railways' own prediction for the train (RailCrowd): how full at its fullest on the rider's way, as a share
+        // of its seats in percent (over 100 when more ride than sit). In Kav's five steps: under 30, 30 to 49, 50 to 74,
+        // 75 to 99, 100 and over.
+        data class Expected(val percent: Int) : Crowd {
+            val level get() = when {
+                percent < 30 -> 1
+                percent < 50 -> 2
+                percent < 75 -> 3
+                percent < 100 -> 4
+                else -> 5
+            }
+        }
     }
 
     fun displayed(crowd: Crowd?, train: Boolean): Crowd? =
-        crowd?.takeUnless { train && it !is Crowd.Level }
+        crowd?.takeUnless { train && it !is Crowd.Level && it !is Crowd.Expected }
     private val ids = java.util.concurrent.ConcurrentHashMap<String, String>()
     @Volatile private var store: android.content.SharedPreferences? = null
     private val asking = Mutex()

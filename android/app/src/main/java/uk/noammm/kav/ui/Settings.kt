@@ -1005,7 +1005,9 @@ internal fun AlertsChoice() {
 }
 
 // How busy each ride usually is: from Kav's server, by the Ministry of Transport's count of Rav-Kav taps (KavCrowd); from
-// Google Maps' page for its boarding stop (GoogleCrowd); or not shown. Each choice says what goes where.
+// Google Maps' page for its boarding stop (GoogleCrowd); or not shown. Each choice says what goes where. Under either
+// source a train shows Israel Railways' own prediction for it (RailCrowd), which comes in answers the railway already
+// gives Kav.
 @Composable
 internal fun CrowdChoice() {
     val ctx = LocalContext.current
@@ -1014,12 +1016,12 @@ internal fun CrowdChoice() {
     val server = if (KavLive.server == KavLive.KAV_SERVER) T("Kav's server", "השרת של Kav") else T("Your server", "השרת שלכם")
     val said = when (crowd) {
         Prefs.CROWD_KAV -> T(
-            "How busy the line usually is at this hour, from counts of Rav-Kav taps. $server learns which lines you look at.",
-            "כמה עמוס הקו בדרך כלל בשעה הזו, לפי ספירת תיקופי רב-קו. $server יודע אילו קווים אתם מסתכלים עליהם.",
+            "How busy the line usually is at this hour, from counts of Rav-Kav taps. $server learns which lines you look at. A train shows Israel Railways' own prediction.",
+            "כמה עמוס הקו בדרך כלל בשעה הזו, לפי ספירת תיקופי רב-קו. $server יודע אילו קווים אתם מסתכלים עליהם. לרכבת מוצגת התחזית של רכבת ישראל.",
         )
         Prefs.CROWD_GOOGLE -> T(
-            "Google Maps' prediction. Google sees the stop you board at and your IP address.",
-            "התחזית של Google Maps. Google רואה את תחנת העלייה ואת כתובת הIP שלכם.",
+            "Google Maps' prediction. Google sees the stop you board at and your IP address. A train shows Israel Railways' own prediction.",
+            "התחזית של Google Maps. Google רואה את תחנת העלייה ואת כתובת הIP שלכם. לרכבת מוצגת התחזית של רכבת ישראל.",
         )
         else -> T("Nothing is shown, and no one is asked.", "לא מוצג דבר, ואף אחד לא נשאל.")
     }
@@ -1029,8 +1031,7 @@ internal fun CrowdChoice() {
         { i ->
             crowd = Prefs.CROWDS[i]
             Prefs.setCrowdSource(ctx, crowd)
-            GoogleCrowd.enabled = crowd == Prefs.CROWD_GOOGLE
-            uk.noammm.kav.data.KavCrowd.enabled = crowd == Prefs.CROWD_KAV
+            Prefs.applyCrowd(ctx)
         },
     )
 }
@@ -1884,7 +1885,7 @@ private fun providersToKav(ctx: android.content.Context, scope: kotlinx.coroutin
     RideAlerts.source = Source.KAV; Prefs.setAlertSource(ctx, Source.KAV)
     RideAlerts.language = "auto"; Prefs.setAlertLanguage(ctx, "auto")
     if (TripShare.server != KavLive.KAV_SERVER) { TripShare.picked = Source.KAV; Prefs.setShareServer(ctx, Source.KAV) }
-    Prefs.setCrowdSource(ctx, Prefs.CROWD_KAV); uk.noammm.kav.data.KavCrowd.enabled = true; GoogleCrowd.enabled = false
+    Prefs.setCrowdSource(ctx, Prefs.CROWD_KAV); Prefs.applyCrowd(ctx)
     Prefs.setTimetableUpdates(ctx, true); Prefs.setTimetableOnMobile(ctx, false)
     KavLive.recheck.trySend(Unit)
     val app = ctx.applicationContext

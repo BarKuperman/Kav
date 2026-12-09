@@ -231,7 +231,9 @@ internal fun ResultLine(model: KavModel, identity: String, about: JSONObject) {
     val card = Native.card(identity, "results") ?: return
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val view = remember(identity, about) { Native.view(identity, "card results") { card.create(ctx, about.toString()) } } ?: return
-    AndroidView(factory = { (view.parent as? android.view.ViewGroup)?.removeView(view); view }, modifier = Modifier.fillMaxWidth().padding(top = K.gap1))
+    // A new view (the result's live times changed, so `about` did) gets a new AndroidView, as NativeCard's key(card): the
+    // factory only runs once, so without the key the first view would stay on screen and the new one never be shown.
+    key(view) { AndroidView(factory = { (view.parent as? android.view.ViewGroup)?.removeView(view); view }, modifier = Modifier.fillMaxWidth().padding(top = K.gap1)) }
 }
 
 // Whether the chosen Home is a native extension's: then its view once its code has started (Ready), Kav's Home while it

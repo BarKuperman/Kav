@@ -37,6 +37,8 @@ object ExtApp {
         // A Kav that started with no extensions folder learns it here, before a first theme's font and skin are read.
         uk.noammm.kav.ui.ExtLook.root = dir(ctx)
         Selections.installed = it::manifestOf
+        // A planner whose extension was switched off before its tab went with it has its tab taken now.
+        it.registry.installed.filter { i -> !i.enabled }.forEach { i -> runCatching { Selections.rest(dir(ctx), i.namespace, true) } }
         Hooks.attach(ctx, it)
         addDefaults(it)
     }

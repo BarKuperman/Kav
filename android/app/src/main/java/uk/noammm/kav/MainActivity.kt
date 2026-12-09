@@ -351,7 +351,7 @@ class MainActivity : ComponentActivity() {
         uk.noammm.kav.data.RideAlerts.language = Prefs.alertLanguage(this)
         uk.noammm.kav.data.GoogleSession.init(this)
         uk.noammm.kav.data.GoogleCrowd.init(this)
-        Prefs.crowdSource(this).let { c -> uk.noammm.kav.data.GoogleCrowd.enabled = c == Prefs.CROWD_GOOGLE; uk.noammm.kav.data.KavCrowd.enabled = c == Prefs.CROWD_KAV }
+        Prefs.applyCrowd(this)
         uk.noammm.kav.ui.StopPhotos.enabled = Prefs.stopPhotos(this)
         Shown.updatePrompts = Prefs.updatePrompts(this)
         Shown.usualLate = Prefs.usualLate(this)
@@ -743,7 +743,7 @@ class KavModel(net: Net? = null, ctx: Context? = null) : ViewModel() {
         uk.noammm.kav.ui.FareFromRavPass.load(ctx)
         uk.noammm.kav.data.RideAlerts.picked = Prefs.alertSources(ctx)
         uk.noammm.kav.data.RideAlerts.language = Prefs.alertLanguage(ctx)
-        Prefs.crowdSource(ctx).let { c -> uk.noammm.kav.data.GoogleCrowd.enabled = c == Prefs.CROWD_GOOGLE; uk.noammm.kav.data.KavCrowd.enabled = c == Prefs.CROWD_KAV }
+        Prefs.applyCrowd(ctx)
         uk.noammm.kav.ui.StopPhotos.enabled = Prefs.stopPhotos(ctx)
         Shown.updatePrompts = Prefs.updatePrompts(ctx)
         Shown.usualLate = Prefs.usualLate(ctx)
@@ -1410,7 +1410,9 @@ private fun Shell(model: KavModel) {
             // Settings covers the bar in the overlay above this scaffold; its opening doesn't resize the tabs.
             val covered = model.report != null
             val shown = !model.navigating && !covered
-            Box(Modifier.graphicsLayer { alpha = if (model.settingsOpen || uk.noammm.kav.ui.Sheets.open > 0) 0f else 1f }) {
+            // While Settings or a sheet is open, the bar keeps its size but isn't placed: hidden only by its alpha it still
+            // took taps, so a sheet's button over it (Done in the time sheet) opened a tab instead.
+            androidx.compose.ui.layout.Layout({
                 if (!shown) Spacer(Modifier.fillMaxWidth().windowInsetsBottomHeight(WindowInsets.safeDrawing))
                 androidx.compose.animation.AnimatedVisibility(
                     shown,
@@ -1419,6 +1421,13 @@ private fun Shell(model: KavModel) {
                     exit = androidx.compose.animation.slideOutVertically(tween(200)) { it } +
                         androidx.compose.animation.fadeOut(tween(150)),
                 ) { uk.noammm.kav.ui.KavPart("tabbar", model.tab, { org.json.JSONObject().put("tab", model.tab.name.lowercase()) }) { TabBar(model) } }
+            }) { parts, limits ->
+                val placed = parts.map { it.measure(limits.copy(minWidth = 0, minHeight = 0)) }
+                val width = maxOf(limits.minWidth, placed.maxOfOrNull { it.width } ?: 0)
+                val height = maxOf(limits.minHeight, placed.maxOfOrNull { it.height } ?: 0)
+                layout(width, height) {
+                    if (!model.settingsOpen && uk.noammm.kav.ui.Sheets.open == 0) placed.forEach { it.place(0, 0) }
+                }
             }
         },
     ) { pad ->
@@ -1674,6 +1683,10 @@ private fun TabBar(model: KavModel) {
                         on, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                         indication = null, role = Role.Tab,
                     ) {
+                        // The second tap of a double tap on a sheet's button (Done), which the bar is back under as the
+                        // sheet goes down, was meant for the sheet: not a tab's.
+                        val doubleTap = android.view.ViewConfiguration.getDoubleTapTimeout() + android.view.ViewConfiguration.getTapTimeout()
+                        if (uk.noammm.kav.ui.Sheets.justClosed(SystemClock.uptimeMillis(), doubleTap.toLong())) return@selectable
                         // An extension holding "tab.open" goes first (ext/Actions.kt).
                         if (uk.noammm.kav.ext.Actions.take(null, "tab.open") { org.json.JSONObject().put("tab", t.name.lowercase()) }) return@selectable
                         model.openTab(t)
@@ -1769,19 +1782,48 @@ internal fun locationProviders(lm: LocationManager): List<String> {
     }.filter { it in available }
 }
 
-private fun lastKnown(ctx: Context): Location? {
-    if (!hasLocationPermission(ctx)) return null
+private fun lastKnownFixes(ctx: Context): List<Location> {
+    if (!hasLocationPermission(ctx)) return emptyList()
     return try {
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         (locationProviders(lm) + LocationManager.PASSIVE_PROVIDER)
-            .asSequence()
             .mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
-            .maxByOrNull { it.elapsedRealtimeNanos }
-    } catch (e: SecurityException) { null }
+    } catch (e: SecurityException) { emptyList() }
 }
 
-// Map previews may start with a cached fix. Route endpoints require an accurate fix measured after this request.
-// Cancelling removes the listener and timeout without reporting failure.
+private fun lastKnown(ctx: Context): Location? = lastKnownFixes(ctx).maxByOrNull { it.elapsedRealtimeNanos }
+
+// How old a fix the phone already has may be and still count for a route's start.
+private const val RECENT_FIX_S = 120L
+// A route's start waits for a GOOD_FIX_M fix, but not forever: indoors, under a stop's roof or between tall buildings
+// the phone often can't do better than 50-150 m, and until now the search then failed after half a minute although
+// the map showed where the rider was. After SETTLE_AFTER_MS the best fix within SETTLE_FIX_M is taken, and at the
+// timeout the best within FALLBACK_FIX_M, a few minutes' walk at most, before giving up.
+private const val SETTLE_AFTER_MS = 10_000L
+private const val SETTLE_FIX_M = 100f
+private const val FALLBACK_FIX_M = 150f
+private const val LOCATE_TIMEOUT_MS = 30_000L
+// A fix the fused provider had worked out a moment before the request, and hands over as it starts, is new enough.
+private const val FRESH_SLACK_NS = 5_000_000_000L
+
+private fun Location.within(m: Float) = hasAccuracy() && accuracy in 0f..m
+
+// Which of the fixes a route's start was given it takes once it has waited waitedMs, or null to wait on. Each fix by
+// how accurate it is, in meters, below 0 for one that doesn't say. One within GOOD_FIX_M is taken at once; from
+// SETTLE_AFTER_MS on the most accurate within SETTLE_FIX_M is, and at the timeout the most accurate within
+// FALLBACK_FIX_M.
+internal fun startFix(accuracies: List<Float>, waitedMs: Long): Int? {
+    val limit = when {
+        waitedMs >= LOCATE_TIMEOUT_MS -> FALLBACK_FIX_M
+        waitedMs >= SETTLE_AFTER_MS -> SETTLE_FIX_M
+        else -> GOOD_FIX_M
+    }
+    return accuracies.indices.filter { accuracies[it] in 0f..limit }.minByOrNull { accuracies[it] }
+}
+
+// Map previews may start with a cached fix. Route endpoints need an accurate fix from now or the last two minutes,
+// or, if the phone can't give one, the best rough one it gave (see SETTLE_FIX_M).
+// Cancelling removes the listener and timers without reporting failure.
 fun requestLocationOnce(
     ctx: Context,
     onFail: () -> Unit = {},
@@ -1805,32 +1847,43 @@ fun requestLocationOnce(
         reported = true
         onResult(l.latitude to l.longitude)
     }
+    // For a route's start: every fix it was given, the phone's recent ones first, for startFix to choose from.
+    val given = mutableListOf<Location>()
+    fun chosen(waitedMs: Long) = startFix(given.map { if (it.hasAccuracy()) it.accuracy else -1f }, waitedMs)?.let { given[it] }
     if (!requireFresh) {
-        lastKnown(ctx)?.takeIf { System.currentTimeMillis() / 1000 - it.fixTime() in 0..120 }?.let { offer(it, false) }
+        lastKnown(ctx)?.takeIf { System.currentTimeMillis() / 1000 - it.fixTime() in 0..RECENT_FIX_S }?.let { offer(it, false) }
     } else {
-        // A precise fix from the last two minutes is as good as a new one, and plans without waiting for the GPS.
-        lastKnown(ctx)?.takeIf {
-            System.currentTimeMillis() / 1000 - it.fixTime() in 0..120 && it.hasAccuracy() && it.accuracy in 0f..GOOD_FIX_M
-        }?.let { onResult(it.latitude to it.longitude); return {} }
+        // A precise fix from the last two minutes is as good as a new one, and plans without waiting for the GPS. The
+        // most accurate of what each provider last had: the newest alone is often a rough network fix that came in
+        // after a good GPS one, and the GPS one was then never looked at.
+        given += lastKnownFixes(ctx).filter { System.currentTimeMillis() / 1000 - it.fixTime() in 0..RECENT_FIX_S }
+        chosen(0)?.let { onResult(it.latitude to it.longitude); return {} }
     }
 
     var done = false
     val handler = Handler(Looper.getMainLooper())
-    var timeout: Runnable? = null
     var listener: LocationListenerCompat? = null
     fun stop(failed: Boolean = false) {
         if (done) return
         done = true
         listener?.let { try { LocationManagerCompat.removeUpdates(lm, it) } catch (_: SecurityException) {} }
-        timeout?.let { handler.removeCallbacks(it) }
+        handler.removeCallbacksAndMessages(null)
         if (failed && !reported) onFail()
+    }
+    fun finish(l: Location) {
+        stop()
+        reported = true
+        onResult(l.latitude to l.longitude)
     }
     listener = object : LocationListenerCompat {
         override fun onLocationChanged(location: Location) {
-            if (done || location.elapsedRealtimeNanos !in started..SystemClock.elapsedRealtimeNanos()) return
-            val accurate = location.hasAccuracy() && location.accuracy in 0f..GOOD_FIX_M
-            if (requireFresh && !accurate) return
-            if (accurate) stop()
+            if (done || location.elapsedRealtimeNanos !in started - FRESH_SLACK_NS..SystemClock.elapsedRealtimeNanos()) return
+            if (requireFresh) {
+                given += location
+                chosen((SystemClock.elapsedRealtimeNanos() - started) / 1_000_000)?.let { finish(it) }
+                return
+            }
+            if (location.within(GOOD_FIX_M)) stop()
             offer(location, true)
         }
         override fun onProviderEnabled(provider: String) {}
@@ -1848,11 +1901,18 @@ fun requestLocationOnce(
         } catch (e: IllegalArgumentException) {
         }
     }
-    if (!any) stop(failed = true)
-    else {
-        timeout = Runnable { stop(failed = true) }
-        handler.postDelayed(timeout, 30_000)
+    if (!any) {
+        // Nothing to listen to, but a rough fix from the last two minutes still beats failing.
+        val rough = chosen(LOCATE_TIMEOUT_MS)
+        if (rough != null) finish(rough) else stop(failed = true)
+        return {}
     }
+    // The handler is this request's own, so removeCallbacksAndMessages in stop() clears just these two.
+    if (requireFresh) handler.postDelayed({ chosen(SETTLE_AFTER_MS)?.let { finish(it) } }, SETTLE_AFTER_MS)
+    handler.postDelayed({
+        val rough = chosen(LOCATE_TIMEOUT_MS)
+        if (rough != null) finish(rough) else stop(failed = true)
+    }, LOCATE_TIMEOUT_MS)
     return { stop() }
 }
 
@@ -2194,6 +2254,14 @@ object Prefs {
     internal fun crowdFromGoogle(on: Boolean): String = if (on) CROWD_GOOGLE else CROWD_OFF
     fun crowdSource(ctx: Context): String = crowdOf(store(ctx).getString("crowdSource", null))
     fun setCrowdSource(ctx: Context, c: String) = store(ctx).edit().putString("crowdSource", c).apply()
+    // Who's asked, as the choice has it. A train's meter shows Israel Railways' own prediction (RailCrowd) under either
+    // source, from answers the railway already gives Kav, so no one more is asked for it.
+    fun applyCrowd(ctx: Context) {
+        val c = crowdSource(ctx)
+        uk.noammm.kav.data.KavCrowd.enabled = c == CROWD_KAV
+        uk.noammm.kav.data.GoogleCrowd.enabled = c == CROWD_GOOGLE
+        uk.noammm.kav.data.RailCrowd.enabled = c != CROWD_OFF
+    }
     // Where they come from (Source.ALERTS): Kav's server until another is picked.
     // The alerts' source picked in each of Kav's languages (RideAlerts.source); a language with none takes its default.
     fun alertSources(ctx: Context): Map<String, Source> = Lang.entries.mapNotNull { l ->
@@ -2674,4 +2742,3 @@ object Prefs {
         LineBadgeAppearance.of(store(ctx).getString("lineBadgeAppearance", null))
     fun setLineBadges(ctx: Context, a: LineBadgeAppearance) = store(ctx).edit().putString("lineBadgeAppearance", a.name).apply()
 }
-
