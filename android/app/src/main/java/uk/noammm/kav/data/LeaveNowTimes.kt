@@ -16,17 +16,48 @@ object LeaveNowTimes {
     // When to leave for a departure: its time minus the walk to the stop.
     fun leaveAt(dep: Dep, walkMin: Int): Long = depAt(dep) - walkMin * 60L
 
-    // The departure to aim at: the earliest chosen one that has not left yet. One whose leave moment already
-    // passed but which has not left still counts: the alert fires at once, as "leave now" then means now.
-    fun target(deps: List<Dep>, lines: Set<String>, towardNames: Set<String>, now: Long): Dep? {
+    // How far gone a leave moment may be and still alert, in seconds: the phone's alarm came a little late, or the
+    // bus's time just moved a little earlier. A third of the walk, two minutes at most; later than that the walk no
+    // longer makes the bus, and the alert goes to the one after it.
+    fun late(walkMin: Int): Long = minOf(120L, walkMin * 20L)
+
+    // The departure to aim at: the earliest chosen one that has not left yet, that was not alerted for already
+    // (quietUntil reaches its timetable time, as in plan) and that the walk can still make. With no walk and no quiet
+    // given, the earliest chosen one that has not left.
+    fun target(deps: List<Dep>, lines: Set<String>, towardNames: Set<String>, now: Long, walkMin: Int = 0, quietUntil: Long = 0): Dep? {
         var best: Dep? = null
         for (d in deps) {
             val wanted = if (towardNames.isNotEmpty()) d.endName in towardNames else d.line in lines
             if (!wanted) continue
             if (depAt(d) <= now) continue
+            if (quietUntil >= (if (d.aimed > 0) d.aimed else leaveAt(d, walkMin))) continue
+            if (walkMin > 0 && now >= leaveAt(d, walkMin) + late(walkMin)) continue
             if (best == null || depAt(d) < depAt(best)) best = d
         }
         return best
+    }
+
+    // One alert's run. alert: the departure to alert for now, when its leave moment has come. quietUntil: what its
+    // quiet becomes, which covers every departure whose leave moment has come: two due in the same minute are one
+    // alert, the earlier one's. wakeAt: the next leave moment to wake for.
+    class Turn(val alert: Dep?, val quietUntil: Long, val wakeAt: Long?)
+
+    // until: when the alert's hours end. A departure to leave for after them is not this alert's to tell of.
+    fun turn(deps: List<Dep>, lines: Set<String>, towardNames: Set<String>, walkMin: Int, quietUntil: Long, until: Long, now: Long): Turn {
+        var quiet = quietUntil
+        var alert: Dep? = null
+        for (round in 0..deps.size) {
+            val dep = target(deps, lines, towardNames, now, walkMin, quiet) ?: break
+            val leave = leaveAt(dep, walkMin)
+            if (leave > until) break
+            val plan = plan(listOf(State(0, leave, depAt(dep), dep.aimed, quiet)), now)
+            if (plan.fire.isEmpty()) return Turn(alert, quiet, plan.wakeAt)
+            // Quiet against this bus's timetable time, so a rerun, a boot or an update does not alert for it twice,
+            // and neither does a delay that pushes its live time past the moment the quiet was kept to.
+            quiet = maxOf(depAt(dep), dep.aimed)
+            if (alert == null) alert = dep
+        }
+        return Turn(alert, quiet, null)
     }
 
     // One alert as the planner sees it: the leave moment, departure and the departure's timetable time of its

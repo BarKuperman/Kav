@@ -7,13 +7,16 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -70,16 +73,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import uk.noammm.kav.KavModel
 import uk.noammm.kav.data.KavPlan
 import uk.noammm.kav.data.LineAlert
 import uk.noammm.kav.data.Net
+import uk.noammm.kav.data.PlanRequest
+import uk.noammm.kav.data.Source
 import uk.noammm.kav.data.Transit
+import uk.noammm.kav.data.plannerFor
 import uk.noammm.kav.data.stopKey
 import uk.noammm.kav.data.shownName
 import uk.noammm.kav.requestLocationOnce
 import java.util.Locale
+import kotlin.coroutines.resume
 import kotlin.math.abs
 
 // Line alerts at a stop: the ones set there, and a new one's lines, days and hours. Every choice is a tap: lines and
@@ -87,7 +95,6 @@ import kotlin.math.abs
 @Composable
 internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
     val key = net.stopKey(stop)
     val numbers = remember(stop) { net.linesAt(stop) }
     // A train station numbers no line: its trains are chosen by where they end.
@@ -98,18 +105,16 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
     var days by remember { mutableIntStateOf(LineAlert.WEEKDAYS) }
     var from by remember { mutableIntStateOf(8 * 60) }
     var to by remember { mutableIntStateOf(9 * 60) }
-    // A warning before the day's last ride of the chosen lines instead of the hours' rolling times.
-    var lastRide by remember { mutableStateOf(false) }
+    // What the alert does: the next rides' times through the hours, when to leave for each, or a warning before the last.
+    var kind by remember { mutableStateOf(LineAlert.Kind.TIMES) }
     // How far before the last ride its warning goes up; the rider's choice.
     var warnMin by remember { mutableIntStateOf(20) }
-    // Minutes the walk to the stop takes, for a "leave now" alert; 0 for the hours' rolling times. The choices
-    // offered; turning the alert on measures the walk from where the rider is with Kav's planner and sets one.
-    var leaveMin by remember { mutableIntStateOf(0) }
-    val walkChoices = listOf(3, 5, 10, 15, 20, 30, 45)
-    var walkMeasured by remember { mutableStateOf(false) }
-    // True when measuring the walk was tried and could not be done; the rider then chooses the minutes, told so.
-    var walkFailed by remember { mutableStateOf(false) }
-    // The time on the wheels: 0 from, 1 until, null neither. last keeps it while the wheels fold away.
+    // The walk to the stop in minutes, for an alert of when to leave; 0 until it's measured or chosen.
+    var walk by remember(stop) { mutableIntStateOf(0) }
+    // Whether those minutes are the walk from where the rider is, as just measured.
+    var walkFromHere by remember(stop) { mutableStateOf(false) }
+    var walkInfo by remember { mutableStateOf(false) }
+    // What is on the wheels: 0 from, 1 until, 2 the walk, null none. last keeps the hour's while its wheels fold away.
     var editing by remember { mutableStateOf<Int?>(null) }
     // The alert being changed, by its id, null while a new one is made.
     var changing by remember { mutableStateOf<Long?>(null) }
@@ -129,18 +134,28 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
         days = a.days
         from = a.from
         to = a.to
-        lastRide = a.lastRide
+        kind = a.kind
         warnMin = a.warnMin
+        // Its own minutes, not measured again from wherever it's being changed.
+        if (a.kind == LineAlert.Kind.LEAVE) { walk = a.walkMin; walkFromHere = false }
         editing = null
     }
     fun edit(which: Int) {
-        if (editing == which) editing = null else { editing = which; last = which }
+        if (editing == which) editing = null else { editing = which; if (which < 2) last = which }
+    }
+    // Choosing when to leave measures the walk from where the rider is, once. With no location or no answer the minutes
+    // are theirs to choose, and the wheel opens for them.
+    LaunchedEffect(kind == LineAlert.Kind.LEAVE && walk == 0) {
+        if (kind != LineAlert.Kind.LEAVE || walk != 0) return@LaunchedEffect
+        val measured = measuredWalk(ctx, net.lat[stop] to net.lon[stop])
+        if (measured != null) { walk = measured; walkFromHere = true } else { walk = 10; editing = 2 }
     }
     // Android 12 and up let an app set an alarm to the minute only when asked; without it the alert is refreshed late.
     // Asked once, after notifications are allowed, so the two never open at once. Kav says why first; going on opens
     // Android's page, and Not now leaves the alert refreshed a little late.
     val askExact = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         uk.noammm.kav.LineAlerts.reschedule(ctx)
+        uk.noammm.kav.LeaveNow.reschedule(ctx)
     }
     var explainExact by remember { mutableStateOf(false) }
     fun allowExact() {
@@ -169,9 +184,7 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
     // Let post notifications, the alarm that was left off for them is set.
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
-            uk.noammm.kav.LineAlerts.reschedule(ctx)
-            uk.noammm.kav.LastBus.reschedule(ctx)
-            uk.noammm.kav.LeaveNow.reschedule(ctx)
+            uk.noammm.kav.LineAlerts.reschedule(ctx); uk.noammm.kav.LastBus.reschedule(ctx); uk.noammm.kav.LeaveNow.reschedule(ctx)
             allowExact()
         }
     }
@@ -206,6 +219,11 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
             Spacer(Modifier.height(K.gap3))
             NoteCard(T("Nothing leaves from here to be alerted of.", "מכאן לא יוצא דבר שאפשר לקבל עליו התראה."))
         } else {
+            Spacer(Modifier.height(K.gap5))
+            KavSegmented(
+                listOf(T("Next rides", "נסיעות קרובות"), T("When to leave", "מתי לצאת"), T("Last ride", "נסיעה אחרונה")),
+                kind.ordinal, { kind = LineAlert.Kind.entries[it]; editing = null },
+            )
             if (numbers.isEmpty()) {
                 Heading(T("Trains to", "רכבות אל"))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(K.gap2), verticalArrangement = Arrangement.spacedBy(K.gap2)) {
@@ -223,83 +241,66 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (d in 0..6) DayToggle(dayName(d), days and (1 shl d) != 0, Modifier.weight(1f)) { days = days xor (1 shl d) }
             }
-            Heading(T("Hours", "שעות"))
-            KavChip(
-                T("Warn before the day's last ride", "אזהרה לפני הנסיעה האחרונה של היום"), lastRide,
-                { lastRide = !lastRide; if (lastRide) editing = null }, check = true,
-            )
-            if (lastRide) {
-                Heading(T("Minutes before", "כמה דקות לפני"))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (m in listOf(10, 15, 20, 30, 45)) DayToggle("$m", warnMin == m, Modifier.weight(1f)) { warnMin = m }
-                }
-            } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(K.gap2)) {
-                    TimeButton(T("From", "משעה"), from, editing == 0, Modifier.weight(1f)) { edit(0) }
-                    TimeButton(T("Until", "עד שעה"), to, editing == 1, Modifier.weight(1f)) { edit(1) }
-                }
-                AnimatedVisibility(editing != null, enter = expandVertically(androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 500f)) + fadeIn(androidx.compose.animation.core.tween(200, delayMillis = 60)), exit = shrinkVertically(androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 500f)) + fadeOut(androidx.compose.animation.core.tween(120))) {
-                    key(last) {
-                        // Moving the start carries the end along, so the window keeps its length, as a calendar does.
-                        TimeWheels(if (last == 0) from else to) { m ->
-                            if (last == 0) { to = Math.floorMod(to + m - from, 1440); from = m } else to = m
-                        }
-                    }
-                }
-            }
-            Heading(T("Leave now", "צאו עכשיו"))
-            KavChip(
-                T("Tell me when to leave, by the walk", "תגידו לי מתי לצאת, לפי ההליכה"), leaveMin > 0,
-                { leaveMin = if (leaveMin > 0) 0 else 10 }, check = true,
-            )
-            AnimatedVisibility(leaveMin > 0, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                Column(Modifier.fillMaxWidth()) {
+            // What each kind asks for comes and goes as the kind is chosen.
+            Unfolding(kind == LineAlert.Kind.LAST) {
+                Column {
+                    Heading(T("Minutes before", "כמה דקות לפני"))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(T("Walk", "הליכה"), style = K.type.caption, modifier = Modifier.align(Alignment.CenterVertically))
-                        // A chip the rider picks themselves replaces whatever was measured, and says nothing of it.
-                        for (m in walkChoices) KavChip("$m", leaveMin == m, { leaveMin = m; walkMeasured = false; walkFailed = false }, Modifier.weight(1f))
-                        Text(T("min", "דקות"), style = K.type.caption, modifier = Modifier.align(Alignment.CenterVertically))
+                        for (m in listOf(10, 15, 20, 30, 45)) DayToggle("$m", warnMin == m, Modifier.weight(1f)) { warnMin = m }
                     }
-                    // Where the minutes came from, so they are never taken for fresher or surer than they are.
-                    if (walkMeasured) Text(
-                        T("Measured from your current location; the choices above change it", "נמדד מהמיקום הנוכחי; הבחירה למעלה משנה אותו"),
-                        style = K.type.caption,
-                    ) else if (walkFailed) Text(
-                        T("Could not be measured from your location; the minutes are yours to choose", "לא ניתן היה למדוד מהמיקום; בחרו את הדקות בעצמכם"),
-                        style = K.type.caption,
-                    )
                 }
             }
-            // Turning "leave now" on measures the walk from where the rider is now and sets it; the chips stay
-            // theirs to change. No location or no planner answering leaves the choice as it is.
-            LaunchedEffect(leaveMin > 0) {
-                if (leaveMin <= 0 || walkMeasured) return@LaunchedEffect
-                val at = KavPlan.planner()
-                if (at == null) { walkFailed = true; return@LaunchedEffect }
-                requestLocationOnce(ctx, onFail = { walkFailed = true }) { (lat, lon) ->
-                    scope.launch {
-                        val mins = withContext(Dispatchers.IO) {
-                            runCatching {
-                                KavPlan.plan(lat to lon, net.lat[stop] to net.lon[stop], 0L, Transit.TIME_DEPARTURE, emptyList(), false, at = at)
-                                    // The first itinerary that is all walk. One that rides anything (bus, taxi, bike) is
-                                    // not a walk to the stop: its walk legs alone would be too short. When the planner's
-                                    // first itinerary rides but a later one is walk alone, that one measures the walk.
-                                    .plan.itineraries
-                                    .firstOrNull { it.legs.isNotEmpty() && it.legs.all { l -> l.kind == Transit.LegKind.WALK } }
-                                    ?.legs
-                                    ?.sumOf { ((it.arr - it.dep) / 60).toInt().coerceAtLeast(1) }
-                            }.getOrNull()
+            Unfolding(kind != LineAlert.Kind.LAST) {
+                Column {
+                    Heading(T("Hours", "שעות"))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(K.gap2)) {
+                        TimeButton(T("From", "משעה"), from, editing == 0, Modifier.weight(1f)) { edit(0) }
+                        TimeButton(T("Until", "עד שעה"), to, editing == 1, Modifier.weight(1f)) { edit(1) }
+                    }
+                    Unfolding(editing == 0 || editing == 1) {
+                        key(last) {
+                            // Moving the start carries the end along, so the window keeps its length, as a calendar does.
+                            TimeWheels(if (last == 0) from else to) { m ->
+                                if (last == 0) { to = Math.floorMod(to + m - from, 1440); from = m } else to = m
+                            }
                         }
-                        if (mins != null && mins > 0) {
-                            walkMeasured = true
-                            walkFailed = false
-                            leaveMin = walkChoices.firstOrNull { it >= mins } ?: walkChoices.last()
-                        } else walkFailed = true
+                    }
+                }
+            }
+            Unfolding(kind == LineAlert.Kind.LEAVE) {
+                Column {
+                    Row(Modifier.fillMaxWidth().padding(top = K.gap2), verticalAlignment = Alignment.CenterVertically) {
+                        WalkButton(
+                            if (walkFromHere) T("Walk from here", "הליכה מכאן") else T("Walk to the stop", "הליכה לתחנה"),
+                            walk, editing == 2, Modifier.weight(1f),
+                        ) {
+                            // Tapped while it's still being measured: the rider's own choice instead.
+                            if (walk == 0) walk = 10
+                            edit(2)
+                        }
+                        // Changing an alert measures nothing, so there is nothing to say of it.
+                        if (changing == null) InfoButton(walkInfo, T("the walk", "ההליכה")) { walkInfo = !walkInfo }
+                    }
+                    InfoNote(
+                        walkInfo && changing == null,
+                        if (KavPlan.source == Source.OWN) T(
+                            "Choosing this sends your location once to your own server's trip planner, to measure the walk to the stop.",
+                            "הבחירה הזו שולחת את המיקום שלכם פעם אחת למתכנן המסלולים של השרת שלכם, כדי למדוד את ההליכה לתחנה.",
+                        ) else T(
+                            "Choosing this sends your location once to Kav's trip planner, to measure the walk to the stop.",
+                            "הבחירה הזו שולחת את המיקום שלכם פעם אחת למתכנן המסלולים של Kav, כדי למדוד את ההליכה לתחנה.",
+                        ),
+                        Modifier.padding(top = K.gap2),
+                    )
+                    Unfolding(editing == 2) {
+                        WalkWheel(walk.coerceAtLeast(1)) { if (it != walk) { walk = it; walkFromHere = false } }
                     }
                 }
             }
             Spacer(Modifier.height(K.gap5))
-            val ready = (lines.isNotEmpty() || toward.isNotEmpty()) && days != 0
+            // The walk still being measured: the button waits for it.
+            val measuring = kind == LineAlert.Kind.LEAVE && walk == 0
+            val ready = (lines.isNotEmpty() || toward.isNotEmpty()) && days != 0 && !measuring
             // Until it can be added, it says what's missing.
             KavButton(
                 when {
@@ -308,7 +309,7 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
                     changing != null -> T("Save changes", "שמירת השינויים")
                     else -> T("Add alert", "הוספת התראה")
                 },
-                wide = true, enabled = ready,
+                wide = true, enabled = ready, busy = measuring && (lines.isNotEmpty() || toward.isNotEmpty()) && days != 0,
                 onClick = {
                         val chosen = ends.filter { it in toward }
                         // A station between here and the end is asked for by where its trains end.
@@ -317,10 +318,7 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
                         val alert = LineAlert(
                             changing ?: System.currentTimeMillis(), key, net.stopName(stop), numbers.filter { it in lines }, days, from, to,
                             toward = ending.map(::end), picked = chosen.map(::end),
-                            lastRide = lastRide,
-                            warnMin = warnMin,
-                            leaveMin = leaveMin,
-                            leaveSrc = if (leaveMin > 0 && walkMeasured) 1 else 0,
+                            kind = kind, warnMin = warnMin, walkMin = walk.coerceAtLeast(1),
                         )
                         // Changing one keeps its place in the list.
                         model.saveAlerts(ctx, if (changing != null) model.lineAlerts.map { if (it.id == alert.id) alert else it } else model.lineAlerts + alert)
@@ -330,27 +328,32 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
                         ) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else allowExact()
                 },
             )
-            NoteCard(
-                if (lastRide) {
-                    if (numbers.isEmpty()) T(
+            ChangingText(
+                when (kind) {
+                    LineAlert.Kind.LAST -> if (numbers.isEmpty()) T(
                         "On those days, an alert comes $warnMin minutes before the last train to these places leaves.",
                         "בימים האלה תגיע התראה $warnMin דקות לפני שהרכבת האחרונה ליעדים האלה יוצאת.",
                     ) else T(
                         "On those days, an alert comes $warnMin minutes before the last bus of these lines leaves this stop.",
                         "בימים האלה תגיע התראה $warnMin דקות לפני שהאוטובוס האחרון של הקווים האלה יוצא מהתחנה.",
                     )
-                } else if (leaveMin > 0) T(
-                    "On those days and hours, one alert goes up the walk's length before each of their departures. The walk is measured from your location when you turn this on: your location is sent to Kav's trip planner for that, and only then. The choices above change it.",
-                    "בימים ובשעות האלה, תופיע התראה אחת כמה דקות הליכה לפני כל יציאה שלהם. ההליכה נמדדת מהמיקום שלכם בהפעלה: המיקום נשלח למתכנן המסלולים של Kav לצורך זה בלבד. הבחירה למעלה משנה אותה.",
-                ) else if (numbers.isEmpty()) T(
-                    "On those days and hours, the next trains to these places stay in your notifications.",
-                    "בימים ובשעות האלה, הרכבות הבאות ליעדים האלה יופיעו בהתראות.",
-                ) else T(
-                    "On those days and hours, the next buses of these lines stay in your notifications.",
-                    "בימים ובשעות האלה, האוטובוסים הבאים של הקווים האלה יופיעו בהתראות.",
-                ),
+                    LineAlert.Kind.LEAVE -> if (numbers.isEmpty()) T(
+                        "On those days and hours, an alert comes when it's time to leave for each train to these places.",
+                        "בימים ובשעות האלה, תגיע התראה כשהגיע הזמן לצאת לכל רכבת ליעדים האלה.",
+                    ) else T(
+                        "On those days and hours, an alert comes when it's time to leave for each bus of these lines.",
+                        "בימים ובשעות האלה, תגיע התראה כשהגיע הזמן לצאת לכל אוטובוס של הקווים האלה.",
+                    )
+                    LineAlert.Kind.TIMES -> if (numbers.isEmpty()) T(
+                        "On those days and hours, the next trains to these places stay in your notifications.",
+                        "בימים ובשעות האלה, הרכבות הבאות ליעדים האלה יופיעו בהתראות.",
+                    ) else T(
+                        "On those days and hours, the next buses of these lines stay in your notifications.",
+                        "בימים ובשעות האלה, האוטובוסים הבאים של הקווים האלה יופיעו בהתראות.",
+                    )
+                },
                 Modifier.padding(top = K.gap3),
-            )
+            ) { NoteCard(it) }
         }
         }
     }
@@ -359,6 +362,36 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
 @Composable
 private fun Heading(text: String) {
     Text(text, style = K.type.caption, modifier = Modifier.padding(top = K.gap5, bottom = K.gap2))
+}
+
+// A part of the sheet that is there for some choices only: it opens and closes in place with the sheet's own motion.
+@Composable
+private fun Unfolding(shown: Boolean, content: @Composable () -> Unit) {
+    AnimatedVisibility(
+        shown,
+        enter = expandVertically(spring(dampingRatio = 1f, stiffness = 500f)) + fadeIn(tween(200, delayMillis = 60)),
+        exit = shrinkVertically(spring(dampingRatio = 1f, stiffness = 500f)) + fadeOut(tween(120)),
+    ) { content() }
+}
+
+// The walk from where the rider is to a place, in whole minutes rounded up, an hour at most: by Kav's own planner or
+// the rider's own server, never an extension's. Null without a location or an answer.
+private suspend fun measuredWalk(ctx: android.content.Context, to: Pair<Double, Double>): Int? {
+    val planner = KavPlan.plannerOf(KavPlan.source) ?: return null
+    val here = suspendCancellableCoroutine<Pair<Double, Double>?> { c ->
+        // The first fix it gives is enough for a walk's minutes.
+        val stop = requestLocationOnce(ctx, onFail = { if (c.isActive) c.resume(null) }) { if (c.isActive) c.resume(it) }
+        c.invokeOnCancellation { stop() }
+    } ?: return null
+    val seconds = withContext(Dispatchers.IO) {
+        runCatching {
+            plannerFor(planner).plan(PlanRequest(here, to, 0L, Transit.TIME_DEPARTURE, emptyList(), false, settings = KavPlan.settings))
+                // An itinerary that rides anything is not the walk to the stop.
+                .plan.itineraries.firstOrNull { it.legs.isNotEmpty() && it.legs.all { l -> l.kind == Transit.LegKind.WALK } }
+                ?.legs?.sumOf { (it.arr - it.dep).coerceAtLeast(0) }
+        }.getOrNull()
+    } ?: return null
+    return ((seconds + 59) / 60).toInt().coerceIn(1, 60)
 }
 
 // A day of the week, as a chip is: filled with the accent while chosen. Seven share a row, so no chip's padding.
@@ -393,7 +426,42 @@ private fun TimeButton(label: String, minutes: Int, open: Boolean, modifier: Mod
     }
 }
 
+// The walk to the stop, as an end of the hours is: its minutes, a turning arc while they are measured, outlined in the
+// accent while its wheel is open. The label says when they are the walk from where the rider is.
+@Composable
+private fun WalkButton(label: String, minutes: Int, open: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.heightIn(min = 52.dp).clip(K.capsule).background(K.fill)
+            .border(1.5.dp, if (open) K.accent else Color.Transparent, K.capsule)
+            .semantics(mergeDescendants = true) { selected = open }
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = K.gap4),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ChangingText(label, Modifier.weight(1f)) { Text(it, style = K.type.subhead) }
+        AnimatedContent(
+            minutes == 0,
+            transitionSpec = { fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(150)) }, label = "walk",
+        ) { waiting ->
+            if (waiting) Spinner(18.dp)
+            else Text(T("$minutes min", "$minutes דק׳"), style = K.type.bodyStrong.tabular, color = if (open) K.accentInk else K.text)
+        }
+    }
+}
+
 private val WheelRow = 36.dp
+
+// The walk's minutes, one to sixty, on a wheel as the hours are set.
+@Composable
+private fun WalkWheel(minutes: Int, onChange: (Int) -> Unit) {
+    Box(Modifier.fillMaxWidth().padding(top = K.gap2), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(WheelRow).clip(RoundedCornerShape(K.rTile)).background(K.fill))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(K.gap1)) {
+            Wheel(60, minutes - 1, { "${it + 1}" }, T("Minutes of walking", "דקות הליכה"), loop = false) { onChange(it + 1) }
+            Text(T("min", "דק׳"), style = K.type.body)
+        }
+    }
+}
 
 // An hour and a minute, five minutes apart, on wheels as a clock app sets them; AM and PM for anyone who asked for them.
 @Composable
@@ -483,11 +551,10 @@ internal fun alertWhen(a: LineAlert): String {
         runs -> "${dayName(on.first())}-${dayName(on.last())}"
         else -> on.joinToString(", ") { dayName(it) }
     }
-    if (a.lastRide) return days + " · " + T("${a.warnMin} min before the last ride", "${a.warnMin} דקות לפני הנסיעה האחרונה")
+    if (a.kind == LineAlert.Kind.LAST) return days + " · " + T("${a.warnMin} min before the last ride", "${a.warnMin} דקות לפני הנסיעה האחרונה")
     // The hours as one left-to-right piece: with AM and PM, Hebrew put the later time first ("9:00 AM-8:00 AM").
     val hours = "$days · ${T.ltr("${hhmm(a.from * 60)}-${hhmm(a.to * 60)}")}"
-    if (a.leaveMin > 0) return hours + " · " + T("leave ${a.leaveMin} min before", "צאו ${a.leaveMin} דקות לפני")
-    return hours
+    return if (a.kind == LineAlert.Kind.LEAVE) hours + " · " + T("${a.walkMin} min walk", "${a.walkMin} דק׳ הליכה") else hours
 }
 
 // "12, 18", or "To Tel Aviv Center" at a station: what an alert is for.

@@ -105,7 +105,7 @@ object LastBus {
             schedule(ctx, null)
             return
         }
-        val alerts = Prefs.lineAlerts(ctx).filter { it.lastRide }
+        val alerts = Prefs.lineAlerts(ctx).filter { it.kind == LineAlert.Kind.LAST }
         if (alerts.isEmpty()) {
             schedule(ctx, null)
             return

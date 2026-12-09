@@ -1,6 +1,5 @@
 package uk.noammm.kav
 
-import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -15,12 +14,14 @@ import uk.noammm.kav.data.LineAlert
 import uk.noammm.kav.data.Net
 import uk.noammm.kav.data.Schedules
 import uk.noammm.kav.data.shownName
+import uk.noammm.kav.data.stopOfKey
 import uk.noammm.kav.ui.Shown
 import uk.noammm.kav.ui.T
 import uk.noammm.kav.ui.clockFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Date
+import kotlin.math.abs
 
 // The phone's alarm, a restart, an update or a new clock: the leave-now alerts brought up to date and the next wake
 // set, off the main thread.
@@ -29,9 +30,10 @@ class LeaveNowReceiver : BroadcastReceiver() {
         val done = goAsync()
         Thread {
             try {
-                if (intent.action == LeaveNow.ACT_QUIET) {
-                    LeaveNow.quiet(ctx, intent.getLongExtra(LeaveNow.EXTRA_ID, 0), intent.getLongExtra(LeaveNow.EXTRA_UNTIL, 0))
-                }
+                if (intent.action == LeaveNow.ACT_QUIET) LeaveNow.quiet(
+                    ctx, intent.getLongExtra(LeaveNow.EXTRA_ID, 0), intent.getLongExtra(LeaveNow.EXTRA_UNTIL, 0),
+                    intent.getLongExtra(LeaveNow.EXTRA_SHOWN, 0),
+                )
                 LeaveNow.run(ctx.applicationContext)
             } finally {
                 done.finish()
@@ -40,16 +42,19 @@ class LeaveNowReceiver : BroadcastReceiver() {
     }
 }
 
-// Leave-now alerts: between the times and on the days a rider chose, one alert the walk's length before the next
+// Leave-now alerts: between the times and on the days a rider chose, one alert the walk's length before each
 // chosen bus or train leaves their stop: leave now and you catch it. A delayed bus moves the moment with it, from
-// the server's live times; with no live time the timetable's, marked as such. Each departure alerts once. The wake
-// is an inexact alarm, which a sleeping phone may hold back a few minutes. The time logic itself, which departure
-// to aim at, when to fire and when to stay quiet, lives in data/LeaveNowTimes on plain values, tested without a phone.
+// the server's live times; with no live time the timetable's, marked as such. Each departure alerts once, and one the
+// walk can no longer make is passed over for the next. The wake is set to the minute when the rider lets Kav set such
+// alarms, as the line alerts' is; otherwise a sleeping phone may hold it back a few minutes. The time logic itself,
+// which departure to aim at, when to fire and when to stay quiet, lives in data/LeaveNowTimes on plain values, tested
+// without a phone.
 object LeaveNow {
     const val ACT_WAKE = "uk.noammm.kav.LEAVE_NOW"
     const val ACT_QUIET = "uk.noammm.kav.LEAVE_NOW_QUIET"
     const val EXTRA_ID = "alert"
     const val EXTRA_UNTIL = "until"
+    const val EXTRA_SHOWN = "shown"
     // The stop a tapped alert opens on the Stations tab.
     const val EXTRA_STOP = "uk.noammm.kav.STOP"
     private const val CHANNEL = "leave-now"
@@ -61,52 +66,50 @@ object LeaveNow {
         Thread { run(app) }.start()
     }
 
-    // Swiped away while it shows: quiet until that bus's time passes.
-    fun quiet(ctx: Context, id: Long, until: Long) {
-        if (System.currentTimeMillis() / 1000 < until) Prefs.quietAlert(ctx, id, until)
+    // Swiped away while it shows: quiet for the rest of its hours, as a line alert is. Android sends the same when the
+    // notification times out as its bus leaves (shown), which must not quiet the buses after it.
+    fun quiet(ctx: Context, id: Long, until: Long, shown: Long) {
+        if (System.currentTimeMillis() / 1000 < shown) Prefs.quietAlert(ctx, id, until)
     }
 
-    // The server's departures at the alert's stop, live times where it has them. Null when it can't be asked.
-    private fun liveDeps(ctx: Context, a: LineAlert): List<LeaveNowTimes.Dep>? {
-        runCatching { Prefs.loadSources(ctx) }
-        return runCatching {
-            val board = KavLive.stops(listOf(a.code))
-            board.due.filter { it.stop == a.code && (it.expected > 0 || it.aimed > 0) }.map { d ->
-                LeaveNowTimes.Dep(d.number, board.lines[d.route]?.to ?: "", d.aimed, d.expected)
-            }
-        }.getOrNull()
-    }
-
-    // The next chosen departure: live from the server when it has one of the chosen lines, else the timetable's.
-    // A stop with live times for other lines only must not hide the chosen lines' timetable.
-    private fun nextDeparture(ctx: Context, net: Net?, a: LineAlert, now: Long): LeaveNowTimes.Dep? {
-        val lines = a.lines.toSet()
-        val ends = a.toward.map { it.name }.toSet()
-        liveDeps(ctx, a)?.let { LeaveNowTimes.target(it, lines, ends, now) }?.let { return it }
-        return net?.let { LeaveNowTimes.target(timetableDeps(it, a, now), lines, ends, now) }
-    }
-
-    private fun timetableDeps(net: Net, a: LineAlert, now: Long): List<LeaveNowTimes.Dep> {
+    // The departures an alert is for that its stop still has ahead, as the stop's own board has them: the timetable's
+    // of yesterday's, today's and tomorrow's service, each at its live time once the server has it under way, and
+    // what the server has due that the timetable can't place. For trains to stations the rider picked on the way, only
+    // those that stop at one. board: null when the server couldn't be asked, and then the timetable alone.
+    internal fun departures(net: Net?, a: LineAlert, board: KavLive.Board?, now: Long): List<LeaveNowTimes.Dep> {
         val out = ArrayList<LeaveNowTimes.Dep>()
-        val zone = ZoneId.of("Asia/Jerusalem")
-        val today = Instant.ofEpochSecond(now).atZone(zone).toLocalDate()
-        // Today and tomorrow cover every window the alert can be in, trips after midnight included.
-        for (offset in 0L..1L) {
-            val day = today.plusDays(offset)
-            val base = Schedules.base(day)
-            val dow = day.dayOfWeek.value % 7
-            for (s in net.code.indices) {
-                if (net.code[s] != a.code) continue
-                for (i in net.dStart[s] until net.dStart[s + 1]) {
+        val stop = net?.stopOfKey(a.stop) ?: -1
+        val live = if (net != null && stop >= 0 && board != null) KavLive.boardTimes(net, stop, board, now) else emptyList()
+        val midnight = now - KavLive.secondOfDay(now)
+        val placed = HashSet<KavLive.BoardTime>()
+        if (net != null && stop >= 0) {
+            val picked = a.picked.mapTo(HashSet()) { it.name }
+            val today = Instant.ofEpochSecond(now).atZone(ZoneId.of("Asia/Jerusalem")).toLocalDate()
+            // Yesterday's service too: after midnight its last trips can still be ahead.
+            for (offset in -1L..1L) {
+                val day = today.plusDays(offset)
+                val base = Schedules.base(day)
+                val dow = day.dayOfWeek.value % 7
+                for (i in net.dStart[stop] until net.dStart[stop + 1]) {
                     val st = net.dConn[i]
                     val trip = net.tripOf(st)
                     if (!net.runsOn(trip, dow)) continue
                     val at = base + net.stDep[st]
-                    if (at <= now) continue
+                    if (at <= now - 3600) continue
+                    if (picked.isNotEmpty() && !KavLive.reaches(net, st, "", picked)) continue
                     val route = net.tripRoute[trip]
-                    out.add(LeaveNowTimes.Dep(net.rShort[route], net.name[net.tripLast(trip)], at, 0))
+                    // The live time of this very trip: the board's row for it, or for its twin that runs on other days.
+                    val rt = live.firstOrNull { it.trip >= 0 && net.tripRoute[it.trip] == route && abs(midnight + it.static - at) <= 60 }
+                    if (rt != null) placed.add(rt)
+                    out.add(LeaveNowTimes.Dep(net.rShort[route], net.name[net.tripLast(trip)], at, rt?.due?.expected ?: 0))
                 }
             }
+        }
+        for (t in live) {
+            if (t in placed) continue
+            val line = board?.lines?.get(t.due.route)
+            val wanted = if (a.toward.isNotEmpty()) LineAlerts.forTrain(net, a, t.due, line, now) else t.due.number in a.lines
+            if (wanted) out.add(LeaveNowTimes.Dep(t.due.number, line?.to.orEmpty(), if (t.trip >= 0) midnight + t.static else 0, t.due.expected))
         }
         return out
     }
@@ -121,78 +124,63 @@ object LeaveNow {
             schedule(ctx, null)
             return
         }
-        val alerts = Prefs.lineAlerts(ctx).filter { it.leaveMin > 0 }
-        if (alerts.isEmpty()) {
-            schedule(ctx, null)
+        val alerts = Prefs.lineAlerts(ctx).filter { it.kind == LineAlert.Kind.LEAVE }
+        val active = alerts.filter { it.window(now) != null }
+        // Deleted, or its hours over. One still showing stays until its bus leaves.
+        runCatching { ctx.getSystemService(android.app.NotificationManager::class.java).activeNotifications }.getOrNull().orEmpty()
+            .filter { it.tag == TAG && active.none { a -> notificationId(a) == it.id } }
+            .forEach { nm.cancel(TAG, it.id) }
+        val nextWindow = alerts.mapNotNull { it.nextStart(now) }.minOrNull()
+        if (active.isEmpty()) {
+            // Outside the alerts' hours the timetable isn't read and the server isn't asked.
+            schedule(ctx, nextWindow?.let { LeaveNowTimes.approach(it, now) })
             return
         }
-        // The next wake first: a run the system cuts short for taking too long must not end the alerts. Outside the
-        // alerts' windows that is the next window's start; inside, the next leave moment.
+        // A wake first: a run the system cuts short for taking too long must not end the alerts.
+        schedule(ctx, now + 60)
         val net = Loaded.net ?: runBlocking { runCatching { loadNet(ctx) }.getOrNull() }
-        val active = alerts.filter { it.window(now) != null }
-        class Target(val a: LineAlert, val dep: LeaveNowTimes.Dep)
-        val targets = active.mapNotNull { a ->
-            nextDeparture(ctx, net, a, now)?.let { Target(a, it) }
+        runCatching { Prefs.loadSources(ctx) }
+        // The stops of all of them asked for at once.
+        val board = runCatching { KavLive.stops(active.map { it.code }.distinct()) }.getOrNull()
+        var wake = nextWindow
+        // The timetable couldn't be read: tried again soon rather than left until the next hours.
+        if (net == null) wake = minOf(wake ?: Long.MAX_VALUE, now + 600)
+        for (a in active) {
+            val until = a.window(now)!!.last
+            val quiet = Prefs.alertQuietUntil(ctx, a.id)
+            val turn = LeaveNowTimes.turn(departures(net, a, board, now), a.lines.toSet(), a.toward.map { it.name }.toSet(), a.walkMin, quiet, until, now)
+            if (turn.quietUntil != quiet) Prefs.quietAlert(ctx, a.id, turn.quietUntil)
+            turn.alert?.let { post(ctx, a, it, now, until) }
+            turn.wakeAt?.let { wake = minOf(wake ?: it, it) }
         }
-        val plan = LeaveNowTimes.plan(
-            targets.map {
-                LeaveNowTimes.State(
-                    it.a.id, LeaveNowTimes.leaveAt(it.dep, it.a.leaveMin),
-                    LeaveNowTimes.depAt(it.dep), it.dep.aimed, Prefs.alertQuietUntil(ctx, it.a.id),
-                )
-            }, now,
-        )
-        val nextWindow = alerts.mapNotNull { it.nextStart(now) }.minOrNull()
-        schedule(ctx, listOfNotNull(plan.wakeAt, nextWindow).minOrNull()?.let { LeaveNowTimes.approach(it, now) })
-        val firing = targets.filter { it.a.id in plan.fire }
-        // Deleted, finished or swiped away.
-        runCatching { ctx.getSystemService(android.app.NotificationManager::class.java).activeNotifications }.getOrNull().orEmpty()
-            .filter { it.tag == TAG && firing.none { t -> notificationId(t.a) == it.id } }
-            .forEach { nm.cancel(TAG, it.id) }
-        for (t in firing) {
-            // Fired: quiet against this bus's timetable time, so a rerun, a boot or an update does not alert for
-            // it twice, and neither does a delay that pushes its live time past the moment the quiet was kept to.
-            Prefs.quietAlert(ctx, t.a.id, maxOf(LeaveNowTimes.depAt(t.dep), t.dep.aimed))
-            post(ctx, t.a, t.dep, now)
-        }
+        schedule(ctx, wake?.let { LeaveNowTimes.approach(it, now) })
     }
 
     private fun notificationId(a: LineAlert) = a.id.hashCode()
 
-    private fun post(ctx: Context, a: LineAlert, dep: LeaveNowTimes.Dep, now: Long) {
+    private fun post(ctx: Context, a: LineAlert, dep: LeaveNowTimes.Dep, now: Long, until: Long) {
         val nm = NotificationManagerCompat.from(ctx)
         if (!nm.areNotificationsEnabled()) return
         nm.createNotificationChannel(
             NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_HIGH)
-                .setName(T("Leave-now alerts", "התראות ״צאו עכשיו״"))
+                .setName(T("When to leave", "מתי לצאת"))
                 .setDescription(T(
-                    "When to leave for the next bus or train you chose, by the walk to the stop",
-                    "מתי לצאת לאוטובוס או לרכבת הבאים שבחרתם, לפי ההליכה לתחנה",
+                    "The time to leave for each bus or train you chose, by the walk to the stop",
+                    "הזמן לצאת לכל אוטובוס או רכבת שבחרתם, לפי ההליכה לתחנה",
                 ))
                 .build(),
         )
-        val clock = clockFormat()
         val at = LeaveNowTimes.depAt(dep)
-        val label = if (a.toward.isNotEmpty()) shownName(dep.endName) else dep.line
-        // The walk minutes say where they came from: measured ones carry when and from where, since the rider may
-        // be somewhere else by now; chosen ones say they were chosen.
-        val walk = if (a.leaveSrc == 1) T(
-            "The walk was measured at ${a.leaveMin} minutes from your location when the alert was set.",
-            "ההליכה נמדדה כ-${a.leaveMin} דקות מהמיקום שלכם כשההתראה נקבעה.",
+        val time = clockFormat().format(Date(at * 1000))
+        // As the trip's own alert to set off says it. The timetable's time is said to be one.
+        val leaves = (if (a.toward.isNotEmpty()) T(
+            "The train to ${shownName(dep.endName)} leaves ${a.name} at $time",
+            "הרכבת אל ${shownName(dep.endName)} יוצאת מ${a.name} ב-$time",
         ) else T(
-            "You set the walk at ${a.leaveMin} minutes.",
-            "ההליכה נקבעה על ידכם ל-${a.leaveMin} דקות.",
-        )
-        // A live time says so; the timetable's says so.
-        val text = if (dep.expected > 0) T(
-            "Live: $label is expected at ${clock.format(Date(at * 1000))}. $walk",
-            "זמן אמת: $label צפוי ב-${clock.format(Date(at * 1000))}. $walk",
-        ) else T(
-            "By the timetable $label leaves at ${clock.format(Date(at * 1000))}. $walk No live time for it.",
-            "לפי לוח הזמנים $label יוצא ב-${clock.format(Date(at * 1000))}. $walk אין זמן אמת עבורו.",
-        )
-        val lines = if (a.toward.isNotEmpty()) T("Trains to ", "רכבות אל ") + a.toward.joinToString(", ") { shownName(it.name) }
-            else a.lines.joinToString(", ")
+            "Line ${dep.line} leaves ${a.name} at $time",
+            "קו ${dep.line} יוצא מ${a.name} ב-$time",
+        )) + if (dep.expected > 0) "" else T(" by the timetable", " לפי לוח הזמנים")
+        val text = leaves + " · " + T("${a.walkMin} min walk", "${a.walkMin} דק׳ הליכה")
         val open = PendingIntent.getActivity(
             ctx, notificationId(a),
             Intent(ctx, MainActivity::class.java).putExtra(EXTRA_STOP, a.stop).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -200,17 +188,17 @@ object LeaveNow {
         )
         val swiped = PendingIntent.getBroadcast(
             ctx, notificationId(a),
-            Intent(ctx, LeaveNowReceiver::class.java).setAction(ACT_QUIET).putExtra(EXTRA_ID, a.id).putExtra(EXTRA_UNTIL, maxOf(at, dep.aimed)),
+            Intent(ctx, LeaveNowReceiver::class.java).setAction(ACT_QUIET).putExtra(EXTRA_ID, a.id)
+                // Every departure the alert's hours could still tell of: the last leaves the walk's length after they end.
+                .putExtra(EXTRA_UNTIL, until + 1 + a.walkMin * 60L).putExtra(EXTRA_SHOWN, at),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_trip_notice)
-            .setContentTitle(T("Leave now: $lines at ${a.name}", "צאו עכשיו: $lines ב${a.name}"))
+            .setContentTitle(T("Time to leave", "הגיע הזמן לצאת"))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setColor(Prefs.accent(ctx))
-            .setOnlyAlertOnce(true)
-            .setShowWhen(false)
             // Gone once the bus's time has passed even if the phone holds the next wake back.
             .setTimeoutAfter((at - now).coerceAtLeast(1) * 1000)
             .setContentIntent(open)
@@ -221,12 +209,11 @@ object LeaveNow {
         try { nm.notify(TAG, notificationId(a), n) } catch (_: SecurityException) {}
     }
 
-    private fun schedule(ctx: Context, at: Long?) {
-        val am = ctx.getSystemService(AlarmManager::class.java) ?: return
-        val pi = PendingIntent.getBroadcast(
+    private fun schedule(ctx: Context, at: Long?) = LineAlerts.wake(
+        ctx, at,
+        PendingIntent.getBroadcast(
             ctx, 0, Intent(ctx, LeaveNowReceiver::class.java).setAction(ACT_WAKE),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        if (at == null) am.cancel(pi) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at * 1000, pi)
-    }
+        ),
+    )
 }
