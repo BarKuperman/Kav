@@ -435,6 +435,9 @@ private fun dayWords(s: Long): String {
 // tab it offers goes in the bar when no other extension's is there, and a planner it brings gets its tab on the results.
 private fun switchOn(ctx: Context, hub: Hub, id: String, v: Boolean) {
     hub.setEnabled(id, v)
+    // A planner switched off loses its results tab too (the other way round, switching it on adds the tab above).
+    if (!v) hub.registry.get(id)?.takeIf { i -> i.manifest.contributions.any { it.capability == Capabilities.PLAN } }
+        ?.let { i -> runCatching { Selections.setPlanner(ExtApp.dir(ctx), i.namespace, false) } }
     if (v) {
         runCatching { uk.noammm.kav.ext.Hooks.refresh() }
         hub.registry.get(id)?.takeIf { i ->
