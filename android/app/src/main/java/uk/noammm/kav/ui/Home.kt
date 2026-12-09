@@ -88,7 +88,7 @@ internal fun HomeScreen(
     // The map at the top (MapPicture.kt), the glass of the places' tiles over it, and paying under Settings, which goes
     // with the map as the list scrolls.
     // The old Home (before 5.2's map), switched in Settings > Look (OldHome).
-    remember { OldHome.load(ctx) }
+    remember { OldHome.load(ctx); HomeOrder.load(ctx) }
     val mapShown = ext == null && !OldHome.on && HomeMap.shown(ctx, model.here)
     val mapLiquid = rememberLiquidBackdrop()
     val payButton = !OldHome.on && (Shown.payments || PayMode.lost.isNotEmpty() || PayMode.offer)
@@ -164,9 +164,8 @@ internal fun HomeScreen(
                     return@LazyColumn
                 }
                 ext?.let { extHomeStrip(it) }
-                // Home's cards in the rider's order (Settings > Look > Home; HomeOrder.kt), each extension's card its
-                // own row. The map stays on top; the old look keeps the default order.
-                HomeOrder.load(ctx)
+                // Home's cards in the rider's order (HomeOrder.kt), each extension's card a card of its own. The map
+                // stays on top; the old look keeps the default order.
                 val homeExt = homeSlotIds()
                 // Extension tickets and their ride history stay on Home after the payment extension is switched off.
                 // The card only with something in it: tickets or rides.
@@ -208,31 +207,31 @@ internal fun HomeScreen(
                             }
                         }
                         // Its caption and See all inside the card, as the suggestions card has its pages' captions.
-                        HomeOrder.RECENT -> { if (recentTrips.isNotEmpty()) item(key = "recent") { KavPart("home.recent", recentTrips, { JSONObject() }, ownGap = true) {
-                    Column(listMotion().padding(top = K.gap4).fillMaxWidth().panel(K.rCard)
-                        .animateContentSize(androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 500f))) {
-                        Row(Modifier.fillMaxWidth()) {
-                            Text(T("Recent trips", "נסיעות אחרונות"), style = K.type.caption, color = K.textSecondary,
-                                modifier = Modifier.weight(1f).padding(start = K.gap4, end = K.gap2, top = K.gap4, bottom = K.gap1))
-                            // As tall as the caption's row, so the trips sit where the suggestions card's rows do.
-                            if (recentTrips.size > 3) Text(
-                                T("See all", "הכול"), style = K.type.caption, color = K.accentInk,
-                                modifier = Modifier.clip(RoundedCornerShape(K.rTile)).clickable(role = Role.Button) { allTrips = true }
-                                    .padding(start = K.gap2, end = K.gap4, top = K.gap4, bottom = K.gap1),
-                            )
-                        }
-                        recentTrips.take(if (model.activeJourney != null) 2 else 3).forEachIndexed { i, trip ->
-                            if (i > 0) Separator(RECENT_INSET)
-                            RecentTripRow(trip) { onTrip(trip) }
-                        }
-                    }
-                } } }
+                        HomeOrder.RECENT -> if (recentTrips.isNotEmpty()) item(key = "recent") { KavPart("home.recent", recentTrips, { JSONObject() }, ownGap = true) {
+                            Column(listMotion().padding(top = K.gap4).fillMaxWidth().panel(K.rCard)
+                                .animateContentSize(androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 500f))) {
+                                Row(Modifier.fillMaxWidth()) {
+                                    Text(T("Recent trips", "נסיעות אחרונות"), style = K.type.caption, color = K.textSecondary,
+                                        modifier = Modifier.weight(1f).padding(start = K.gap4, end = K.gap2, top = K.gap4, bottom = K.gap1))
+                                    // As tall as the caption's row, so the trips sit where the suggestions card's rows do.
+                                    if (recentTrips.size > 3) Text(
+                                        T("See all", "הכול"), style = K.type.caption, color = K.accentInk,
+                                        modifier = Modifier.clip(RoundedCornerShape(K.rTile)).clickable(role = Role.Button) { allTrips = true }
+                                            .padding(start = K.gap2, end = K.gap4, top = K.gap4, bottom = K.gap1),
+                                    )
+                                }
+                                recentTrips.take(if (model.activeJourney != null) 2 else 3).forEachIndexed { i, trip ->
+                                    if (i > 0) Separator(RECENT_INSET)
+                                    RecentTripRow(trip) { onTrip(trip) }
+                                }
+                            }
+                        } }
                         else -> if (id.startsWith("ext:")) item(key = id) {
                             HomeSlot(model, id.removePrefix("ext:"), listMotion())
                         }
                     }
                 }
-                for (id in if (OldHome.on) HomeOrder.defaults(homeExt) else HomeOrder.effective(homeExt)) section(id)
+                for (id in if (OldHome.on) HomeOrder.defaults(homeExt) else HomeOrder.order(HomeOrder.saved, homeExt)) section(id)
             }
             }
         }

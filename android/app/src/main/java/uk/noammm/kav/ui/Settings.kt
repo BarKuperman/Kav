@@ -101,8 +101,8 @@ fun SettingsScreen(model: KavModel, active: Boolean = true, onClose: () -> Unit)
 
     // Each part is a row saying what it's set to, and opens on its own page.
     var page by rememberSaveable { mutableStateOf<String?>(null) }
-    // The Home-cards order sheet (fork; ImNoammm/Kav issue #190): opened from the Look page, hosted beside the other
-    // sheets below. Inside the page's scrolling Column its own scroll had no height to measure against and crashed.
+    // Arranging Home's cards (HomeOrder.kt), opened from the Look page. A sheet, so it sits beside the page rather than
+    // inside its scrolling column.
     var reorder by remember { mutableStateOf(false) }
     LaunchedEffect(active) { if (!active) { page = null; choosing = false; reorder = false } }
     LaunchedEffect(SettingsNav.wanted) { SettingsNav.wanted?.let { page = it; SettingsNav.wanted = null } }
@@ -167,14 +167,15 @@ fun SettingsScreen(model: KavModel, active: Boolean = true, onClose: () -> Unit)
                     onSelect = { i -> OldHome.load(ctx); OldHome.set(ctx, i == 1) },
                 )
             }
-            // The order of Home's cards, extensions' cards their own rows (fork; ImNoammm/Kav issue #190). The new
-            // look only: the old look keeps its fixed order (Home.kt).
-            if (!OldHome.on) {
-                ListRow(
-                    T("Arrange home cards", "סידור כרטיסי הבית"),
-                    subtitle = T("What comes first, including extensions' cards", "מה מופיע קודם, כולל כרטיסים של תוספים"),
-                    onClick = { reorder = true },
-                )
+            // The new Home's cards in the rider's order; the old one keeps its own, so it has no such row.
+            AnimatedVisibility(
+                !OldHome.on,
+                enter = expandVertically(spring(dampingRatio = 1f, stiffness = 500f)) + fadeIn(tween(200, delayMillis = 60)),
+                exit = shrinkVertically(spring(dampingRatio = 1f, stiffness = 500f)) + fadeOut(tween(120)),
+            ) {
+                ListGroup(Modifier.padding(top = K.gap2)) {
+                    row { ListRow(T("Arrange cards", "סידור הכרטיסים"), onClick = { reorder = true }) }
+                }
             }
             Sub(T("Color", "צבע"))
             AccentPicker { Prefs.setAccent(ctx, it.toArgb()) }

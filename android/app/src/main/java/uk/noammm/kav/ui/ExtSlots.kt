@@ -38,21 +38,10 @@ private fun SlotPiece(model: KavModel, identity: String, k: Slots.Kind, about: J
     if (!SafeMode.active && ExtNative.ready >= 0 && ExtUi.tick >= 0 && uk.noammm.kav.ext.Native.isLoaded(identity)) NativeCard(model, identity, k.key, about, top)
 }
 
-// Home: a card from each extension the rider switched it on for (three at most), under Kav's own suggestions.
-@Composable
-internal fun HomeSlots(model: KavModel, modifier: Modifier = Modifier) {
-    if (ExtShown.slots.isEmpty()) return
-    val ids = picked(Slots.Kind.HOME)
-    if (ids.isEmpty()) return
-    Column(modifier) {
-        for (id in ids) key(id) { SlotPiece(model, id, Slots.Kind.HOME, JSONObject(), top = K.gap4) }
-    }
-}
-
-// The extensions with a home card switched on, in switch-on order: on Home each is its own reorderable row (HomeOrder).
+// Home: the extensions the rider switched a card on for (three at most), in the order they were switched on. Each is a
+// card of its own there, placed by Home's order (HomeOrder.kt), by default under Kav's own suggestions.
 internal fun homeSlotIds(): List<String> = if (ExtShown.slots.isEmpty()) emptyList() else picked(Slots.Kind.HOME)
 
-// One extension's home card by itself, where Home's order puts it (HomeOrder.kt).
 @Composable
 internal fun HomeSlot(model: KavModel, identity: String, modifier: Modifier = Modifier) {
     Column(modifier) { key(identity) { SlotPiece(model, identity, Slots.Kind.HOME, JSONObject(), top = K.gap4) } }
