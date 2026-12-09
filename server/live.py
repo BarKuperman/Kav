@@ -6617,7 +6617,8 @@ WEIGHED_SLACK = "PT3M"
 # by 09:40 at Rishon LeZion Moshe Dayan from Herzliya on a Wednesday: no 08:41 train changing at Tel Aviv Savidor to
 # the 09:09, for routes leaving half an hour sooner). Its routes that change trains join the routes list's answer (its
 # others would only crowd the list with buses the planner had no trouble with), if they come within WEIGHED_BY seconds
-# of the trip being asked for, or SPARED_LEAST after that answer.
+# of the trip being asked for, or SPARED_LEAST after that answer; never later than a second before the other lines'
+# questions are given up (PLAN_BY), which the answer still has to ask and leave by.
 SPARED, SPARED_LEAST = True, 2
 
 
@@ -6674,6 +6675,12 @@ def train_change(edge):
     """Whether a route of OpenTripPlanner's answer changes from one train to another."""
     rides = [l["mode"] for l in edge["node"]["legs"] if l["mode"] not in ("WALK", "BICYCLE", "CAR")]
     return any(a == b == "RAIL" for a, b in zip(rides, rides[1:]))
+
+
+def spared_wait(started, until, now):
+    """The seconds the spared question's answer is still waited for at now, the routes list's own having come: the trip
+    was asked for at started, and its answer leaves by until."""
+    return max(0, min(max(SPARED_LEAST, WEIGHED_BY - (now - started)), until - 1 - now))
 
 
 def with_train_changes(doc, other):
@@ -9098,7 +9105,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(503, {"error": "the planner didn't answer"})
         if sparing is not None:
             try:
-                doc = with_train_changes(doc, sparing.result(timeout=max(SPARED_LEAST, WEIGHED_BY - (time.time() - started))))
+                doc = with_train_changes(doc, sparing.result(timeout=spared_wait(started, until, time.time())))
             except Exception as e:
                 log("planner failed on the spared question:", repr(e))
         if rest and not any(i["rides"] for i in itineraries(doc, {}, {}, {})):
