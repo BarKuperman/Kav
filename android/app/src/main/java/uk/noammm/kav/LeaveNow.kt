@@ -43,8 +43,8 @@ class LeaveNowReceiver : BroadcastReceiver() {
     }
 }
 
-// Leave-now alerts: between the times and on the days a rider chose, one alert the walk's length before each
-// chosen bus or train leaves their stop: leave now and you catch it. A delayed bus moves the moment with it, from
+// Leave-now alerts: between the times and on the days a rider chose, one alert the walk's length and a minute before
+// each chosen bus or train leaves their stop: leave now and you catch it. A delayed bus moves the moment with it, from
 // the server's live times; with no live time the timetable's, marked as such. Each departure alerts once, and one the
 // walk can no longer make is passed over for the next. The wake is set to the minute when the rider lets Kav set such
 // alarms, as the line alerts' is; otherwise a sleeping phone may hold it back a few minutes. The time logic itself,
@@ -220,8 +220,9 @@ object LeaveNow {
         val swiped = PendingIntent.getBroadcast(
             ctx, notificationId(a),
             Intent(ctx, LeaveNowReceiver::class.java).setAction(ACT_QUIET).putExtra(EXTRA_ID, quietId(a))
-                // Every departure the alert's hours could still tell of: the last leaves the walk's length after they end.
-                .putExtra(EXTRA_UNTIL, until + 1 + a.walkMin * 60L).putExtra(EXTRA_SHOWN, at),
+                // Every departure the alert's hours could still tell of: the last leaves the walk's length and the
+                // minute to get going after they end.
+                .putExtra(EXTRA_UNTIL, until + 1 + a.walkMin * 60L + LeaveNowTimes.READY).putExtra(EXTRA_SHOWN, at),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val n = NotificationCompat.Builder(ctx, CHANNEL)

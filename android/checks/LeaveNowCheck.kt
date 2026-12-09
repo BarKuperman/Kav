@@ -25,7 +25,7 @@ fun main() {
     // depAt/leaveAt: live time wins when the server has it, timetable otherwise.
     check("timetable time without live", LeaveNowTimes.depAt(Dep("10", "צפון", now + 3600, 0)) == now + 3600)
     check("live time wins", LeaveNowTimes.depAt(Dep("10", "צפון", now + 3600, now + 3700)) == now + 3700)
-    check("leave is walk before live", LeaveNowTimes.leaveAt(Dep("10", "צפון", now + 3600, now + 3700), walk) == now + 3700 - 600)
+    check("leave is the walk and a minute before live", LeaveNowTimes.leaveAt(Dep("10", "צפון", now + 3600, now + 3700), walk) == now + 3700 - 600 - 60)
 
     // target: earliest chosen departure that has not left, by live time when known.
     val deps = listOf(

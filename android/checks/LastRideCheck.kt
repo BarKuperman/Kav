@@ -107,7 +107,8 @@ fun main() {
 
     // warnsFirst: an alert that also says when to leave warns first only when the warning comes before that.
     check("no time to leave asked: it warns", LastRide.warnsFirst(false, 45, 10))
-    check("a walk shorter than the lead: both", LastRide.warnsFirst(true, 7, 20))
+    check("a walk shorter than the lead: both", LastRide.warnsFirst(true, 7, 20) && LastRide.warnsFirst(true, 18, 20))
+    check("a walk and its minute as long as the lead: the time to leave alone", !LastRide.warnsFirst(true, 19, 20))
     check("a walk as long as the lead: the time to leave alone", !LastRide.warnsFirst(true, 20, 20))
     check("a walk longer than the lead: the time to leave alone", !LastRide.warnsFirst(true, 30, 20))
 

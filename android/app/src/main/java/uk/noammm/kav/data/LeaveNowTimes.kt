@@ -18,8 +18,11 @@ object LeaveNowTimes {
     // delayed bus moves the leave moment with it; an early one brings it forward.
     fun depAt(dep: Dep): Long = if (dep.expected > 0) dep.expected else dep.aimed
 
-    // When to leave for a departure: its time minus the walk to the stop.
-    fun leaveAt(dep: Dep, walkMin: Int): Long = depAt(dep) - walkMin * 60L
+    // The minute it takes to get going, which the alert comes ahead of the walk by.
+    const val READY = 60L
+
+    // When to leave for a departure: its time minus the walk to the stop and the minute to get going.
+    fun leaveAt(dep: Dep, walkMin: Int): Long = depAt(dep) - walkMin * 60L - READY
 
     // How far gone a leave moment may be and still alert, in seconds: the phone's alarm came a little late, or the
     // bus's time just moved a little earlier. A third of the walk, two minutes at most; later than that the walk no
