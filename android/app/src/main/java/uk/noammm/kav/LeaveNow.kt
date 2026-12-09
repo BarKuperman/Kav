@@ -115,6 +115,11 @@ object LeaveNow {
         return out
     }
 
+    // A last ride among its stop's departures: the stop's own row for it, which has its live time once the server does,
+    // or the timetable's time where the stop's board has no such row.
+    internal fun rideOf(all: List<LeaveNowTimes.Dep>, ride: LeaveNowTimes.Dep): List<LeaveNowTimes.Dep> =
+        all.filter { it.aimed == ride.aimed && it.line == ride.line && it.endName == ride.endName }.ifEmpty { listOf(ride) }
+
     @Synchronized fun run(ctx: Context) {
         T.lang = Prefs.lang(ctx)
         Shown.twelveHour = Prefs.twelveHour(ctx)
@@ -162,11 +167,8 @@ object LeaveNow {
             val until = until(a)!!
             val told = Prefs.leaveTold(ctx, a.id)
             val all = departures(net, a, board, now)
-            // A last ride's alert is for that ride alone: the stop's own row for it, which has its live time once the
-            // server does, or the timetable's time where the stop's board has no such row.
-            val deps = watched(a)?.let { ride ->
-                all.filter { it.aimed == ride.aimed && it.line == ride.line && it.endName == ride.endName }.ifEmpty { listOf(ride) }
-            } ?: all
+            // A last ride's alert is for that ride alone.
+            val deps = watched(a)?.let { rideOf(all, it) } ?: all
             val turn = LeaveNowTimes.turn(
                 deps, a.lines.toSet(), a.toward.map { it.name }.toSet(), a.walkMin,
                 Prefs.alertQuietUntil(ctx, quietId(a)), told, until, now,
