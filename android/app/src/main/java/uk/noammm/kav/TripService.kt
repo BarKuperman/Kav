@@ -28,6 +28,7 @@ import androidx.core.location.LocationRequestCompat
 import uk.noammm.kav.ui.Step
 import uk.noammm.kav.ui.boardingChoice
 import uk.noammm.kav.ui.replanAlert
+import uk.noammm.kav.ui.rideGone
 import uk.noammm.kav.ui.firedAfterSwitch
 import uk.noammm.kav.data.Transit
 import uk.noammm.kav.ui.RavPass
@@ -69,6 +70,8 @@ class TripService : Service() {
     // The trip's legs as the alerts last saw them, and the last alert given, to tell a trip gone on with a new route.
     private var alertedLegs: List<Transit.Leg>? = null
     private var lastAlert = ""
+    // The ride waited for once seen gone, by its trip (rideGone).
+    private var gone = 0L
     private val watch = object : Runnable {
         override fun run() {
             if (ending) return
@@ -255,8 +258,9 @@ class TripService : Service() {
         val now = System.currentTimeMillis() / 1000
         // An alert whose step is over leaves the shade: the bus boarded or gone, the ride got off, the walk done.
         shownAlert()?.let { shown -> if (!alertStillDue(shown, journey, step, now)) NotificationManagerCompat.from(this).cancel(ALERT_ID) }
+        gone = rideGone(gone, buildSteps(journey.trip, journey.fromLabel, journey.toLabel), step, journey.resolved, journey.chosen, latest, now)
         val due = listOfNotNull(
-            replanAlert(journey, step, latest, now),
+            replanAlert(journey, step, latest, now, gone),
             leaveAlert(journey, step, latest, now, fired),
             tripAlert(journey, step, latest, now),
             transferAlert(journey, step, TicketStore.kept, now * 1000),

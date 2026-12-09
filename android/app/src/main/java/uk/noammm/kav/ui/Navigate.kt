@@ -346,8 +346,14 @@ fun NavigateScreen(
     }
     val scope = rememberCoroutineScope()
     // Keep timetable failures for this step. An off-route warning clears when the rider returns.
-    val failing = remember(trip, r, chosen, currentStep, fix, now / 5) {
-        if (journey == null) null else planFailure(steps, currentStep, trip, r, chosen, fix, now)
+    // The ride waited for once seen gone stays so while the trip waits for it (rideGone).
+    var goneBefore by remember(trip) { mutableLongStateOf(0L) }
+    val gone = remember(trip, r, chosen, currentStep, fix, now / 5, goneBefore) {
+        if (journey == null) 0L else rideGone(goneBefore, steps, currentStep, r, chosen, fix, now)
+    }
+    SideEffect { goneBefore = gone }
+    val failing = remember(trip, r, chosen, currentStep, fix, now / 5, gone) {
+        if (journey == null) null else planFailure(steps, currentStep, trip, r, chosen, fix, now, gone)
     }
     var held by remember(trip) { mutableStateOf<Pair<Int, Failure>?>(null) }
     SideEffect { held = retainedFailure(held, currentStep, failing) }
@@ -355,10 +361,9 @@ fun NavigateScreen(
     // A walk whose ride can't be made from where the rider went (detour()): asked about as being off the route is.
     var asked by remember(trip, currentStep) { mutableStateOf<Failure?>(null) }
     val failure = (failing ?: held?.takeIf { it.first == currentStep }?.second ?: asked)?.takeIf { it.key !in kept }
-    // A ride missed whose plan survives on its next departure: a quiet line on the wait card, not the problem card
-    // (ImNoammm/Kav issue #167, fork only). Nothing is said while a real failure shows (guarded at the card).
-    val missedKept = remember(trip, r, chosen, currentStep, fix, now / 5) {
-        if (journey == null) null else missedKeptLine(steps, currentStep, trip, r, chosen, fix, now)
+    // A missed ride the plan goes on without: a line on its wait card, not the problem card. Not while a problem shows.
+    val missed = remember(trip, r, currentStep, fix, now / 5, gone) {
+        if (journey == null) null else missedKept(steps, currentStep, trip, r, fix, now, gone)
     }
     var replanning by remember(trip) { mutableStateOf(false) }
     var replanFailed by remember(trip) { mutableStateOf(false) }
@@ -602,7 +607,7 @@ fun NavigateScreen(
                                     pay = Shown.payments,
                                     report = { model.openReport(it) },
                                     tripArgs = ::tripArgs,
-                                    waitNote = if (failure != null) null else missedKept?.takeIf { it.step == page }?.line,
+                                    waitNote = if (failure != null) null else missed?.takeIf { it.step == page }?.line,
                                 )
                             }
                         }
@@ -835,7 +840,7 @@ internal fun StepCard(
     // navigation screen (navParts), extensions' views go in the wait and ride cards (nav.wait.details, nav.ride.details).
     tripArgs: (() -> org.json.JSONObject)? = null,
     navParts: Boolean = true,
-    // A missed ride the plan survives: the wait card's quiet line (missedKeptLine), on the wait step's card only.
+    // A missed ride the plan goes on without: the wait card's line about it (missedKept).
     waitNote: String? = null,
 ) {
     when (step) {
@@ -1017,9 +1022,11 @@ internal fun StepCard(
                         AlertRow(lineAlert(r, ride, wait))
                     }
                 }
-                if (waitNote != null) {
-                    Spacer(Modifier.height(K.gap2))
-                    Text(waitNote, style = K.type.subhead, color = K.textSecondary)
+                // It opens under the lines and closes the same way, saying what it said to the end.
+                var note by remember { mutableStateOf(waitNote) }
+                if (waitNote != null) note = waitNote
+                androidx.compose.animation.AnimatedVisibility(waitNote != null, enter = problemIn, exit = problemOut) {
+                    Text(note.orEmpty(), style = K.type.subhead, color = K.textSecondary, modifier = Modifier.padding(top = K.gap2))
                 }
             }
         }
@@ -1068,7 +1075,7 @@ internal fun StepCard(
                     tripArgs().put("leg", uk.noammm.kav.ext.Pipeline.legJson(ride, r)).put("index", step.legIndex)
                 }, ownGap = true) {}
                 // On board, with a change after the ride: how much later the next bus there leaves, if this one is missed.
-                if (active) missedChangeNext(step, r, chosen, now)?.let {
+                if (active) missedChangeNext(step, r, now, times.lastOrNull()?.utc ?: r.alightAt(ride))?.let {
                     LiveText(T("If you miss your change, the next one is $it min later", "אם תפספסו את ההחלפה, היציאה הבאה $it דק׳ אחריה"),
                         style = K.type.subhead, color = K.textSecondary, modifier = Modifier.padding(top = K.gap2))
                 }
