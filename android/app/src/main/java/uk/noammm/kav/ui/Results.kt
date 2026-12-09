@@ -614,7 +614,7 @@ fun ItineraryCard(it: Transit.Itinerary, r: Transit.Resolved, asked: Long = 0, f
                 LiveText(arr, style = K.type.subhead.tabular, color = K.text)
             }
         }
-        RouteStrip(it, r)
+        RouteStrip(it, r, leftCounts = true)
         DepartureLine(it, r, now, asked)
         val notes = cardNotes(it, r)
         var noted by remember { mutableStateOf(notes) }
@@ -719,7 +719,7 @@ private fun aloneDistance(shown: List<StripItem>): String? =
 private val PIP_OVERHANG = 5.dp
 
 @Composable
-internal fun RouteStrip(it: Transit.Itinerary, r: Transit.Resolved) {
+internal fun RouteStrip(it: Transit.Itinerary, r: Transit.Resolved, leftCounts: Boolean = false) {
     val shown = stripItems(it)
     val distance = aloneDistance(shown)
     FlowRow(
@@ -752,6 +752,10 @@ internal fun RouteStrip(it: Transit.Itinerary, r: Transit.Resolved) {
                     ) {
                         AlertPip(raised)
                     }
+                    // The count's circle hangs off the badge's other corner, the alert pip keeping the top one.
+                    if (leftCounts) leg.ride?.let { ride ->
+                        LeftTodayPip(ride, r, Modifier.align(Alignment.BottomEnd).offset(x = PIP_OVERHANG, y = PIP_OVERHANG))
+                    }
                 }
                 Transit.LegKind.TAXI -> leg.ride?.let { GettPill(it) }
                 Transit.LegKind.BIKE -> Row(
@@ -774,6 +778,45 @@ internal fun RouteStrip(it: Transit.Itinerary, r: Transit.Resolved) {
                 else -> StripWalk(leg.minutes, distance)
             }
             }
+        }
+    }
+}
+
+// The small circle on a line's number in a plan's results: how many more times the line leaves that stop today,
+// the ride's own departure counted, from the timetable on the phone (data/LeftToday). A tap explains the mark.
+@Composable
+private fun LeftTodayPip(ride: Transit.Leg, r: Transit.Resolved, modifier: Modifier = Modifier) {
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val left by androidx.compose.runtime.produceState<Int?>(null, ride.lineId, ride.fromStop, ride.dep) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val net = uk.noammm.kav.Loaded.net ?: runCatching { uk.noammm.kav.loadNet(app) }.getOrNull()
+            uk.noammm.kav.data.LeftToday.count(net, ride, r)
+        }
+    }
+    val n = left ?: return
+    var explain by remember { mutableStateOf(false) }
+    Box(
+        modifier.size(16.dp).clip(CircleShape).background(Ink.surface4)
+            .clickable(role = Role.Button) { explain = true }
+            .clearAndSetSemantics {
+                contentDescription = T("$n departures left today, tap for what this means", "$n נסיעות נשארו להיום, הקשה להסבר")
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("$n", fontSize = 9.sp, color = Ink.text, maxLines = 1)
+    }
+    if (explain) StartDialog(onDismissRequest = { explain = false }) {
+        Column(
+            Modifier.fillMaxWidth().panel(K.rCard, solid = true).padding(K.gap5),
+            verticalArrangement = Arrangement.spacedBy(K.gap4),
+        ) {
+            Text(T("Departures left today", "נסיעות שנשארו להיום"), style = K.type.title)
+            Text(
+                T("The circle on a line's number counts that line's departures from the stop still to come today, this one included, by the timetable. When it says 1, this is the last one today.",
+                    "העיגול על מספר הקו סופר כמה פעמים הקו עוד יוצא היום מהתחנה, כולל הנסיעה הזאת, לפי לוח הזמנים. כשכתוב 1, זו היציאה האחרונה להיום."),
+                style = K.type.subhead,
+            )
+            KavButton(T("Got it", "הבנתי"), { explain = false }, Modifier.fillMaxWidth().heightIn(min = 52.dp))
         }
     }
 }
