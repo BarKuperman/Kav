@@ -59,8 +59,10 @@ fun PipOverlay(model: KavModel) {
                 Column(Modifier.weight(1f)) {
                     // What the chip beside it already says (the minutes, or how far) is left off the title, which is then
                     // the line waited for or the place gone to, and gets the room.
-                    FitText(pipTitle(n), K.type.subhead.copy(color = K.text, fontWeight = FontWeight.SemiBold))
-                    FitText(listOf(n.brief, n.arrive).filter { it.isNotBlank() }.joinToString(" · "), K.type.subhead)
+                    FitText(listOf(pipTitle(n)), K.type.subhead.copy(color = K.text, fontWeight = FontWeight.SemiBold))
+                    // The arrival time gives way first: a long stop name with half a time after it says neither.
+                    FitText(listOf(listOf(n.brief, n.arrive), listOf(n.brief)).map { it.filter(String::isNotBlank).joinToString(" · ") }
+                        .filter { it.isNotEmpty() }.distinct().ifEmpty { listOf(n.arrive) }, K.type.subhead)
                 }
                 if (n.chip.isNotBlank()) LiveText(
                     n.chip, style = K.type.caption, color = due ?: K.text, maxLines = 1,
@@ -122,23 +124,30 @@ internal fun pipTitle(n: TripNotice): String = when {
     else -> n.title
 }
 
-// The smallest a line of the small window gets, as a segment's label elsewhere.
-private const val FIT_MIN_SP = 10f
+// The smallest a line of the small window gets, and the smallest at which a fuller way to say it is still chosen
+// over a shorter one.
+private const val FIT_MIN_SP = 11f
+private const val FIT_FULL_MIN_SP = 12f
 
-// One line at the largest size, from the style's own down to FIT_MIN_SP, at which all of it fits: measured before it
-// is drawn, so it never shows cut and then shrinks. Too long even then, it ends in "…".
+// One line of the small window: the first of its ways to say it, the fullest first, that fits at a size from the
+// style's own down to FIT_FULL_MIN_SP; else the shortest, down to FIT_MIN_SP. Measured before it is drawn, so it
+// never shows cut and then shrinks. Too long even then, it ends in "…".
 @Composable
-private fun FitText(text: String, style: androidx.compose.ui.text.TextStyle) {
+private fun FitText(ways: List<String>, style: androidx.compose.ui.text.TextStyle) {
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val room = constraints.maxWidth
-        val size = remember(text, style, room) {
-            var s = style.fontSize.value
-            while (s > FIT_MIN_SP && measurer.measure(text = text, style = style.copy(fontSize = s.sp), softWrap = false, maxLines = 1).size.width > room) {
-                s = (s - 1f).coerceAtLeast(FIT_MIN_SP)
+        val (text, size) = remember(ways, style, room) {
+            fun fits(t: String, sp: Float) =
+                measurer.measure(text = t, style = style.copy(fontSize = sp.sp), softWrap = false, maxLines = 1).size.width <= room
+            ways.forEachIndexed { i, t ->
+                val floor = if (i == ways.lastIndex) FIT_MIN_SP else FIT_FULL_MIN_SP
+                var sp = style.fontSize.value
+                while (sp > floor && !fits(t, sp)) sp = (sp - 1f).coerceAtLeast(floor)
+                if (i == ways.lastIndex || fits(t, sp)) return@remember t to sp
             }
-            s.sp
+            "" to FIT_MIN_SP
         }
-        Text(text, style = style.copy(fontSize = size), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        Text(text, style = style.copy(fontSize = size.sp), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
 }
