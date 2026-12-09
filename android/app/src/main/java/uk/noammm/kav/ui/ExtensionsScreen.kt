@@ -432,16 +432,17 @@ private fun dayWords(s: Long): String {
 }
 
 // Its switch: on runs it at once, off stops it; one Kav turned off after crashes comes back on with its count cleared. A
-// tab it offers goes in the bar when no other extension's is there, and a planner it brings gets its tab on the results.
+// tab it offers goes in the bar when no other extension's is there, and a planner it brings gets its tab on the results
+// the first time it's switched on. After that the planner's tab goes while its extension is off and is back with it,
+// unless the rider switched the planner off themselves (Selections.rest).
 private fun switchOn(ctx: Context, hub: Hub, id: String, v: Boolean) {
+    val first = hub.registry.get(id)?.enabledAt == 0L
     hub.setEnabled(id, v)
-    // A planner switched off loses its results tab too (the other way round, switching it on adds the tab above).
-    if (!v) hub.registry.get(id)?.takeIf { i -> i.manifest.contributions.any { it.capability == Capabilities.PLAN } }
-        ?.let { i -> runCatching { Selections.setPlanner(ExtApp.dir(ctx), i.namespace, false) } }
+    hub.registry.get(id)?.let { i -> runCatching { Selections.rest(ExtApp.dir(ctx), i.namespace, !i.enabled) } }
     if (v) {
         runCatching { uk.noammm.kav.ext.Hooks.refresh() }
         hub.registry.get(id)?.takeIf { i ->
-            i.namespace !in Selections.planners && i.manifest.contributions.any { it.capability == Capabilities.PLAN }
+            first && i.namespace !in Selections.planners && i.manifest.contributions.any { it.capability == Capabilities.PLAN }
         }?.let { i -> runCatching { Selections.setPlanner(ExtApp.dir(ctx), i.namespace, true) } }
         hub.registry.get(id)?.takeIf { hub.active(it) && uk.noammm.kav.ext.Screens.tab == null }?.let { i ->
             runCatching { PageSpecs.of(i.manifest).tabs.firstOrNull() }.getOrNull()

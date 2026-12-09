@@ -8,8 +8,9 @@ import java.io.File
 import java.io.FileOutputStream
 
 // What the rider picked an extension for, in its own versioned file (PLAN.md section 2, "Selections store"). A pick
-// whose extension isn't there (uninstalled, off, blocked, safe mode) stays a pick and shows why it doesn't work; it never
-// turns into Kav's own planner or another extension's by itself (Sources.stored does that for Kav's own choices).
+// whose extension isn't there (uninstalled, blocked, safe mode) stays a pick and shows why it doesn't work; it never
+// turns into Kav's own planner or another extension's by itself (Sources.stored does that for Kav's own choices). A
+// planner whose extension the rider switched off themselves rests meanwhile (rest).
 object Selections {
     private const val FORMAT = 1
     @Volatile private var file: File? = null
@@ -18,6 +19,10 @@ object Selections {
     // results, beside Kav's (KavPlan.plannerTabs).
     var planners by mutableStateOf(emptyList<Namespace>())
         private set
+
+    // Planners the rider switched on whose extension they have switched off since (rest): one has no tab while its
+    // extension is off, and has it again, with results opening on it if they did, when the extension is back on.
+    private var resting = emptyList<Namespace>()
 
     // The extension's tab results open on, when the rider (or an extension, with results.planner.select) chose one.
     // Null: the tab of Kav's own planner (Settings › Privacy).
@@ -33,7 +38,9 @@ object Selections {
             val o = JSONObject(f.readText())
             if (o.optInt("format") != FORMAT) return
             val slots = o.optJSONObject("slots") ?: return
-            val listed = slots.optJSONArray("planners").objects().mapNotNull { Namespace.of(it.optString("namespace")) }
+            val picked = slots.optJSONArray("planners").objects().mapNotNull { p -> Namespace.of(p.optString("namespace"))?.let { it to p.optBoolean("off") } }
+            val listed = picked.filter { !it.second }.map { it.first }
+            resting = picked.filter { it.second }.map { it.first }.distinct() - listed.toSet()
             // Before tabs, one extension's planner planned in place of Kav's: it keeps its tab, and results open on it.
             val old = slots.optJSONObject("planner")?.optString("namespace")?.let(Namespace::of)
             planners = if (slots.has("planners")) listed.distinct() else listOfNotNull(old)
@@ -95,32 +102,40 @@ object Selections {
     }
 
     // Tests only: the choice forgotten in memory, the file left alone.
-    internal fun forget() { planners = emptyList(); opens = null; chosen = Rules(); file = null; installed = null }
+    internal fun forget() { planners = emptyList(); resting = emptyList(); opens = null; chosen = Rules(); file = null; installed = null }
 
     // An extension's planner switched on (its tab added, last) or off (its tab gone, and results no longer open on it).
     @Synchronized fun setPlanner(dir: File, ns: Namespace, on: Boolean) {
         val next = if (on) (planners - ns) + ns else planners - ns
-        save(dir, next, opens?.takeIf { it in next }, chosen)
+        save(dir, next, opens?.takeIf { it in next || it in resting - ns }, chosen, resting - ns)
+    }
+
+    // An extension switched off (its planner's tab goes, the pick kept) or on again (the tab is back). Nothing changes
+    // for an extension whose planner isn't switched on.
+    @Synchronized fun rest(dir: File, ns: Namespace, off: Boolean) {
+        if (off && ns in planners) save(dir, planners - ns, opens, chosen, resting + ns)
+        else if (!off && ns in resting) save(dir, planners + ns, opens, chosen, resting - ns)
     }
 
     // The extension's tab results open on; null for Kav's own. One whose planner isn't switched on is switched on.
     @Synchronized fun chooseOpens(dir: File, ns: Namespace?) =
-        save(dir, if (ns == null || ns in planners) planners else planners + ns, ns, chosen)
+        save(dir, if (ns == null || ns in planners) planners else planners + ns, ns, chosen, if (ns == null) resting else resting - ns)
 
     @Synchronized fun chooseRules(dir: File, r: Rules) = save(dir, planners, opens, r)
 
     // One extension's planner and rules, no longer chosen (it was uninstalled). Nothing written when none was its.
     @Synchronized fun drop(dir: File, ns: Namespace) {
         val c = chosen
-        if (ns !in planners && c.all.none { it.namespace == ns }) return
+        if (ns !in planners && ns !in resting && c.all.none { it.namespace == ns }) return
         fun keep(r: Rule?) = r?.takeIf { it.namespace != ns }
-        save(dir, planners - ns, opens?.takeIf { it != ns }, Rules(keep(c.walk), keep(c.transfer), c.filters.filter { it.namespace != ns }, keep(c.rank), c.annotate.filter { it.namespace != ns }))
+        save(dir, planners - ns, opens?.takeIf { it != ns }, Rules(keep(c.walk), keep(c.transfer), c.filters.filter { it.namespace != ns }, keep(c.rank), c.annotate.filter { it.namespace != ns }), resting - ns)
     }
 
-    private fun save(dir: File, tabs: List<Namespace>, first: Namespace?, r: Rules) {
+    private fun save(dir: File, tabs: List<Namespace>, first: Namespace?, r: Rules, asleep: List<Namespace> = resting) {
         val f = file ?: File(dir, "selections.json").also { file = it }
         val slots = JSONObject()
-        slots.put("planners", org.json.JSONArray(tabs.map { JSONObject().put("namespace", it.key) }))
+        slots.put("planners", org.json.JSONArray(tabs.map { JSONObject().put("namespace", it.key) } +
+            asleep.map { JSONObject().put("namespace", it.key).put("off", true) }))
         if (first != null) slots.put("opens", JSONObject().put("namespace", first.key))
         r.walk?.let { slots.put("walk", it.json()) }
         r.transfer?.let { slots.put("transfer", it.json()) }
@@ -132,6 +147,7 @@ object Selections {
         FileOutputStream(tmp).use { it.write(JSONObject().put("format", FORMAT).put("slots", slots).toString().toByteArray()); it.fd.sync() }
         if (!tmp.renameTo(f)) throw java.io.IOException("couldn't save the choice")
         planners = tabs
+        resting = asleep
         opens = first
         chosen = r
     }
