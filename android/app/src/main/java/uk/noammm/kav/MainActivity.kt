@@ -1680,6 +1680,10 @@ private fun TabBar(model: KavModel) {
                         on, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                         indication = null, role = Role.Tab,
                     ) {
+                        // The second tap of a double tap on a sheet's button (Done), which the bar is back under as the
+                        // sheet goes down, was meant for the sheet: not a tab's.
+                        val doubleTap = android.view.ViewConfiguration.getDoubleTapTimeout() + android.view.ViewConfiguration.getTapTimeout()
+                        if (uk.noammm.kav.ui.Sheets.justClosed(SystemClock.uptimeMillis(), doubleTap.toLong())) return@selectable
                         // An extension holding "tab.open" goes first (ext/Actions.kt).
                         if (uk.noammm.kav.ext.Actions.take(null, "tab.open") { org.json.JSONObject().put("tab", t.name.lowercase()) }) return@selectable
                         model.openTab(t)

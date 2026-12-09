@@ -993,6 +993,12 @@ private fun alertText(a: RideAlerts.Notice): String? {
 // reports, so a sheet and its scrim are the top of the screen and nothing floats over them.
 internal object Sheets {
     var open by mutableIntStateOf(0)
+
+    // When the last sheet began to close (uptime, in milliseconds). The bar is back at once, under where the sheet's
+    // buttons still are as it goes down, so the second tap of a double tap on Done landed on a tab: for as long as a
+    // double tap takes, the bar's tabs leave taps alone (justClosed).
+    var closedAt = 0L
+    fun justClosed(now: Long, within: Long) = now - closedAt in 0 until within
 }
 
 @Composable
@@ -1007,7 +1013,7 @@ fun BottomSheet(
     val opened = state.targetState
     DisposableEffect(opened) {
         if (opened) Sheets.open++
-        onDispose { if (opened) Sheets.open-- }
+        onDispose { if (opened) { Sheets.open--; Sheets.closedAt = android.os.SystemClock.uptimeMillis() } }
     }
     var after by remember { mutableStateOf<(() -> Unit)?>(null) }
     val close: (() -> Unit) -> Unit = { then -> if (after == null) { after = then; state.targetState = false } }
