@@ -39,11 +39,12 @@ object IsraelRail {
 
     // A train of a journey: its stations (the railway's ids), times as epoch seconds and platforms, whether it's boarded
     // on the same platform island the train before comes in at, and how many minutes late it is, once it runs: where it's
-    // boarded, and where it's left.
+    // boarded, and where it's left. loads: how full the railway expects it as it leaves each station of its whole run, in
+    // order, as a share of its seats in percent (RailCrowd).
     class Train(
         val number: Int, val from: Int, val to: Int, val dep: Long, val arr: Long,
         val fromPlatform: String, val toPlatform: String, val samePlatform: Boolean, val late: Int?,
-        val lateAtEnd: Int? = late,
+        val lateAtEnd: Int? = late, val loads: List<Pair<Int, Int>> = emptyList(),
     )
 
     // A notice the railway shows with a journey, about some of its trains or, naming none, all of them.
@@ -69,13 +70,17 @@ object IsraelRail {
                 val eta = x.optJSONArray("etaDiffTimes")?.let { a -> (0 until a.length()).mapNotNull(a::optJSONObject) }.orEmpty()
                 val now = x.optJSONObject("trainPosition")?.takeIf { it.has("calcDiffMinutes") }?.optInt("calcDiffMinutes")
                 fun lateAt(station: Int) = eta.firstOrNull { it.optInt("stationId") == station }?.takeIf { it.has("difMin") }?.optInt("difMin") ?: now
+                // How full it's expected as it leaves each station of its run ("predictedPctLoad"), where the railway says.
+                val loads = x.optJSONArray("routeStations")?.let { a -> (0 until a.length()).mapNotNull(a::optJSONObject) }.orEmpty()
+                    .mapNotNull { st -> st.optInt("stationId").takeIf { it > 0 && st.has("predictedPctLoad") && !st.isNull("predictedPctLoad") }
+                        ?.let { it to st.optInt("predictedPctLoad").coerceAtLeast(0) } }
                 Train(
                     x.optInt("trainNumber"), from, to,
                     time(x.optString("departureTime")) ?: return@mapNotNull null,
                     time(x.optString("arrivalTime")) ?: return@mapNotNull null,
                     x.optInt("originPlatform").takeIf { it > 0 }?.toString().orEmpty(),
                     x.optInt("destPlatform").takeIf { it > 0 }?.toString().orEmpty(),
-                    x.optString("isSamePlatformIsland") == "Yes", lateAt(from), lateAt(to),
+                    x.optString("isSamePlatformIsland") == "Yes", lateAt(from), lateAt(to), loads,
                 )
             }
             if (trains.isEmpty()) return@mapNotNull null
@@ -114,7 +119,8 @@ object IsraelRail {
         try {
             c.outputStream.use { it.write(ask.toString().toByteArray()) }
             if (c.responseCode != 200) throw java.io.IOException("Israel Railways HTTP ${c.responseCode}")
-            return parse(c.inputStream.bufferedReader().use { it.readText() })
+            // Whatever asked, how full its trains are expected is kept for the "How busy" meter (RailCrowd).
+            return parse(c.inputStream.bufferedReader().use { it.readText() }).also { RailCrowd.keep(it, from, to, atMs / 1000) }
         } finally {
             c.disconnect()
         }

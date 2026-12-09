@@ -990,12 +990,15 @@ internal fun AlertsChoice() {
     }
 }
 
-// How busy each ride usually is: from Kav's server, by the Ministry of Transport's count of Rav-Kav taps (KavCrowd); from
-// Google Maps' page for its boarding stop (GoogleCrowd); or not shown. Each choice says what goes where.
+// How busy each ride usually is. Buses and light rail: from Kav's server, by the Ministry of Transport's count of Rav-Kav
+// taps (KavCrowd); from Google Maps' page for its boarding stop (GoogleCrowd); or not shown. Trains have a choice of their
+// own, for every screen and whichever planner planned them: Israel Railways' own prediction (RailCrowd), Google's, or not
+// shown. Each choice says what goes where.
 @Composable
 internal fun CrowdChoice() {
     val ctx = LocalContext.current
     var crowd by remember { mutableStateOf(Prefs.crowdSource(ctx)) }
+    var trains by remember { mutableStateOf(Prefs.trainCrowd(ctx)) }
     // What each choice is and what it sends where, behind the (i), so it fades as the choice changes.
     val server = if (KavLive.server == KavLive.KAV_SERVER) T("Kav's server", "השרת של Kav") else T("Your server", "השרת שלכם")
     val said = when (crowd) {
@@ -1009,14 +1012,33 @@ internal fun CrowdChoice() {
         )
         else -> T("Nothing is shown, and no one is asked.", "לא מוצג דבר, ואף אחד לא נשאל.")
     }
-    InfoHeader(T("How busy", "עומס"), said)
+    InfoHeader(T("How busy: buses and light rail", "עומס: אוטובוסים ורכבת קלה"), said)
     KavSegmented(
         listOf("Kav", "Google", T("Off", "כבוי")), Prefs.CROWDS.indexOf(crowd),
         { i ->
             crowd = Prefs.CROWDS[i]
             Prefs.setCrowdSource(ctx, crowd)
-            GoogleCrowd.enabled = crowd == Prefs.CROWD_GOOGLE
-            uk.noammm.kav.data.KavCrowd.enabled = crowd == Prefs.CROWD_KAV
+            Prefs.applyCrowd(ctx)
+        },
+    )
+    val trainSaid = when (trains) {
+        Prefs.TRAIN_RAIL -> T(
+            "How full the train is expected to be at its fullest between your station and where you get off, as Israel Railways predicts. Kav asks the railway when you open a trip with a train: it learns the two stations, the day and your IP address.",
+            "כמה הרכבת צפויה להיות מלאה בנקודה העמוסה ביותר בין התחנה שלכם לתחנה שבה אתם יורדים, לפי התחזית של רכבת ישראל. Kav שואלת את הרכבת כשאתם פותחים נסיעה עם רכבת: היא יודעת את שתי התחנות, את היום ואת כתובת הIP שלכם.",
+        )
+        Prefs.TRAIN_GOOGLE -> T(
+            "Google Maps' prediction for the line at that hour. Google sees the station you board at and your IP address.",
+            "התחזית של Google Maps לקו בשעה הזו. Google רואה את התחנה שבה אתם עולים ואת כתובת הIP שלכם.",
+        )
+        else -> T("Nothing is shown, and no one is asked.", "לא מוצג דבר, ואף אחד לא נשאל.")
+    }
+    InfoHeader(T("How busy: trains", "עומס: רכבות"), trainSaid)
+    KavSegmented(
+        listOf(T("Israel Railways", "רכבת ישראל"), "Google", T("Off", "כבוי")), Prefs.TRAIN_CROWDS.indexOf(trains),
+        { i ->
+            trains = Prefs.TRAIN_CROWDS[i]
+            Prefs.setTrainCrowd(ctx, trains)
+            Prefs.applyCrowd(ctx)
         },
     )
 }
@@ -1831,21 +1853,22 @@ internal fun TimetableUpdates() {
     }
 }
 
-// Every choice of Providers is Kav's own (Default).
+// Every choice of Providers is Kav's own (Default), and how busy a train is Israel Railways' own.
 private fun providersAreKavs(ctx: android.content.Context) =
     listOf(KavLive.source, KavPlan.source, Schedules.source, RideAlerts.source).all { it == Source.KAV } &&
-        TripShare.server == KavLive.KAV_SERVER && RideAlerts.language == "auto" && uk.noammm.kav.data.KavCrowd.enabled && !GoogleCrowd.enabled &&
+        TripShare.server == KavLive.KAV_SERVER && RideAlerts.language == "auto" && uk.noammm.kav.data.KavCrowd.enabled && !GoogleCrowd.enabled && uk.noammm.kav.data.RailCrowd.enabled &&
         Prefs.timetableUpdates(ctx) && !Prefs.timetableOnMobile(ctx)
 
 // Who Kav asks for live times, trips, the timetable, line alerts and how busy, and where a shared trip's link is made:
-// on the Privacy page, after search. Default is Kav for all of it; Custom opens each choice.
+// on the Privacy page, after search. Default is Kav for all of it, and Israel Railways for how busy a train is; Custom opens
+// each choice.
 @Composable
 internal fun Providers(title: String) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     InfoHeader(title, T(
-        "Who Kav asks for live times, trips, the timetable, line alerts and how full a bus is. By default, Kav's server.",
-        "את מי Kav שואלת על זמן אמת, מסלולים, לוח הזמנים, התראות קווים וכמה האוטובוס מלא. כברירת מחדל, את השרת של Kav.",
+        "Who Kav asks for live times, trips, the timetable, line alerts and how full a bus or train is. By default, Kav's server, and Israel Railways for how full a train is.",
+        "את מי Kav שואלת על זמן אמת, מסלולים, לוח הזמנים, התראות קווים וכמה האוטובוס או הרכבת מלאים. כברירת מחדל, את השרת של Kav, ואת רכבת ישראל לעומס ברכבות.",
     ))
     DefaultOrCustom(providersAreKavs(ctx), { providersToKav(ctx, scope) }) {
         LiveSource()
@@ -1870,7 +1893,7 @@ private fun providersToKav(ctx: android.content.Context, scope: kotlinx.coroutin
     RideAlerts.source = Source.KAV; Prefs.setAlertSource(ctx, Source.KAV)
     RideAlerts.language = "auto"; Prefs.setAlertLanguage(ctx, "auto")
     if (TripShare.server != KavLive.KAV_SERVER) { TripShare.picked = Source.KAV; Prefs.setShareServer(ctx, Source.KAV) }
-    Prefs.setCrowdSource(ctx, Prefs.CROWD_KAV); uk.noammm.kav.data.KavCrowd.enabled = true; GoogleCrowd.enabled = false
+    Prefs.setCrowdSource(ctx, Prefs.CROWD_KAV); Prefs.setTrainCrowd(ctx, Prefs.TRAIN_RAIL); Prefs.applyCrowd(ctx)
     Prefs.setTimetableUpdates(ctx, true); Prefs.setTimetableOnMobile(ctx, false)
     KavLive.recheck.trySend(Unit)
     val app = ctx.applicationContext

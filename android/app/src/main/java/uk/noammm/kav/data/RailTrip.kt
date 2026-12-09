@@ -26,6 +26,13 @@ object RailTrip {
 
     fun across(ride: Transit.Leg): Boolean = islands[ride.tripId to ride.fromStop] == true
 
+    // The timetable's name for each train's run ("נתב''ג-נמל תעופה בן גוריון<->נהריה-נהריה"), by its line here, which
+    // has only the train's number: how Google names a train's line, for how busy it is (GoogleCrowd). Nothing else reads
+    // it. Kept while Kav runs.
+    private val names = java.util.concurrent.ConcurrentHashMap<Int, String>()
+
+    fun lineName(lineId: Int): String? = if (owns(lineId)) names[lineId] else null
+
     // agency: the railway's id in the plan the card came from, so its trains get its name and colours. Each train comes
     // with the railway's forecast where it's boarded and left, and its platforms, as live times do, and the waits with
     // the railway's notices about their trains.
@@ -50,6 +57,7 @@ object RailTrip {
             val path = run?.let { (_, i, j) -> (i..j).map { net.stStop[it] } } ?: listOf(from.first(), to.first())
             val ids = path.map(::stop)
             val line = LINES + train.number
+            run?.let { (t, _, _) -> net.rLong.getOrNull(net.tripRoute[t])?.takeIf { it.isNotBlank() }?.let { names[line] = it } }
             val tripId = train.number.toLong()
             val last = run?.let { (t, _, _) -> net.stStop[net.tripStart[t + 1] - 1] } ?: to.first()
             val first = run?.let { (t, _, _) -> net.stStop[net.tripStart[t]] } ?: from.first()

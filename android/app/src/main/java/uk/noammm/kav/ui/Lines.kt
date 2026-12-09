@@ -1888,8 +1888,13 @@ private fun LinePage(
     }
     val myStop = rows?.getOrNull(mine)
     val toward = rows?.let { r -> r.lastOrNull()?.takeIf { it.code != myStop?.code } ?: r.getOrNull(mine - 1) }
-    if (uk.noammm.kav.data.GoogleCrowd.enabled && myStop != null && toward != null && myStop.lat.isFinite() && toward.lat.isFinite()) {
-        LaunchedEffect(myStop.code, number) {
+    // A train's how busy is as the rider picked for trains (Prefs.trainCrowd), a bus's as for buses. Google names a train's
+    // line by its two ends, as the timetable's name for it has them ("נתב''ג-נמל תעופה בן גוריון<->נהריה-נהריה"), not by a
+    // number, which a train's line has none of.
+    val train = (if (route >= 0) net.rType[route] else line?.type) == 2
+    val crowdName = if (train && route >= 0) net.rLong[route].ifBlank { number } else number
+    if (uk.noammm.kav.data.GoogleCrowd.on(train) && myStop != null && toward != null && myStop.lat.isFinite() && toward.lat.isFinite()) {
+        LaunchedEffect(myStop.code, crowdName) {
             val stop = uk.noammm.kav.data.GoogleCrowd.Stop("${myStop.code}", myStop.lat to myStop.lon, toward.lat to toward.lon)
             while (true) {
                 uk.noammm.kav.data.GoogleCrowd.refreshStops(listOf(stop))
@@ -1898,11 +1903,33 @@ private fun LinePage(
         }
     }
     // Or, from Kav's server, how this hour compares with the way's own hours (KavCrowd), by the routes the server named.
-    if (uk.noammm.kav.data.KavCrowd.enabled) LaunchedEffect(live.routes) { uk.noammm.kav.data.KavCrowd.refresh(live.routes) }
-    val busy = live.routes.firstNotNullOfOrNull { uk.noammm.kav.data.KavCrowd.at(it, System.currentTimeMillis() / 1000) }?.let { "" to (it to null) }
-        ?: myStop?.let { s -> uk.noammm.kav.data.GoogleCrowd.nextOf("${s.code}", number, System.currentTimeMillis() / 1000)
-        ?.takeIf { uk.noammm.kav.data.GoogleCrowd.displayed(it.first, (if (route >= 0) net.rType[route] else line?.type) == 2) != null }
-        ?.let { s.name to it } }
+    if (uk.noammm.kav.data.KavCrowd.enabled && !train) LaunchedEffect(live.routes) { uk.noammm.kav.data.KavCrowd.refresh(live.routes) }
+    // A train's next one from the rider's station toward the line's end, as Israel Railways expects it as it leaves
+    // (RailCrowd): the railway learns the two stations and the day.
+    val railFrom = if (train) myStop?.code?.let(uk.noammm.kav.data.IsraelRail::stationOf) else null
+    val railTo = if (train) rows?.lastOrNull()?.takeIf { it.code != myStop?.code }?.code?.let(uk.noammm.kav.data.IsraelRail::stationOf) else null
+    if (uk.noammm.kav.data.RailCrowd.enabled && railFrom != null && railTo != null) LaunchedEffect(railFrom, railTo) {
+        while (true) {
+            uk.noammm.kav.data.RailCrowd.ask(railFrom, railTo, System.currentTimeMillis() / 1000)
+            delay(60_000)
+        }
+    }
+    val google = {
+        if (!uk.noammm.kav.data.GoogleCrowd.on(train)) null
+        else myStop?.let { s -> uk.noammm.kav.data.GoogleCrowd.nextOf("${s.code}", crowdName, System.currentTimeMillis() / 1000)
+            ?.takeIf { uk.noammm.kav.data.GoogleCrowd.displayed(it.first, train) != null }
+            ?.let { s.name to it } }
+    }
+    val busy = if (train) {
+        myStop?.let { s ->
+            if (railFrom == null || railTo == null) null
+            else uk.noammm.kav.data.RailCrowd.next(railFrom, railTo, System.currentTimeMillis() / 1000)
+                ?.let { (percent, leaves) -> s.name to (uk.noammm.kav.data.GoogleCrowd.Crowd.Expected(percent, upTo = false) to leaves) }
+        } ?: google()
+    } else {
+        live.routes.firstNotNullOfOrNull { uk.noammm.kav.data.KavCrowd.at(it, System.currentTimeMillis() / 1000) }?.let { "" to (it to null) }
+            ?: google()
+    }
 
     val rt = if (route >= 0) net.rType[route] else line?.type ?: 3
     val operator = if (route >= 0) Operators.of(net, route) else line?.let { Operators.ofName(it.operator) }

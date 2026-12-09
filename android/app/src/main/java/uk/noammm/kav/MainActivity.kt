@@ -351,7 +351,7 @@ class MainActivity : ComponentActivity() {
         uk.noammm.kav.data.RideAlerts.language = Prefs.alertLanguage(this)
         uk.noammm.kav.data.GoogleSession.init(this)
         uk.noammm.kav.data.GoogleCrowd.init(this)
-        Prefs.crowdSource(this).let { c -> uk.noammm.kav.data.GoogleCrowd.enabled = c == Prefs.CROWD_GOOGLE; uk.noammm.kav.data.KavCrowd.enabled = c == Prefs.CROWD_KAV }
+        Prefs.applyCrowd(this)
         uk.noammm.kav.ui.StopPhotos.enabled = Prefs.stopPhotos(this)
         Shown.updatePrompts = Prefs.updatePrompts(this)
         Shown.usualLate = Prefs.usualLate(this)
@@ -740,7 +740,7 @@ class KavModel(net: Net? = null, ctx: Context? = null) : ViewModel() {
         uk.noammm.kav.ui.FareFromRavPass.load(ctx)
         uk.noammm.kav.data.RideAlerts.picked = Prefs.alertSources(ctx)
         uk.noammm.kav.data.RideAlerts.language = Prefs.alertLanguage(ctx)
-        Prefs.crowdSource(ctx).let { c -> uk.noammm.kav.data.GoogleCrowd.enabled = c == Prefs.CROWD_GOOGLE; uk.noammm.kav.data.KavCrowd.enabled = c == Prefs.CROWD_KAV }
+        Prefs.applyCrowd(ctx)
         uk.noammm.kav.ui.StopPhotos.enabled = Prefs.stopPhotos(ctx)
         Shown.updatePrompts = Prefs.updatePrompts(ctx)
         Shown.usualLate = Prefs.usualLate(ctx)
@@ -2241,6 +2241,25 @@ object Prefs {
     internal fun crowdFromGoogle(on: Boolean): String = if (on) CROWD_GOOGLE else CROWD_OFF
     fun crowdSource(ctx: Context): String = crowdOf(store(ctx).getString("crowdSource", null))
     fun setCrowdSource(ctx: Context, c: String) = store(ctx).edit().putString("crowdSource", c).apply()
+    // How busy a train is (CrowdChoice), on every screen and whichever planner planned it: Israel Railways' own prediction
+    // (RailCrowd), Google's (GoogleCrowd), or not shown. The railway's until picked; a rider from before whose choice above
+    // was off has it off too (upgrade()).
+    const val TRAIN_RAIL = "rail"
+    const val TRAIN_GOOGLE = "google"
+    const val TRAIN_OFF = "off"
+    val TRAIN_CROWDS = listOf(TRAIN_RAIL, TRAIN_GOOGLE, TRAIN_OFF)
+    internal fun trainCrowdOf(stored: String?): String = stored?.takeIf { it in TRAIN_CROWDS } ?: TRAIN_RAIL
+    fun trainCrowd(ctx: Context): String = trainCrowdOf(store(ctx).getString("trainCrowd", null))
+    fun setTrainCrowd(ctx: Context, c: String) = store(ctx).edit().putString("trainCrowd", c).apply()
+    // Who's asked, as the two choices have it.
+    fun applyCrowd(ctx: Context) {
+        val c = crowdSource(ctx)
+        val t = trainCrowd(ctx)
+        uk.noammm.kav.data.KavCrowd.enabled = c == CROWD_KAV
+        uk.noammm.kav.data.GoogleCrowd.buses = c == CROWD_GOOGLE
+        uk.noammm.kav.data.GoogleCrowd.trains = t == TRAIN_GOOGLE
+        uk.noammm.kav.data.RailCrowd.enabled = t == TRAIN_RAIL
+    }
     // Where they come from (Source.ALERTS): Kav's server until another is picked.
     // The alerts' source picked in each of Kav's languages (RideAlerts.source); a language with none takes its default.
     fun alertSources(ctx: Context): Map<String, Source> = Lang.entries.mapNotNull { l ->
@@ -2481,7 +2500,7 @@ object Prefs {
     fun upgrade(ctx: Context) {
         val s = store(ctx)
         val version = s.getInt("prefsVersion", 0)
-        if (version >= 10) return
+        if (version >= 11) return
         val e = s.edit()
         if (version < 2) {
             s.getStringSet("filtersOff", null)?.let { off ->
@@ -2535,7 +2554,14 @@ object Prefs {
         // The clock is the phone's until one is picked (twelveHour()); a rider from before who never picked one had 24
         // hours and keeps it.
         if (version < 10 && s.getBoolean("onboarded", false) && !s.contains("twelveHour")) e.putBoolean("twelveHour", false)
-        e.putInt("prefsVersion", 10).apply()
+        // How busy a train is has a choice of its own (trainCrowd()): a rider from before who had how busy off has it off
+        // for trains too.
+        if (version < 11 && s.getBoolean("onboarded", false) && !s.contains("trainCrowd")) {
+            val bus = if (s.contains("crowdSource")) crowdOf(s.getString("crowdSource", null))
+                else if (version < 7) crowdFromGoogle(s.getBoolean("googleCrowd", true)) else CROWD_KAV
+            if (bus == CROWD_OFF) e.putString("trainCrowd", TRAIN_OFF)
+        }
+        e.putInt("prefsVersion", 11).apply()
     }
 
     fun filters(ctx: Context): Set<ResultFilter> {
@@ -2610,6 +2636,7 @@ object Prefs {
             .apply { alertSources(ctx).forEach { (lang, s) -> put("alertSource.$lang", s.key) } }
             .put("alertLanguage", alertLanguage(ctx))
             .put("crowdSource", crowdSource(ctx))
+            .put("trainCrowd", trainCrowd(ctx))
             // For an older Kav restoring this backup.
             .put("googleCrowd", crowdSource(ctx) == CROWD_GOOGLE)
             .put("stopPhotos", stopPhotos(ctx))
@@ -2660,6 +2687,9 @@ object Prefs {
         o.optString("alertLanguage").takeIf { it in ALERT_LANGUAGES }?.let { e.putString("alertLanguage", it) }
         o.optString("crowdSource").takeIf { it in CROWDS }?.let { e.putString("crowdSource", it) }
             ?: run { if (o.has("googleCrowd")) e.putString("crowdSource", crowdFromGoogle(o.optBoolean("googleCrowd"))) }
+        // A backup from before trains had a choice of their own: off for trains too when how busy was off.
+        o.optString("trainCrowd").takeIf { it in TRAIN_CROWDS }?.let { e.putString("trainCrowd", it) }
+            ?: run { if (o.optString("crowdSource") == CROWD_OFF || (o.has("googleCrowd") && !o.has("crowdSource") && !o.optBoolean("googleCrowd"))) e.putString("trainCrowd", TRAIN_OFF) }
         o.optString("mapType").takeIf { it in mapTypes }?.let { e.putString("mapType", it) }
         if (o.has("buildings3d")) e.putBoolean("buildings3d", o.optBoolean("buildings3d"))
         o.optString("seen").takeIf { n -> Seen.entries.any { it.name == n } }?.let { e.putString("seen", it) }
