@@ -37,6 +37,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
 
+    <!-- A floating trip window over other apps (planned, its own PR): Android lists an app on the
+         "Display over other apps" screen only once it declares this, and the permission can only be
+         granted there, by hand. Nothing draws and nothing is requested with this line alone. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
     <!-- Line alerts you set wake Kav at their times; a restart drops the phone's alarms,
          so Kav sets them again once it's back up. -->
     <!-- Line alerts refresh about every minute; an exact alarm is not held back by the system the way an inexact one is. -->
