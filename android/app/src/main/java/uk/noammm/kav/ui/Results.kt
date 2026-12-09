@@ -799,9 +799,11 @@ internal fun fewLeftTags(trip: Transit.Itinerary, r: Transit.Resolved): List<Str
     val lastTrip = "last_departure" in trip.tags
     return rides.mapIndexedNotNull { i, ride ->
         val n = counts.getOrNull(i)?.takeIf { it <= LeftToday.FEW && !(it == 1 && lastTrip) } ?: return@mapIndexedNotNull null
-        val lines = ride.lineChoices.mapNotNull { id ->
+        val numbers = ride.lineChoices.mapNotNull { id ->
             ride.options.firstOrNull { it.lineId == id }?.shortName?.ifBlank { null } ?: r.line(id)?.number?.ifBlank { null }
-        }.distinct().joinToString(" / ") { T.iso(it) }
+        }.distinct()
+        val shown = numbers.joinToString(" / ") { T.iso(it) }
+        val lines = if (numbers.size == 1) T("Line $shown", "קו $shown") else T("Lines $shown", "קווים $shown")
         if (n == 1) T("$lines: last today", "$lines: אחרון להיום") else T("$lines: $n left today", "$lines: נשארו $n להיום")
     }
 }
