@@ -613,7 +613,7 @@ object KavLive {
         else d.expected.takeIf { it > 0 } ?: d.aimed.takeIf { it > 0 } ?: planned,
         if (d.underWay) d.expected else 0, 0, 0, if (d.underWay) certaintyOf(d, now) else 0, 0, false, false, d.spot != null,
         d.spot?.lat ?: 0.0, d.spot?.lon ?: 0.0, d.key, d.spot?.at ?: 0, if (d.underWay) 0 else 3,
-        -1, -1, -1, -1, pattern, d.platform, d.spot?.bearing ?: -1, d.spot?.speed ?: -1,
+        -1, -1, -1, -1, pattern, d.platform, d.spot?.bearing ?: -1, d.spot?.speed ?: -1, firstUtc = d.first,
     )
 
     // What a trip's live layer from the ministry holds: the arrivals, and for the line's next buses at a boarding stop
@@ -880,6 +880,55 @@ object KavLive {
             if (rank < best) { best = rank; found = end }
         }
         return found
+    }
+
+    // A bus's stale live time from its last real position: that position, moved on along its route's shape at the
+    // speed it last reported, no farther than the stop, and the trip's own timetable times from there to the stop,
+    // so the estimate follows the pace of its ride rather than the time the old report gave. Null when the position,
+    // the shape or the timetable can't say, so the caller keeps the plain stale rule (Transit.estimateFrom).
+    fun spotEstimate(
+        net: Net?, stop: Transit.StopInfo?, number: String, a: Transit.Arrival, now: Long,
+        shape: List<Pair<Double, Double>>,
+    ): Long? {
+        if (net == null || stop == null || shape.size < 2 || !a.hasLocation || a.speed <= 2 || a.firstUtc <= 0) return null
+        val age = now - a.sampleUtc
+        if (age <= 0 || a.staticUtc <= 0) return null
+        val code = stop.ministryCode()?.takeIf { it > 0 } ?: return null
+        val netStop = stopOfCode(net, code).takeIf { it >= 0 } ?: return null
+        val st = stopTimeOf(net, netStop, number, a.firstUtc).takeIf { it >= 0 } ?: return null
+        val t = net.tripOf(st)
+        val first = net.tripStart[t]
+        val last = net.tripStart[t + 1] - 1
+        if (st <= first) return null
+        fun at(k: Int) = a.staticUtc + (net.stDep[k] - net.stDep[st])
+        fun point(k: Int) = net.lat[net.stStop[k]] to net.lon[net.stStop[k]]
+        // Metres from the shape's start, so the bus's spot and the trip's stops all sit on one line.
+        val arc = DoubleArray(shape.size)
+        for (i in 1 until shape.size)
+            arc[i] = arc[i - 1] + uk.noammm.kav.ui.metres(shape[i - 1].first, shape[i - 1].second, shape[i].first, shape[i].second)
+        fun arcOf(p: Pair<Double, Double>): Double? {
+            val i = shape.indices.minBy { uk.noammm.kav.ui.metres(shape[it].first, shape[it].second, p.first, p.second) }
+            // A point farther than ON_TRACK_M from the shape isn't on this run of the route.
+            if (uk.noammm.kav.ui.metres(shape[i].first, shape[i].second, p.first, p.second) > ON_TRACK_M) return null
+            return arc[i]
+        }
+        val ks = (first..last).mapNotNull { k -> arcOf(point(k))?.let { k to it } }
+        val stopArc = ks.firstOrNull { it.first == st }?.second ?: return null
+        // The shape against the trip's way can't move the bus on: its first stop would sit past the rider's.
+        if (ks.first().second >= stopArc) return null
+        val fromArc = arcOf(a.lat to a.lon) ?: return null
+        // At or past the stop already, the old report is the stale rule's, not this one's.
+        if (fromArc >= stopArc) return null
+        // Where it has got to since its last report: as far as its speed takes it, but no farther than the stop.
+        val target = minOf(fromArc + a.speed / 3.6 * age, stopArc)
+        if (target >= stopArc) return now
+        val before = ks.lastOrNull { it.second <= target } ?: return null
+        val after = ks.firstOrNull { it.first > before.first && it.second >= target } ?: return null
+        val span = after.second - before.second
+        val f = if (span <= 0.0) 1.0 else (target - before.second) / span
+        val atPos = at(before.first) + f * (at(after.first) - at(before.first))
+        val left = at(st) - atPos
+        return if (left <= 0) now else now + Math.round(left)
     }
 
     // The point f (0 to 1) of the way from a to b along the track, where the shape has one between them, else straight;

@@ -34,6 +34,9 @@ object Transit {
         val speed: Int = -1,
         // An estimate made from a report minutes old (aged()): when that report was, so it ends ESTIMATE_S after it.
         val estimatedFrom: Long = 0,
+        // When the ministry has the bus's trip set out (Due.first), which finds the trip in the timetable
+        // (KavLive.spotEstimate); 0 when the arrival doesn't carry it.
+        val firstUtc: Long = 0,
     ) {
         val key get() = ArrivalKey(stopId, tripId)
         fun departure(alert: Int = 0) = Departure(
@@ -57,7 +60,7 @@ object Transit {
         ) = Arrival(
             stopId, lineId, tripId, staticUtc, rtUtc, statisticalUtc, status, certainty, traffic, frequency,
             rtDropped, tracked, lat, lon, vehicleId, sampleUtc, vehicleStatus, nextStopIndex, stopIndex,
-            patternStops, tripShapeId, patternId, platform, bearing, speed,
+            patternStops, tripShapeId, patternId, platform, bearing, speed, firstUtc = firstUtc,
         )
     }
 
@@ -341,10 +344,22 @@ object Transit {
                     // Aged again while the refreshes keep failing: kept as it was made, until its report is too old.
                     a.estimatedFrom > 0 -> (k to a).takeIf { now - a.estimatedFrom <= ESTIMATE_S }
                     a.rtUtc <= 0 || a.sampleUtc > 0 && now - a.sampleUtc <= STALE_LIVE_S -> k to a
-                    a.sampleUtc > 0 && now - a.sampleUtc <= ESTIMATE_S -> k to a.asEstimate(estimateFrom(a, now))
+                    a.sampleUtc > 0 && now - a.sampleUtc <= ESTIMATE_S -> k to a.asEstimate(spotEstimateOf(a, now) ?: estimateFrom(a, now))
                     else -> null
                 }
             }.toMap())
+
+        // A bus that was still moving at its last report: how long its ride takes from where that pace has brought
+        // it by now, on the timetable's own times (KavLive.spotEstimate). Null when the bus stood still or its route
+        // or trip can't be found, so the plain stale rule (estimateFrom) holds for it.
+        private fun spotEstimateOf(a: Arrival, now: Long): Long? {
+            if (!a.hasLocation || a.speed <= 2 || a.firstUtc <= 0) return null
+            val route = KavLive.routeOf(a.vehicleId) ?: return null
+            return KavLive.spotEstimate(
+                uk.noammm.kav.Loaded.net, stop(a.stopId), line(a.lineId)?.number.orEmpty(), a, now,
+                KavLive.shapeNow(route),
+            )
+        }
 
         // The live time for the ride at the rider's stop. A line's last stop may have none.
         fun alightLiveAt(ride: Leg): Long? = live[ArrivalKey(ride.toStop, ride.tripId)]?.rtUtc?.takeIf { it > 0 }
