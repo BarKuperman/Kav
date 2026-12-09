@@ -16,17 +16,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material3.Icon
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -158,14 +150,8 @@ private fun StationList(model: KavModel, net: Net, list: StationListState) {
         val next = order.iterator()
         model.saveStops(ctx, model.savedStops.map { if (net.stopOfKey(it) >= 0 && next.hasNext()) next.next() else it })
     }
-    // While a row is held: the order as it is under the finger, saved when it is let go. A drag's handler lives as long
-    // as its row, so it reads the saved order as it is now (latest).
-    var sorting by remember { mutableStateOf<List<String>?>(null) }
-    val latest by rememberUpdatedState(ownSaved)
-    var held by remember { mutableStateOf<String?>(null) }
-    var dragY by remember { mutableFloatStateOf(0f) }
-    val heights = remember { mutableMapOf<String, Int>() }
-    val sorted = sorting ?: ownSaved
+    val arrange = rememberArranging(ownSaved, ::saveOrder)
+    val sorted = arrange.order
     val arranged = remember(sorted, yours) {
         val own = sorted.map { it to net.stopOfKey(it) }
         own + yours.filter { s -> own.none { it.second == s } }.map { null to it }
@@ -281,63 +267,15 @@ private fun StationList(model: KavModel, net: Net, list: StationListState) {
                             onAction = { arranging = !arranging })
                     }
                     if (arranging) itemsIndexed(arranged, key = { _, (_, s) -> "arrange-$s" }) { i, (k, s) ->
-                        val lifted = k != null && held == k
-                        val lift by animateFloatAsState(if (lifted) 1f else 0f, spring(dampingRatio = 1f, stiffness = 600f), label = "lift")
+                        val lift = arrange.lift(k)
                         val name = net.stopName(s)
-                        val at = sorted.indexOf(k)
-                        Box(listMotion(quick = true, glide = !lifted)
-                            .onSizeChanged { if (k != null) heights[k] = it.height }
-                            .zIndex(if (lifted) 1f else lift)
-                            .graphicsLayer {
-                                translationY = if (lifted) dragY else 0f
-                                scaleX = 1f + .04f * lift; scaleY = 1f + .04f * lift
-                                shadowElevation = 8f * lift
-                            }) {
+                        Box(listMotion(quick = true, glide = k == null || arrange.held != k).arranged(arrange, k, lift)) {
                             ListRow(
                                 name, Modifier.groupItem(i == 0, i == arranged.lastIndex, inset = RowInset)
                                     .background(K.surfaceRaised.copy(alpha = lift)),
                                 subtitle = stopDetail(net, s, true).ifBlank { null },
                                 leading = { StationThumb(net, s) },
-                                trailing = if (k == null) null else ({
-                                    Box(Modifier.size(48.dp).semantics {
-                                        contentDescription = T("Reorder $name", "שינוי הסדר של $name")
-                                        customActions = buildList {
-                                            if (at > 0) add(CustomAccessibilityAction(T("Move up", "הזזה למעלה")) {
-                                                saveOrder(sorted.toMutableList().apply { add(at - 1, removeAt(at)) }); true
-                                            })
-                                            if (at in 0 until sorted.lastIndex) add(CustomAccessibilityAction(T("Move down", "הזזה למטה")) {
-                                                saveOrder(sorted.toMutableList().apply { add(at + 1, removeAt(at)) }); true
-                                            })
-                                        }
-                                    }.pointerInput(k) {
-                                        fun drop() {
-                                            sorting?.let { if (it != latest) saveOrder(it) }
-                                            sorting = null; held = null; dragY = 0f
-                                        }
-                                        try { detectVerticalDragGestures(
-                                            onDragStart = { sorting = latest; held = k; dragY = 0f },
-                                            onDragEnd = { drop() },
-                                            onDragCancel = { drop() },
-                                            onVerticalDrag = { change, by ->
-                                                change.consume(); dragY += by
-                                                // It takes a neighbor's place once it has passed half of it.
-                                                val next = (sorting ?: return@detectVerticalDragGestures).toMutableList()
-                                                var to = next.indexOf(k)
-                                                while (to < next.lastIndex && dragY > (heights[next[to + 1]] ?: 1) / 2f) {
-                                                    dragY -= heights[next[to + 1]] ?: 1
-                                                    next.add(to + 1, next.removeAt(to)); to++
-                                                }
-                                                while (to > 0 && dragY < -(heights[next[to - 1]] ?: 1) / 2f) {
-                                                    dragY += heights[next[to - 1]] ?: 1
-                                                    next.add(to - 1, next.removeAt(to)); to--
-                                                }
-                                                if (next != sorting) sorting = next
-                                            },
-                                        ) } finally { if (held == k) drop() }
-                                    }, contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Rounded.DragHandle, contentDescription = null, tint = K.textTertiary, modifier = Modifier.size(20.dp))
-                                    }
-                                }),
+                                trailing = if (k == null) null else ({ ArrangeHandle(arrange, k, name) }),
                                 chevron = false,
                                 // Beside the handle a stop's long name takes a second line rather than being cut.
                                 titleMaxLines = 2,

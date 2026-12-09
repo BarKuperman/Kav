@@ -391,6 +391,7 @@ class MainActivity : ComponentActivity() {
         // A force stop drops the alerts' alarms.
         LineAlerts.reschedule(this)
         LastBus.reschedule(this)
+        LeaveNow.reschedule(this)
         // Updates in the background, which must know when Kav is in front so as not to run then.
         Checks.watch(this)
         setContent {
@@ -634,6 +635,7 @@ class KavModel(net: Net? = null, ctx: Context? = null) : ViewModel() {
         Prefs.setLineAlerts(ctx, alerts)
         LineAlerts.reschedule(ctx)
         LastBus.reschedule(ctx)
+        LeaveNow.reschedule(ctx)
     }
 
     var stationStop by mutableIntStateOf(-1)
@@ -728,6 +730,7 @@ class KavModel(net: Net? = null, ctx: Context? = null) : ViewModel() {
         lineAlerts = Prefs.lineAlerts(ctx)
         LineAlerts.reschedule(ctx)
         LastBus.reschedule(ctx)
+        LeaveNow.reschedule(ctx)
         filters = Prefs.filters(ctx)
         K.accent = Color(Prefs.accent(ctx))
         K.applyTheme(Prefs.look(ctx))
@@ -2085,6 +2088,16 @@ object Prefs {
         val now = System.currentTimeMillis() / 1000
         o.keys().asSequence().toList().forEach { if (o.optLong(it) < now) o.remove(it) }
         store(ctx).edit().putString("alertsQuiet", o.put(id.toString(), until).toString()).apply()
+    }
+    // The departures a When to leave alert has told of (LeaveNow.kt), newest last. alerts: the ones there are, so what
+    // a deleted one told of goes.
+    fun leaveTold(ctx: Context, id: Long): List<String> = runCatching {
+        org.json.JSONObject(store(ctx).getString("leaveTold", "{}")!!).optJSONArray(id.toString())?.let { a -> List(a.length()) { a.getString(it) } }
+    }.getOrNull().orEmpty()
+    fun setLeaveTold(ctx: Context, id: Long, told: List<String>, alerts: Set<Long>) {
+        val o = runCatching { org.json.JSONObject(store(ctx).getString("leaveTold", "{}")!!) }.getOrDefault(org.json.JSONObject())
+        o.keys().asSequence().toList().forEach { if (it.toLongOrNull() !in alerts) o.remove(it) }
+        store(ctx).edit().putString("leaveTold", o.put(id.toString(), org.json.JSONArray(told)).toString()).apply()
     }
 
     fun accent(ctx: Context): Int = store(ctx).getInt("accent", DefaultAccent.toArgb())

@@ -76,7 +76,8 @@ object LineAlerts {
             schedule(ctx, null)
             return
         }
-        val alerts = Prefs.lineAlerts(ctx).filter { !it.lastRide }
+        // The other kinds are LastBus's and LeaveNow's; here the rolling ones.
+        val alerts = Prefs.lineAlerts(ctx).filter { it.kind == LineAlert.Kind.TIMES }
         val quietUntil = { a: LineAlert -> Prefs.alertQuietUntil(ctx, a.id) }
         val showing = alerts.filter { it.window(now) != null && quietUntil(it) <= now }
         // The next wake first: a run the system cuts short for taking too long must not end the alerts.
@@ -175,12 +176,17 @@ object LineAlerts {
         try { nm.notify(TAG, notificationId(a), n) } catch (_: SecurityException) {}
     }
 
-    private fun schedule(ctx: Context, at: Long?) {
-        val am = ctx.getSystemService(AlarmManager::class.java) ?: return
-        val pi = PendingIntent.getBroadcast(
+    private fun schedule(ctx: Context, at: Long?) = wake(
+        ctx, at,
+        PendingIntent.getBroadcast(
             ctx, 0, Intent(ctx, LineAlertReceiver::class.java).setAction(ACT_WAKE),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        ),
+    )
+
+    // The phone's alarm for an alert's next wake, epoch seconds, or none: the line alerts' and the leave-now alerts'.
+    internal fun wake(ctx: Context, at: Long?, pi: PendingIntent) {
+        val am = ctx.getSystemService(AlarmManager::class.java) ?: return
         if (at == null) { am.cancel(pi); return }
         // An inexact alarm is what let alerts go stale: the system holds it back minutes at a time. An exact one fires on
         // the minute, when the rider has let Kav set one (Android 12 and up ask); otherwise the inexact one, as before.

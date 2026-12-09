@@ -101,7 +101,10 @@ fun SettingsScreen(model: KavModel, active: Boolean = true, onClose: () -> Unit)
 
     // Each part is a row saying what it's set to, and opens on its own page.
     var page by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(active) { if (!active) { page = null; choosing = false } }
+    // Arranging Home's cards (HomeOrder.kt), opened from the Look page. A sheet, so it sits beside the page rather than
+    // inside its scrolling column.
+    var reorder by remember { mutableStateOf(false) }
+    LaunchedEffect(active) { if (!active) { page = null; choosing = false; reorder = false } }
     LaunchedEffect(SettingsNav.wanted) { SettingsNav.wanted?.let { page = it; SettingsNav.wanted = null } }
     androidx.activity.compose.BackHandler(page != null) { page = null }
     // The header's Back is the phone's: a page that has gone a step in (Extensions, to a source or an extension) steps out first.
@@ -163,6 +166,16 @@ fun SettingsScreen(model: KavModel, active: Boolean = true, onClose: () -> Unit)
                     listOf(T("New", "חדש"), T("Old", "ישן")), selected = if (OldHome.on) 1 else 0,
                     onSelect = { i -> OldHome.load(ctx); OldHome.set(ctx, i == 1) },
                 )
+            }
+            // The new Home's cards in the rider's order; the old one keeps its own, so it has no such row.
+            AnimatedVisibility(
+                !OldHome.on,
+                enter = expandVertically(spring(dampingRatio = 1f, stiffness = 500f)) + fadeIn(tween(200, delayMillis = 60)),
+                exit = shrinkVertically(spring(dampingRatio = 1f, stiffness = 500f)) + fadeOut(tween(120)),
+            ) {
+                ListGroup(Modifier.padding(top = K.gap2)) {
+                    row { ListRow(T("Arrange cards", "סידור הכרטיסים"), onClick = { reorder = true }) }
+                }
             }
             Sub(T("Color", "צבע"))
             AccentPicker { Prefs.setAccent(ctx, it.toArgb()) }
@@ -304,6 +317,7 @@ fun SettingsScreen(model: KavModel, active: Boolean = true, onClose: () -> Unit)
             KavPart("settings.page.${open.id}", open.id to open.title, about) { Column(content = open.content) }
         }
     }
+    if (reorder && !OldHome.on) HomeOrderSheet { reorder = false }
     SeenPlacePicker(model, choosing) { choosing = false }
     }
 }
