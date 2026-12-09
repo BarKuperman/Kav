@@ -100,7 +100,7 @@ Report a bug and Ask for a feature in Settings open GitHub's forms blank. For a 
 You can't pay inside Kav. Choose Rav-Pass or egg under Payment app on the Paying page in Settings. Paying is off on a
 new install. On Android 11 or newer, turning on Pay with Rav-Pass or Pay with egg asks you to install Kav payments
 and turn it on in Android's accessibility settings. Kav payments uses that service to read tickets and draw the small
-button back to Kav. Kav itself has no accessibility service and doesn't ask to show over other apps. On Android 8
+button back to Kav. Kav itself has no accessibility service and draws nothing over other apps. On Android 8
 through 10, the Pay buttons open your payment app without Kav payments, the reader or the button back.
 
 Kav from GitHub carries the Kav payments installer and checks its SHA-256 against the value packed with it before
@@ -206,6 +206,10 @@ anything Kav can do, it can do. That includes your location, the camera, notific
 keeps on your phone (your places, favorites, recent trips and settings, and tickets and ride history from
 Rav-Pass or egg). It can send any of this to any server, and that server gets your IP
 address too. Kav can't limit or see what an extension does.
+
+An extension can also draw over other apps, but only after you turn on Display over other apps for Kav in Android's
+settings. Kav declares that permission for extensions alone: it comes off, Kav never asks for it, and Kav itself draws
+nothing over other apps.
 
 For each extension, Kav keeps a log on your phone, shown on its page: the lines the extension writes there itself, and
 its failures. An extension connects to the internet by itself, not through Kav, so its requests aren't in that log.
