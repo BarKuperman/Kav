@@ -3,18 +3,12 @@ package uk.noammm.kav.data
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 // How full a train is expected to be, as Israel Railways predicts it: a share of its seats in percent, over 100 when more
 // ride than sit, as it leaves each station of its run ("predictedPctLoad" in the railway's timetable). Every answer the
-// railway gives Kav brings it for each train in it (IsraelRail.search): the Israel Railways card, a train's platforms,
-// and the questions asked here, which are asked only for the "How busy" meter of trains, when the rider picked the
-// railway for it (Prefs.trainCrowd). The railway learns the two stations and the day, as when its card is opened. Kept
-// while Kav runs.
+// railway gives Kav brings it for each train in it (IsraelRail.search): the Israel Railways card, and a train's platforms
+// when a trip with it is opened. Nothing is asked for it here, so the railway learns nothing it didn't already. Shown
+// unless the rider has "How busy" off (Prefs.applyCrowd). Kept while Kav runs.
 object RailCrowd {
     var enabled by mutableStateOf(false)
 
@@ -24,21 +18,13 @@ object RailCrowd {
 
     private var runs by mutableStateOf<List<Run>>(emptyList())
 
-    // Each question (two stations and a day) when it was last asked.
-    private val asked = java.util.concurrent.ConcurrentHashMap<String, Long>()
-
-    private const val FRESH_MS = 10 * 60_000L // the railway's predictions change through the day
     private const val KEEP_S = 6 * 3600L // trains that left longer ago go
     private const val MOST = 4000 // trains kept at most
     private const val SAME_TRAIN_S = 12 * 3600L // a number names one train a day: the run nearest in time is it
     private const val SAME_DEP_S = 120L // a train with no number known is the one leaving within two minutes
 
-    private val ISRAEL = java.util.TimeZone.getTimeZone("Asia/Jerusalem")
-
-    // The trains of the railway's answer about two stations on a day, each kept with how full it's expected; that question
-    // isn't asked again here for a while.
-    fun keep(journeys: List<IsraelRail.Journey>, from: Int, to: Int, at: Long) {
-        asked["$from-$to-${day(at)}"] = System.currentTimeMillis()
+    // The trains of an answer of the railway's, each kept with how full it's expected.
+    fun keep(journeys: List<IsraelRail.Journey>) {
         val got = journeys.flatMap { it.trains }.filter { it.number > 0 && it.loads.isNotEmpty() }
             .map { Run(it.number, it.from, it.to, it.dep, it.loads) }.distinctBy(::key)
         if (got.isEmpty()) return
@@ -50,20 +36,6 @@ object RailCrowd {
     }
 
     private fun key(r: Run) = "${r.number}-${r.from}-${r.to}-${r.dep}"
-
-    // Asks the railway about the trains between two stations on the day of `at` (seconds), unless asked lately. Blocks,
-    // so off the main thread; only while the railway is the rider's choice for trains.
-    suspend fun ask(from: Int, to: Int, at: Long) = withContext(Dispatchers.IO) {
-        if (!enabled || from == to || at <= 0) return@withContext
-        val k = "$from-$to-${day(at)}"
-        val now = System.currentTimeMillis()
-        val last = asked.put(k, now)
-        if (last != null && now - last < FRESH_MS) { asked[k] = last; return@withContext }
-        // Not reached: asked again the next time a screen asks.
-        runCatching { IsraelRail.search(from, to, at * 1000) }.onFailure { asked.remove(k) }
-    }
-
-    private fun day(at: Long) = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = ISRAEL }.format(Date(at * 1000))
 
     // The train: by its number when it's known, the run nearest in time; else, or when no run has that number, the train
     // asked from that station leaving it within two minutes of `dep`. Only runs that `fits`.
@@ -85,27 +57,11 @@ object RailCrowd {
     }
 
     // A ride's train from one station to another, leaving the first at `dep` (seconds): the fullest it's expected on the
-    // way, in percent. Null when the railway hasn't said, or isn't the rider's choice for trains.
+    // way, in percent. Null when the railway hasn't said, or how busy is off.
     fun ride(number: Int?, from: Int, to: Int, dep: Long): Int? {
         if (!enabled) return null
         val run = find(number, from, dep) { fullest(it.loads, from, to) != null } ?: return null
         return fullest(run.loads, from, to)
-    }
-
-    // A train as it leaves a station (a vehicle on the Live tab): how full it's expected then, in percent.
-    fun leaving(number: Int?, station: Int, dep: Long): Int? {
-        if (!enabled) return null
-        val run = find(number, station, dep) { r -> r.loads.dropLast(1).any { it.first == station } } ?: return null
-        return run.loads.firstOrNull { it.first == station }?.second
-    }
-
-    // The next train from a station straight to another, from `now` (a line's page in Lines): how full it's expected
-    // leaving the first, and when it leaves.
-    fun next(from: Int, to: Int, now: Long): Pair<Int, Long>? {
-        if (!enabled) return null
-        val run = runs.filter { it.from == from && it.to == to && it.dep >= now - 60 }.minByOrNull { it.dep } ?: return null
-        val load = run.loads.firstOrNull { it.first == from }?.second ?: return null
-        return load to run.dep
     }
 
     // A ride's train number: the railway's own for a train of its card (RailTrip), else the plan's when it gives one.
@@ -124,17 +80,6 @@ object RailCrowd {
         val to = stationOf(ride.toStop, r) ?: return null
         val own = dep == null || dep.tripId == ride.tripId
         val at = dep?.staticUtc?.takeIf { it > 0 } ?: dep?.timeUtc?.takeIf { it > 0 } ?: ride.dep
-        return ride(if (own) numberOf(ride, r) else null, from, to, at)?.let { GoogleCrowd.Crowd.Expected(it, upTo = true) }
-    }
-
-    // Asks about each train ride of a trip shown (FreshCrowd).
-    suspend fun refresh(rides: List<Pair<Transit.Leg, Transit.Resolved>>) {
-        if (!enabled) return
-        for ((ride, r) in rides) {
-            if (!r.isTrain(ride)) continue
-            val from = stationOf(ride.fromStop, r) ?: continue
-            val to = stationOf(ride.toStop, r) ?: continue
-            ask(from, to, ride.dep)
-        }
+        return ride(if (own) numberOf(ride, r) else null, from, to, at)?.let { GoogleCrowd.Crowd.Expected(it) }
     }
 }

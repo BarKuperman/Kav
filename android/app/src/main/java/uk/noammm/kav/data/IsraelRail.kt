@@ -71,7 +71,8 @@ object IsraelRail {
                 val now = x.optJSONObject("trainPosition")?.takeIf { it.has("calcDiffMinutes") }?.optInt("calcDiffMinutes")
                 fun lateAt(station: Int) = eta.firstOrNull { it.optInt("stationId") == station }?.takeIf { it.has("difMin") }?.optInt("difMin") ?: now
                 // How full it's expected as it leaves each station of its run ("predictedPctLoad"), where the railway says.
-                val loads = x.optJSONArray("routeStations")?.let { a -> (0 until a.length()).mapNotNull(a::optJSONObject) }.orEmpty()
+                // A train it has no prediction for has none of its own and a zero at every station: not an empty train.
+                val loads = if (x.isNull("predictedPctLoad")) emptyList() else x.optJSONArray("routeStations")?.let { a -> (0 until a.length()).mapNotNull(a::optJSONObject) }.orEmpty()
                     .mapNotNull { st -> st.optInt("stationId").takeIf { it > 0 && st.has("predictedPctLoad") && !st.isNull("predictedPctLoad") }
                         ?.let { it to st.optInt("predictedPctLoad").coerceAtLeast(0) } }
                 Train(
@@ -120,7 +121,7 @@ object IsraelRail {
             c.outputStream.use { it.write(ask.toString().toByteArray()) }
             if (c.responseCode != 200) throw java.io.IOException("Israel Railways HTTP ${c.responseCode}")
             // Whatever asked, how full its trains are expected is kept for the "How busy" meter (RailCrowd).
-            return parse(c.inputStream.bufferedReader().use { it.readText() }).also { RailCrowd.keep(it, from, to, atMs / 1000) }
+            return parse(c.inputStream.bufferedReader().use { it.readText() }).also(RailCrowd::keep)
         } finally {
             c.disconnect()
         }

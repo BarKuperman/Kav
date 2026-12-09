@@ -503,9 +503,7 @@ private fun LiveScreenForSource(model: KavModel) {
         val code = net.code.getOrNull(-s.id - 1)?.takeIf { it > 0 } ?: return@remember null
         uk.noammm.kav.data.GoogleCrowd.Stop("$code", s.lat to s.lon, toward.lat to toward.lon) to (mine != null)
     }
-    // A train's how busy is as the rider picked for trains (Prefs.trainCrowd), a bus's as for buses.
-    val train = focusVehicle?.routeType == 2
-    if (uk.noammm.kav.data.GoogleCrowd.on(train) && crowdAt != null) LaunchedEffect(crowdAt.first.code) {
+    if (uk.noammm.kav.data.GoogleCrowd.enabled && crowdAt != null) LaunchedEffect(crowdAt.first.code) {
         while (true) {
             uk.noammm.kav.data.GoogleCrowd.refreshStops(listOf(crowdAt.first))
             delay(60_000)
@@ -513,18 +511,7 @@ private fun LiveScreenForSource(model: KavModel) {
     }
     // Or, from Kav's server, how the hour it's due at the stop it was opened from (else now) compares with its line's own
     // hours (KavCrowd), by the route in its vehicle id.
-    val kavRoute = focusVehicle?.takeUnless { train }?.let { KavLive.routeOf(it.arrival.vehicleId) ?: uk.noammm.kav.data.KavPlan.routeOf(it.arrival.lineId) }
-    // A train, as Israel Railways expects it as it leaves the station it was opened from, else the one ahead (RailCrowd):
-    // found by its number, asked about toward its line's end. The railway learns the two stations and the day.
-    val railAt = if (train) crowdAt?.first?.code?.toIntOrNull()?.let(uk.noammm.kav.data.IsraelRail::stationOf) else null
-    val railTo = if (train) lineStops.lastOrNull()?.let { s -> tripNet?.code?.getOrNull(-s.id - 1) }?.let(uk.noammm.kav.data.IsraelRail::stationOf)
-        ?.takeIf { it != railAt } else null
-    if (uk.noammm.kav.data.RailCrowd.enabled && railAt != null && railTo != null) LaunchedEffect(railAt, railTo) {
-        while (true) {
-            uk.noammm.kav.data.RailCrowd.ask(railAt, railTo, System.currentTimeMillis() / 1000)
-            delay(60_000)
-        }
-    }
+    val kavRoute = focusVehicle?.let { KavLive.routeOf(it.arrival.vehicleId) ?: uk.noammm.kav.data.KavPlan.routeOf(it.arrival.lineId) }
     // Asked at the tap, and the card waits for the answer as it does for the bus's details (ready): come a moment after
     // the card, the row grew it while the camera was on its way to the frame above it.
     var crowdIn by remember(kavRoute) { mutableStateOf(!uk.noammm.kav.data.KavCrowd.enabled || kavRoute == null) }
@@ -533,19 +520,12 @@ private fun LiveScreenForSource(model: KavModel) {
         crowdIn = true
     }
     val crowd = focusVehicle?.let { v ->
-        if (train) {
-            val number = v.arrival.vehicleId.substringAfterLast('_', "").toIntOrNull()
-            railAt?.let { uk.noammm.kav.data.RailCrowd.leaving(number, it, v.eta) }
-                ?.let { uk.noammm.kav.data.GoogleCrowd.Crowd.Expected(it, upTo = false) }
-        } else uk.noammm.kav.data.KavCrowd.at(kavRoute, if (v.arrival.stopId == fromStop?.id) v.eta else System.currentTimeMillis() / 1000)
+        uk.noammm.kav.data.KavCrowd.at(kavRoute, if (v.arrival.stopId == fromStop?.id) v.eta else System.currentTimeMillis() / 1000)
     } ?: crowdAt?.let { (stop, opened) ->
         val v = focusVehicle ?: return@let null
-        if (!uk.noammm.kav.data.GoogleCrowd.on(train)) return@let null
-        // At the stop it was opened from, when it's due there; at the stop ahead, about now. Google names a train's line by
-        // its two ends, as the ministry's name for it has them, not by the train's number.
+        // At the stop it was opened from, when it's due there; at the stop ahead, about now.
         val at = if (opened && v.arrival.stopId == fromStop?.id) v.eta else System.currentTimeMillis() / 1000
-        val name = if (train) tripLine?.name?.ifBlank { null } ?: v.number else v.number
-        uk.noammm.kav.data.GoogleCrowd.displayed(uk.noammm.kav.data.GoogleCrowd.levelOf(stop.code, name, at), train)
+        uk.noammm.kav.data.GoogleCrowd.displayed(uk.noammm.kav.data.GoogleCrowd.levelOf(stop.code, v.number, at), v.routeType == 2)
     }
     // A vehicle tapped on the map opens once its road and stops are in and placed (0.7 s at most), so its card, the
     // map's frame and the fades start together from what they end on; another one while a card is open, or a stop, at once.

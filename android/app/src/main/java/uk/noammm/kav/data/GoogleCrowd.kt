@@ -17,13 +17,7 @@ import java.net.URLEncoder
 // sees the stop and the phone's address. A stop's page is found by Google's own id for it, which a directions reply
 // gives with the stop's code and is kept for good.
 object GoogleCrowd {
-    // Asked for buses and light rail (Prefs.crowdSource), for trains (Prefs.trainCrowd), or both: each screen asks it only
-    // for the kind the rider picked it for (on()).
-    var buses by mutableStateOf(false)
-    var trains by mutableStateOf(false)
-    val enabled get() = buses || trains
-
-    fun on(train: Boolean) = if (train) trains else buses
+    var enabled by mutableStateOf(false)
 
     // A departure on a stop's page: its line, when, and its level 1 to 5.
     internal class Dep(val number: String, val at: Long, val level: Int)
@@ -51,10 +45,10 @@ object GoogleCrowd {
         data object Unknown : Crowd
         // Kav's own, from the ministry's Rav-Kav taps (KavCrowd): how the hour compares with the line's own, and the month.
         data class Usual(val level: Char, val month: String) : Crowd
-        // Israel Railways' own prediction for the train (RailCrowd): how full, as a share of its seats in percent (over 100
-        // when more ride than sit), the fullest on the way when upTo, else as it leaves one station. In Kav's five steps:
-        // under 30, 30 to 49, 50 to 74, 75 to 99, 100 and over.
-        data class Expected(val percent: Int, val upTo: Boolean) : Crowd {
+        // Israel Railways' own prediction for the train (RailCrowd): how full at its fullest on the rider's way, as a share
+        // of its seats in percent (over 100 when more ride than sit). In Kav's five steps: under 30, 30 to 49, 50 to 74,
+        // 75 to 99, 100 and over.
+        data class Expected(val percent: Int) : Crowd {
             val level get() = when {
                 percent < 30 -> 1
                 percent < 50 -> 2
@@ -91,10 +85,9 @@ object GoogleCrowd {
         store?.edit()?.apply { fresh.forEach { (code, id) -> putString(code, id) } }?.apply()
     }
 
-    // A train goes by its line's two stations, as Google names it, not by the train's own number (100): a train of the
-    // Israel Railways card by the timetable's name for its run (RailTrip.lineName), as its line has only its number.
+    // A train goes by its line's two stations, as Google names it, not by the train's own number (100).
     private fun number(ride: Transit.Leg, r: Transit.Resolved) =
-        (if (r.isTrain(ride)) (RailTrip.lineName(ride.lineId) ?: r.line(ride.lineId)?.number)?.trim()?.ifEmpty { null } else null)
+        (if (r.isTrain(ride)) r.line(ride.lineId)?.number?.trim()?.ifEmpty { null } else null)
             ?: ride.shortName.ifBlank { r.line(ride.lineId)?.number.orEmpty() }.trim().ifEmpty { null }
 
     // Google names a train by its two ends, each a station and its town ("נתב''ג-נמל תעופה בן גוריון<->נהריה-נהריה"),

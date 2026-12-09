@@ -99,22 +99,17 @@ internal fun FreshAlerts(rides: List<Pair<Transit.Leg, Transit.Resolved>> = empt
     }
 }
 
-// Keeps how busy the shown rides usually are fresh while a trip page is open, whichever the rider picked: buses from Google
-// (GoogleCrowd) or from Kav's server by their routes (KavCrowd), trains from Israel Railways (RailCrowd) or Google.
+// Keeps how busy the shown rides usually are fresh while a trip page is open, from Google (GoogleCrowd) or from Kav's
+// server by their routes (KavCrowd), whichever the rider picked.
 @Composable
 internal fun FreshCrowd(rides: List<Pair<Transit.Leg, Transit.Resolved>>) {
-    if (!uk.noammm.kav.data.GoogleCrowd.enabled && !uk.noammm.kav.data.KavCrowd.enabled && !uk.noammm.kav.data.RailCrowd.enabled) return
+    if (!uk.noammm.kav.data.GoogleCrowd.enabled && !uk.noammm.kav.data.KavCrowd.enabled) return
     val shown by androidx.compose.runtime.rememberUpdatedState(rides)
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(1_500)
         while (true) {
-            if (uk.noammm.kav.data.GoogleCrowd.enabled) {
-                uk.noammm.kav.data.GoogleCrowd.refresh(shown.filter { (ride, r) -> uk.noammm.kav.data.GoogleCrowd.on(r.isTrain(ride)) })
-            }
-            if (uk.noammm.kav.data.KavCrowd.enabled) uk.noammm.kav.data.KavCrowd.refresh(
-                shown.filter { (ride, r) -> !r.isTrain(ride) }.mapNotNull { uk.noammm.kav.data.KavPlan.routeOf(it.first.lineId) },
-            )
-            if (uk.noammm.kav.data.RailCrowd.enabled) uk.noammm.kav.data.RailCrowd.refresh(shown)
+            if (uk.noammm.kav.data.GoogleCrowd.enabled) uk.noammm.kav.data.GoogleCrowd.refresh(shown)
+            if (uk.noammm.kav.data.KavCrowd.enabled) uk.noammm.kav.data.KavCrowd.refresh(shown.mapNotNull { uk.noammm.kav.data.KavPlan.routeOf(it.first.lineId) })
             kotlinx.coroutines.delay(60_000)
         }
     }
@@ -123,18 +118,13 @@ internal fun FreshCrowd(rides: List<Pair<Transit.Leg, Transit.Resolved>>) {
 // How busy the ride's next departure usually is, as Google predicts it for the line and the hour: a meter of five and
 // its words, Google's five steps in order (its scale runs from least to most; what it calls each is Kav's reading).
 // While Google is asked, the meter pulses; when asking failed, or Google has no level for it, it says so. From Kav's
-// server instead, how its hour compares with the line's own (KavCrowd). A train's as the rider picked for trains: Israel
-// Railways' prediction for it (RailCrowd), or Google's.
+// server instead, how its hour compares with the line's own (KavCrowd). A train's is Israel Railways' own prediction
+// for it, where an answer of the railway's has brought one (RailCrowd).
 @Composable
 internal fun CrowdMeter(ride: Transit.Leg, r: Transit.Resolved, dep: Transit.Departure?) {
-    val train = r.isTrain(ride)
-    val crowd = if (train) {
-        uk.noammm.kav.data.RailCrowd.of(ride, r, dep)
-            ?: if (uk.noammm.kav.data.GoogleCrowd.trains) uk.noammm.kav.data.GoogleCrowd.displayed(dep?.let { uk.noammm.kav.data.GoogleCrowd.of(ride, r, it) }, true) else null
-    } else {
-        uk.noammm.kav.data.KavCrowd.at(uk.noammm.kav.data.KavPlan.routeOf(ride.lineId), dep?.timeUtc ?: 0)
-            ?: if (uk.noammm.kav.data.GoogleCrowd.buses) uk.noammm.kav.data.GoogleCrowd.displayed(dep?.let { uk.noammm.kav.data.GoogleCrowd.of(ride, r, it) }, false) else null
-    }
+    val crowd = uk.noammm.kav.data.RailCrowd.of(ride, r, dep)
+        ?: uk.noammm.kav.data.KavCrowd.at(uk.noammm.kav.data.KavPlan.routeOf(ride.lineId), dep?.timeUtc ?: 0)
+        ?: uk.noammm.kav.data.GoogleCrowd.displayed(dep?.let { uk.noammm.kav.data.GoogleCrowd.of(ride, r, it) }, r.isTrain(ride))
     var shown by remember { mutableStateOf(crowd) }
     if (crowd != null) shown = crowd
     androidx.compose.animation.AnimatedVisibility(
@@ -146,18 +136,14 @@ internal fun CrowdMeter(ride: Transit.Leg, r: Transit.Resolved, dep: Transit.Dep
     ) { shown?.let { CrowdLevel(it) } }
 }
 
-// Israel Railways' prediction in words (RailCrowd): "Expected", not "Usually", as it's for this train, and how full in percent:
-// at its fullest on the rider's way ("up to"), or as it leaves a station.
-internal fun expectedWords(c: uk.noammm.kav.data.GoogleCrowd.Crowd.Expected): String {
-    val words = when (c.level) {
-        1 -> T("Not expected to be busy", "לא צפוי להיות עמוס")
-        2 -> T("Expected to be a little busy", "צפוי להיות עמוס מעט")
-        3 -> T("Expected to be busy", "צפוי להיות עמוס")
-        4 -> T("Expected to be very busy", "צפוי להיות עמוס מאוד")
-        else -> T("Expected to be full", "צפוי להיות מלא")
-    }
-    val percent = if (c.upTo) T("up to ${c.percent}%", "עד ${c.percent}%") else "${c.percent}%"
-    return "$words · $percent"
+// Israel Railways' prediction in words (RailCrowd): "Expected", not "Usually", as it's for this train. In words as the
+// other meters are, with no percent: one over a hundred reads as a mistake.
+internal fun expectedWords(c: uk.noammm.kav.data.GoogleCrowd.Crowd.Expected): String = when (c.level) {
+    1 -> T("Not expected to be busy", "לא צפוי להיות עמוס")
+    2 -> T("Expected to be a little busy", "צפוי להיות עמוס מעט")
+    3 -> T("Expected to be busy", "צפוי להיות עמוס")
+    4 -> T("Expected to be very busy", "צפוי להיות עמוס מאוד")
+    else -> T("Expected to be full", "צפוי להיות מלא")
 }
 
 // Kav's own level in words (KavCrowd): how the hour compares with the line's own hours, never how full the bus is.
