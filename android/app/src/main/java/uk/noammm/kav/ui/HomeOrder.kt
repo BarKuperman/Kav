@@ -16,10 +16,9 @@ import androidx.compose.ui.platform.LocalContext
 import uk.noammm.kav.TicketStore
 
 // The order of Home's cards on its new look, kept on the phone: Kav's own sections and a row for each extension's
-// home card, arranged from Settings > Look. The map stays on top and isn't a row, and the old look keeps its own order
-// (Home.kt).
+// home card, arranged from Settings > Look. The map and the places on it stay on top and aren't rows, and the old look
+// keeps its own order (Home.kt).
 internal object HomeOrder {
-    const val FAVOURITES = "favourites"
     // The trip under way, or the suggestions when there is none: the two never show together.
     const val TRIP = "trip"
     const val ON_BUS = "on-bus"
@@ -48,7 +47,7 @@ internal object HomeOrder {
     // The default: Kav's own, with the extensions' home cards between the on-bus card and paying, in the order they were
     // switched on.
     fun defaults(homeExt: List<String>): List<String> =
-        listOf(FAVOURITES, TRIP, ON_BUS) + homeExt.map { ext(it) } + listOf(PAYMENTS, RECENT)
+        listOf(TRIP, ON_BUS) + homeExt.map { ext(it) } + listOf(PAYMENTS, RECENT)
 
     // Home's order: the saved one without the cards gone since, and each card it doesn't hold (an extension's switched on
     // since) right under the card the default has before it. A card gone stays in what is saved, so an extension
@@ -64,15 +63,14 @@ internal object HomeOrder {
         return cur
     }
 
-    // The whole order with the rows that were listed for arranging now in the order they were arranged in, and every
-    // other card (one that can't show now, an extension's that is off) where it was.
+    // The whole order: the rows that were listed for arranging as they were arranged, and every other card (one that
+    // can't show now, an extension's that is off) still right under the card it followed, so a card that comes back, and
+    // a new one that lands under it, are where the rider would look for them.
     fun placed(saved: List<String>, whole: List<String>, arranged: List<String>): List<String> {
-        val next = arranged.iterator()
-        // What is saved keeps the cards that are gone for now, each after the card it followed.
-        val kept = saved.filter { it !in whole }
-        val out = whole.map { if (it in arranged && next.hasNext()) next.next() else it }.toMutableList()
-        for (id in kept) {
-            val before = saved.subList(0, saved.indexOf(id)).lastOrNull { it in out }
+        val out = arranged.toMutableList()
+        for (from in listOf(whole, saved)) for ((at, id) in from.withIndex()) {
+            if (id in out) continue
+            val before = from.subList(0, at).lastOrNull { it in out }
             out.add(if (before == null) 0 else out.indexOf(before) + 1, id)
         }
         return out
@@ -81,14 +79,14 @@ internal object HomeOrder {
     // Whether a card can show on Home as Kav is set now: one that can't isn't offered for arranging, and keeps its place.
     fun canShow(id: String): Boolean = when (id) {
         ON_BUS -> OnBus.on == true
-        PAYMENTS -> Shown.payments || PayMode.lost.isNotEmpty() || PayMode.offer ||
-            TicketStore.kept.any { it.key.startsWith("ext:") } || TicketStore.history.any { it.key.startsWith("ext:") }
+        // As Home shows it on its new look: only with a ticket or a ride in it.
+        PAYMENTS -> (TicketStore.kept.isNotEmpty() || TicketStore.history.isNotEmpty()) && (Shown.payments || PayMode.lost.isNotEmpty() ||
+            PayMode.offer || TicketStore.kept.any { it.key.startsWith("ext:") } || TicketStore.history.any { it.key.startsWith("ext:") })
         else -> true
     }
 
     // A row's name: the card's as Kav calls it elsewhere, or the extension's own.
     fun name(id: String): String = when (id) {
-        FAVOURITES -> T("Favorites", "מועדפים")
         TRIP -> T("Trip and suggestions", "נסיעה והצעות")
         ON_BUS -> T("Recognize the bus", "זיהוי האוטובוס")
         PAYMENTS -> T("Paying", "תשלום")

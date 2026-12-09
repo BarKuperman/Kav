@@ -165,28 +165,29 @@ internal fun HomeScreen(
                 }
                 ext?.let { extHomeStrip(it) }
                 // Home's cards in the rider's order (HomeOrder.kt), each extension's card a card of its own. The map
-                // stays on top; the old look keeps the default order.
+                // and the places stay on top; the old look keeps the default order.
                 val homeExt = homeSlotIds()
                 // Extension tickets and their ride history stay on Home after the payment extension is switched off.
                 // The card only with something in it: tickets or rides.
                 val showPay = Shown.payments || PayMode.lost.isNotEmpty() || PayMode.offer
+                // The places stay under the map, over its foot, whatever the order of the cards.
+                item(key = "favourites") { KavPart("home.places", favourites, { JSONObject() }) {
+                  CompositionLocalProvider(LocalLiquidBackdrop provides if (mapShown) mapLiquid else null) {
+                    FavouriteStrip(
+                        favourites,
+                        // A trip to a saved place goes by the name it was saved under, with where it is under that.
+                        onPick = { f -> f.place?.let { onFavourite(f.named(it)) } ?: onSetFavourite(f) },
+                        onAdd = { creating = true },
+                        onEdit = { editing = it },
+                        horizontalPadding = 0.dp,
+                        onReorder = { save(it) },
+                        onRemove = { f -> save(favourites.filter { it.id != f.id }) },
+                        glass = mapShown,
+                    )
+                  }
+                } }
                 fun section(id: String) {
                     when (id) {
-                        HomeOrder.FAVOURITES -> item(key = "favourites") { KavPart("home.places", favourites, { JSONObject() }) {
-                          CompositionLocalProvider(LocalLiquidBackdrop provides if (mapShown) mapLiquid else null) {
-                            FavouriteStrip(
-                                favourites,
-                                // A trip to a saved place goes by the name it was saved under, with where it is under that.
-                                onPick = { f -> f.place?.let { onFavourite(f.named(it)) } ?: onSetFavourite(f) },
-                                onAdd = { creating = true },
-                                onEdit = { editing = it },
-                                horizontalPadding = 0.dp,
-                                onReorder = { save(it) },
-                                onRemove = { f -> save(favourites.filter { it.id != f.id }) },
-                                glass = mapShown,
-                            )
-                          }
-                        } }
                         // Each card comes, goes and moves with a fade and a glide: a trip starting or ending, the first recent trip.
                         HomeOrder.TRIP -> {
                             model.activeJourney?.let { journey -> item(key = "journey") {
