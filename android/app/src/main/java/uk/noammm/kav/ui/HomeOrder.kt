@@ -48,7 +48,7 @@ internal object HomeOrder {
     // The default: Kav's own, with the extensions' home cards between the on-bus card and paying, in the order they were
     // switched on.
     fun defaults(homeExt: List<String>): List<String> =
-        listOf(TRIP, ON_BUS) + homeExt.map { ext(it) } + listOf(PAYMENTS, RECENT, SAVED)
+        listOf(TRIP, ON_BUS) + homeExt.map { ext(it) } + listOf(PAYMENTS, SAVED, RECENT)
 
     // Home's order: the saved one without the cards gone since, and each card it doesn't hold (an extension's switched on
     // since) right under the card the default has before it. A card gone stays in what is saved, so an extension
