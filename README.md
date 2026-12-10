@@ -118,7 +118,14 @@ or give your AI agent [the agent file](https://kavapp.link/docs/extensions/agent
 
 Grab the APK from [kavapp.link](https://kavapp.link/download) or
 [Releases](https://github.com/ImNoammm/kav/releases) and open it. It updates
-itself from GitHub's releases. No store, no update service.
+itself from GitHub's releases.
+
+You can also get Kav and its updates from Kav's own F-Droid repository, or with Obtainium:
+
+- **F-Droid:** open [this link](https://fdroid.link/#https://imnoammm.github.io/kav-fdroid/repo?fingerprint=01A2D98E221F2F0F7AE6211094D65D2E99BE2D7C2254B2264606E6BFD02B0D88) on your phone and tap Add.
+  Or add the address `https://imnoammm.github.io/kav-fdroid/repo` with the fingerprint
+  `01A2D98E221F2F0F7AE6211094D65D2E99BE2D7C2254B2264606E6BFD02B0D88`.
+- **Obtainium:** [add Kav to Obtainium](https://kavapp.link/download#obtainium).
 
 GitHub builds every APK there from the code in this repo, and you can check the
 one you downloaded with the [GitHub CLI](https://cli.github.com):
