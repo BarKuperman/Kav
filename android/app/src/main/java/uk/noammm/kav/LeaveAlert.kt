@@ -42,7 +42,7 @@ internal fun leaveAlert(journey: ActiveJourney, current: Int, fix: Fix?, now: Lo
     val time = clockFormat().format(Date(board * 1000))
     return TripAlert(
         key, T("Time to leave", "הגיע הזמן לצאת"),
-        T("Line $line leaves $name at $time", "קו $line יוצא מ$name ב-$time"),
+        T("Line $line leaves at $time from $name", "קו $line יוצא ב-$time מ$name"),
         T("Time to leave for line $line", "הגיע הזמן לצאת לקו $line"),
     )
 }

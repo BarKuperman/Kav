@@ -202,15 +202,16 @@ object LeaveNow {
                 .build(),
         )
         val at = LeaveNowTimes.depAt(dep)
-        val time = clockFormat().format(Date(at * 1000))
-        // As the trip's own alert to set off says it. The timetable's time is said to be one.
-        val leaves = (if (a.toward.isNotEmpty()) T(
-            "The train to ${shownName(dep.endName)} leaves ${a.name} at $time",
-            "הרכבת אל ${shownName(dep.endName)} יוצאת מ${a.name} ב-$time",
+        // As the trip's own alert to set off says it, the time before the stop's name: a long name is what a closed
+        // notification cuts off. The timetable's time is said to be one.
+        val time = clockFormat().format(Date(at * 1000)) + if (dep.expected > 0) "" else T(" by the timetable", " לפי לוח הזמנים")
+        val leaves = if (a.toward.isNotEmpty()) T(
+            "The train to ${shownName(dep.endName)} leaves at $time from ${a.name}",
+            "הרכבת אל ${shownName(dep.endName)} יוצאת ב-$time מ${a.name}",
         ) else T(
-            "Line ${dep.line} leaves ${a.name} at $time",
-            "קו ${dep.line} יוצא מ${a.name} ב-$time",
-        )) + if (dep.expected > 0) "" else T(" by the timetable", " לפי לוח הזמנים")
+            "Line ${dep.line} leaves at $time from ${a.name}",
+            "קו ${dep.line} יוצא ב-$time מ${a.name}",
+        )
         val text = leaves + " · " + T("${a.walkMin} min walk", "${a.walkMin} דק׳ הליכה")
         val open = PendingIntent.getActivity(
             ctx, notificationId(a),
