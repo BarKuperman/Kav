@@ -1393,6 +1393,11 @@ RAILWAY_IDS = {
     17090: 8600, 17092: 8700, 17094: 8800, 17096: 9000, 17098: 9100, 17100: 9200, 17102: 9800, 17104: 4900, 17106: 9600,
     17108: 9650, 17109: 9700, 17110: 1240, 17111: 1280, 17112: 1260, 17113: 1250, 17114: 3310, 17115: 1840, 17116: 1820,
     17117: 1400, 17118: 680, 17119: 6150, 17120: 6900, 17121: 2940, 17122: 2960, 17123: 1220}
+# Each station's platform islands, by the railway's ids: the pairs of platforms the railway's journeys change trains
+# across as one island (isSamePlatformIsland), over every change of its trips between 45 pairs of stations on 10
+# December 2026 (829 changes; a pair it ever marked otherwise isn't one). A train's own platform is one too.
+RAILWAY_ISLANDS = {2100: ((2, 3),), 2800: ((2, 3),), 3500: ((3, 4), (5, 6)), 3700: ((1, 2), (3, 4)), 4900: ((3, 4),),
+                   5000: ((5, 6),), 7300: ((3, 4),), 8800: ((2, 3),)}
 # Pairs of the railway's stations (from, to) whose answers carry every train the ministry runs, each on its own run: a
 # station before the other on its way. These 20 are the fewest found over every pair of stations on a day's runs.
 RAILWAY_PAIRS = ((3700, 4600), (4900, 4600), (2300, 2100), (2100, 2300), (8800, 3900), (3900, 4300), (300, 400), (400, 300),
@@ -4060,6 +4065,11 @@ DAY_LEAN = 120
 # From one train to another, at least this long, the walk to the other platform included: three minutes to change
 # platforms at any station.
 TRAIN_CHANGE = 180
+# Across a platform island the railway's own timetable changes trains in less: two minutes at Tel Aviv HaHagana, from
+# platform 4 to 3 (Bat Yam Komemiyut to Lod, every train from 05:45 on 10 December 2026: changes_kept() had left them
+# all out, for routes getting there 6 to 12 minutes later). ISLAND_CHANGE at the least, where the railway's platforms
+# for the two runs (railway_platform()) are one island at the station (RAILWAY_ISLANDS).
+ISLAND_CHANGE = 120
 # The rider's planner settings, the plan path's /as/<letters>: one letter each for the walking pace (s slow, f fast),
 # walking (l less, m "I don't mind walking"), changes (f fewer) and the time at the stop (t tight, r relaxed). Any other
 # letter, one left out, or none at all is the usual (n), and a trip with only the usual is planned as without them.
@@ -4802,7 +4812,7 @@ def itineraries(doc, stops, lines, agencies, alike=False):
         in_stations(legs, inside, stations, metres)
         walk_at_pace(legs, inside)
         lean_first(legs)
-        if not legs or not changes_kept(legs, lines):
+        if not legs or not changes_kept(legs, lines, stops):
             continue
         found.append({"dep": legs[0]["dep"], "arr": legs[-1]["arr"], "cost": node["generalizedCost"], "rides": rides,
                       "walk": sum(l["arr"] - l["dep"] for l in legs if l["k"] == "w"), "legs": legs})
@@ -4922,19 +4932,35 @@ def walk_at_pace(legs, inside=None):
         leg["arr"] += shift
 
 
-def changes_kept(legs, lines=None):
+def changes_kept(legs, lines=None, stops=None):
     """Whether every change still leaves LEAST_CHANGE between getting to the stop and boarding, and from one train to
-    another its TRAIN_CHANGE."""
+    another its TRAIN_CHANGE, or ISLAND_CHANGE across a platform island (across())."""
     train = lambda leg: ((lines or {}).get(leg.get("line")) or [None] * 7)[6] == 2
     rode = None
     for i, leg in enumerate(legs):
         if leg["k"] == "r":
             if rode is not None and leg["dep"] - legs[i - 1]["arr"] < spare(2):
                 return False
-            if rode is not None and train(rode) and train(leg) and leg["dep"] - rode["arr"] < TRAIN_CHANGE:
+            if rode is not None and train(rode) and train(leg) and leg["dep"] - rode["arr"] < TRAIN_CHANGE \
+                    and not (leg["dep"] - rode["arr"] >= ISLAND_CHANGE and across(rode, leg, stops)):
                 return False
             rode = leg
     return True
+
+
+def across(rode, leg, stops):
+    """Whether a train ridden comes in where the next train is boarded, across the platform from it: the railway's
+    platforms for the two runs (railway_platform(), by their numbers, the headsigns) the same, or one island at the
+    station (RAILWAY_ISLANDS). False where its timetable isn't at hand or doesn't say."""
+    code = lambda s: str(((stops or {}).get(s) or [s])[0])
+    here = code(rode["stops"][-1]) if rode.get("stops") else None
+    if not here or not leg.get("stops") or code(leg["stops"][0]) != here or not here.isdigit():
+        return False
+    came = railway_platform(rode.get("head") or "", here, rode["arr"])
+    goes = railway_platform(leg.get("head") or "", here, leg["dep"])
+    if not came or not goes:
+        return False
+    return came == goes or any({came, goes} == {str(a), str(b)} for a, b in RAILWAY_ISLANDS.get(RAILWAY_IDS.get(int(here)), ()))
 
 
 ALTERNATIVE_STOP = """s%d: stop(id: "1:%s") { stoptimesForPatterns(startTime: %d, timeRange: %d, numberOfDepartures: 6,
@@ -6989,7 +7015,7 @@ OFFICIAL_TRIP = """k%d: trip(id: "1:%s") { stoptimesForDate(serviceDate: "%s") {
   scheduledDeparture realtimeArrival realtimeDeparture realtime } }"""
 
 
-def on_kavs_times(found, when, lines, ask):
+def on_kavs_times(found, when, lines, ask, stops=None):
     """The official planner's routes at Kav's own times: each ride on its trip as the predicted timetable runs it (its
     next departures too), the walks as long as they were. A route whose first ride has gone by when, whose changes no
     longer leave Kav's margins (changes_kept()), or with a trip the predicted timetable doesn't run so, is left out."""
@@ -7049,7 +7075,7 @@ def on_kavs_times(found, when, lines, ask):
             leg.update({"dep": t[0], "arr": t[1], "sdep": t[2], "sarr": t[3], "live": t[4], "next": nxt})
         # A walk first is leaned FIRST_LEAN (lean_at_night() sets it out at when at the soonest); a ride first (from a
         # station's platform) has no lean: gone by when, it's gone.
-        if legs[0]["dep"] + (FIRST_LEAN if legs[0]["k"] != "r" else 0) < when or not changes_kept(legs, lines):
+        if legs[0]["dep"] + (FIRST_LEAN if legs[0]["k"] != "r" else 0) < when or not changes_kept(legs, lines, stops):
             continue
         out.append(dict(it, legs=legs, dep=legs[0]["dep"], arr=legs[-1]["arr"]))
     return out
@@ -7178,7 +7204,7 @@ def answer_for(own, doc, when, arrive, ask, more, frm, to, again, last, morning,
         try:
             have = {signature(i, lines, stops) for i in picks}
             fresh = [i for i in itineraries(official(), stops, lines, agencies) if i["rides"] and signature(i, lines, stops) not in have]
-            timed = on_kavs_times(choose(fresh, when, arrive, lines, stops, most=2 * MOST_SHOWN), when, lines, ask) if fresh else []
+            timed = on_kavs_times(choose(fresh, when, arrive, lines, stops, most=2 * MOST_SHOWN), when, lines, ask, stops) if fresh else []
             also += timed
             for it in choose(timed, when, arrive, lines, stops) if timed else []:
                 if len(picks) + len(added) < MOST_SHOWN and signature(it, lines, stops) not in have:
