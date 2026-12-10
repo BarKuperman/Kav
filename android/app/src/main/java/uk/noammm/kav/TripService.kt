@@ -193,7 +193,8 @@ class TripService : Service() {
     // the stop, where the bus's own position tells the trip where it is.
     private enum class Need(val every: Long, val quality: Int) {
         CLOSE(1_000L, LocationRequestCompat.QUALITY_HIGH_ACCURACY),
-        // On those same steps with the screen off, while the rider is still far from the step's place (farFromStep): a
+        // On those same steps with the screen off or another app in front, while the rider is still far from the step's
+        // place (farFromStep): a
         // fix every five seconds, which every alert of a trip still comes in time by.
         AWAY(5_000L, LocationRequestCompat.QUALITY_BALANCED_POWER_ACCURACY),
         WAITING(60_000L, LocationRequestCompat.QUALITY_BALANCED_POWER_ACCURACY),
@@ -211,7 +212,7 @@ class TripService : Service() {
         val power = getSystemService(android.os.PowerManager::class.java) ?: return false
         val (journey, step) = journey() ?: return false
         val s = buildSteps(journey.trip, journey.fromLabel, journey.toLabel).getOrNull(step)
-        return farFromStep(s, fix, System.currentTimeMillis() / 1000, power.isInteractive, need == Need.AWAY)
+        return farFromStep(s, fix, System.currentTimeMillis() / 1000, power.isInteractive && Checks.onScreen, need == Need.AWAY)
     }
 
     private fun closeNeed(): Need {
@@ -577,18 +578,19 @@ class TripService : Service() {
     }
 }
 
-// With the screen off, the position is asked for less often once the rider is over AWAY_M from the step's place, and
+// With Kav not looked at, the position is asked for less often once the rider is over AWAY_M from the step's place, and
 // closely again inside AWAY_BACK_M, so a rider standing at the edge doesn't switch at every fix.
 private const val AWAY_M = 500.0
 private const val AWAY_BACK_M = 400.0
 private const val AWAY_FIX_AGE_S = 60L
 private const val AWAY_FIX_ACCURACY_M = 50f
 
-// Whether a trip may ask for the position less often (already: it does now): the screen is off and the latest fix,
-// fresh and accurate, is well away from the step's place, where the walk ends or the rider boards or gets off. With no
-// such fix, or on a step with no place, it may not.
-internal fun farFromStep(step: Step?, fix: Fix?, now: Long, screenOn: Boolean, already: Boolean): Boolean {
-    if (screenOn || fix == null || now - fix.at > AWAY_FIX_AGE_S || fix.accuracy > AWAY_FIX_ACCURACY_M) return false
+// Whether a trip may ask for the position less often (already: it does now): Kav isn't looked at (the screen is off, or
+// another app is in front and Kav's small window isn't up) and the latest fix, fresh and accurate, is well away from the
+// step's place, where the walk ends or the rider boards or gets off. With no such fix, or on a step with no place, it
+// may not.
+internal fun farFromStep(step: Step?, fix: Fix?, now: Long, watched: Boolean, already: Boolean): Boolean {
+    if (watched || fix == null || now - fix.at > AWAY_FIX_AGE_S || fix.accuracy > AWAY_FIX_ACCURACY_M) return false
     val place = when (step) {
         is Step.Walk, is Step.Ride -> step.focus.lastOrNull()
         is Step.Wait -> step.focus.firstOrNull()

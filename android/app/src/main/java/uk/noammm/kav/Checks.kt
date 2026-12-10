@@ -46,6 +46,9 @@ class Checks : JobService() {
 
         private fun store(ctx: Context) = ctx.getSharedPreferences("kav-checks", Context.MODE_PRIVATE)
 
+        // Kav on the screen now, its small trip window included.
+        val onScreen: Boolean get() = shown
+
         // Kav on the screen now, or in the last half hour.
         private fun inFront(ctx: Context): Boolean =
             shown || System.currentTimeMillis() - store(ctx).getLong("front", 0) < QUIET_MS
