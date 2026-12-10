@@ -18,10 +18,14 @@ import androidx.compose.ui.draw.clip
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.spring
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -29,6 +33,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -53,6 +58,7 @@ import uk.noammm.kav.data.departuresAt
 import uk.noammm.kav.data.nearestStops
 import uk.noammm.kav.data.searchStops
 import uk.noammm.kav.data.LineAlert
+import uk.noammm.kav.data.SavedStopNames
 import uk.noammm.kav.data.stopKey
 import uk.noammm.kav.data.stopOfKey
 import uk.noammm.kav.hasLocationPermission
@@ -141,9 +147,11 @@ private fun StationList(model: KavModel, net: Net, list: StationListState) {
         (model.savedStops + model.lineAlerts.map { it.stop }).distinct().map { net.stopOfKey(it) }.filter { it >= 0 }
     }
     // The saved stops in the rider's own order, which they can change by dragging a row's handle (or by TalkBack's Move
-    // up and Move down) while arranging. Only Kav's saved stops move; a stop with only a line alert stays after them, and
-    // an extension's stop keeps its place in the saved list.
+    // up and Move down) in Edit, where a tap on a row names it. Only Kav's saved stops move and take a name; a stop with
+    // only a line alert stays after them, and an extension's stop keeps its place in the saved list.
     var arranging by remember { mutableStateOf(false) }
+    // The saved stop being named, by its key.
+    var naming by remember { mutableStateOf<String?>(null) }
     BackHandler(arranging) { arranging = false }
     val ownSaved = remember(net, model.savedStops) { model.savedStops.filter { net.stopOfKey(it) >= 0 } }
     fun saveOrder(order: List<String>) {
@@ -208,7 +216,11 @@ private fun StationList(model: KavModel, net: Net, list: StationListState) {
     LaunchedEffect(net, q) {
         // Kav's own stops first, shown at once; then the stops of the timetable providers the rider has on, added when
         // they're known, so a provider starting never holds up Kav's own list.
-        val own = withContext(Dispatchers.Default) { net.searchStops(q).toList() }
+        val own = withContext(Dispatchers.Default) {
+            // A saved stop the rider named is found by that name too, first.
+            val named = SavedStopNames.matching(model.stopNames, model.savedStops, q).map { net.stopOfKey(it) }.filter { it >= 0 }
+            named + net.searchStops(q).filter { it !in named }
+        }
         if (own.isNotEmpty() || !uk.noammm.kav.ext.Hooks.armed) { hits = own; hitsFor = q }
         val more = withContext(Dispatchers.IO) { runCatching { Extensions.searchStops(q) }.getOrDefault(emptyList()) }
         hits = own + more
@@ -256,36 +268,48 @@ private fun StationList(model: KavModel, net: Net, list: StationListState) {
                 itemsIndexed(hits, key = { _, s -> s }) { i, s ->
                     Box(listMotion(quick = true)) { KavPart("stops.row", s, { stopArgs(net, s).put("list", "search") }) {
                         if (RefTable.isHandle(s)) ExtStopListRow(s, null, first = i == 0, last = i == hits.lastIndex) { if (!stopTaken(model, s)) model.stationStop = s }
-                        else StopListRow(net, s, null, town = true, first = i == 0, last = i == hits.lastIndex) { if (!stopTaken(model, s)) model.stationStop = s }
+                        else StopListRow(net, s, null, town = true, first = i == 0, last = i == hits.lastIndex, given = model.stopNames[net.stopKey(s)]) { if (!stopTaken(model, s)) model.stationStop = s }
                     } }
                 }
             } else {
                 if (yours.isNotEmpty() || yoursExt.isNotEmpty()) {
                     item(key = "saved") {
                         SectionHeader(T("Saved", "שמורות"), listMotion(quick = true),
-                            action = if (ownSaved.size > 1) (if (arranging) T("Done", "סיום") else T("Reorder", "סידור")) else null,
+                            action = if (ownSaved.isNotEmpty()) (if (arranging) T("Done", "סיום") else T("Edit", "עריכה")) else null,
                             onAction = { arranging = !arranging })
                     }
                     if (arranging) itemsIndexed(arranged, key = { _, (_, s) -> "arrange-$s" }) { i, (k, s) ->
                         val lift = arrange.lift(k)
-                        val name = net.stopName(s)
+                        val given = k?.let { model.stopNames[it] }
+                        val name = given ?: net.stopName(s)
                         Box(listMotion(quick = true, glide = k == null || arrange.held != k).arranged(arrange, k, lift)) {
                             ListRow(
                                 name, Modifier.groupItem(i == 0, i == arranged.lastIndex, inset = RowInset)
-                                    .background(K.surfaceRaised.copy(alpha = lift)),
-                                subtitle = stopDetail(net, s, true).ifBlank { null },
+                                    .background(K.surfaceRaised.copy(alpha = lift))
+                                    .then(if (k == null) Modifier else Modifier.semantics { onClick(T("Name", "מתן שם"), null) }),
+                                subtitle = ownDetail(net, s, given).ifBlank { null },
                                 leading = { StationThumb(net, s) },
-                                trailing = if (k == null) null else ({ ArrangeHandle(arrange, k, name) }),
+                                trailing = if (k == null) null else ({
+                                    Icon(Icons.Rounded.Edit, contentDescription = null, tint = K.textTertiary, modifier = Modifier.size(20.dp))
+                                    // A tap on the handle, short of a drag, doesn't name the row, and TalkBack keeps the handle
+                                    // apart from the row, with its own Move up and Move down.
+                                    if (ownSaved.size > 1) Box(Modifier.semantics(mergeDescendants = true) {}.pointerInput(Unit) { detectTapGestures { } }) {
+                                        ArrangeHandle(arrange, k, name)
+                                    }
+                                }),
+                                onClick = k?.let { { naming = it } },
                                 chevron = false,
-                                // Beside the handle a stop's long name takes a second line rather than being cut.
+                                // Beside the handle a stop's long name takes a second line rather than being cut, as does
+                                // its own name under the one the rider gave it.
                                 titleMaxLines = 2,
+                                subtitleMaxLines = if (given != null) 2 else 1,
                             )
                         }
                     }
                     else itemsIndexed(yours, key = { _, s -> "saved-$s" }) { i, s ->
                         Box(listMotion(quick = true)) { KavPart("stops.row", s, { stopArgs(net, s).put("list", "saved") }) {
                             SavedStopRow(
-                                net, s, yoursLive[s].orEmpty(), shownAt, model.lineAlerts.filter { it.stop == net.stopKey(s) },
+                                net, s, model.stopNames[net.stopKey(s)], yoursLive[s].orEmpty(), shownAt, model.lineAlerts.filter { it.stop == net.stopKey(s) },
                                 first = i == 0, last = i == yours.lastIndex, day = yoursDays[s],
                                 asking = Schedules.boards && net.code.getOrElse(s) { 0 } > 0,
                             ) { if (!stopTaken(model, s)) model.stationStop = s }
@@ -348,7 +372,35 @@ private fun StationList(model: KavModel, net: Net, list: StationListState) {
         onLocate = { model.locate(it.first, it.second) },
         onStop = { s -> onMap = false; if (!stopTaken(model, s)) model.stationStop = s },
     )
+    naming?.let { k ->
+        StopNameEditor(net.stopName(net.stopOfKey(k)), model.stopNames[k], onSave = { model.nameStop(ctx, k, it); naming = null }) { naming = null }
+    }
 }
+
+// Naming a saved stop, as a favorite place is named: the stop's own name over the field. An empty name takes the name
+// away.
+@Composable
+private fun StopNameEditor(stopName: String, given: String?, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by remember { mutableStateOf(given.orEmpty()) }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().panel(K.rCard, solid = true).padding(K.gap4),
+            verticalArrangement = Arrangement.spacedBy(K.gap3),
+        ) {
+            Text(stopName, style = K.type.title)
+            KavField(name, { name = SavedStopNames.limit(it) }, T("Name", "שם"), autoFocus = true, ime = ImeAction.Done, onIme = { onSave(name) })
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(K.gap2)) {
+                Spacer(Modifier.weight(1f))
+                KavButton(T("Cancel", "ביטול"), onDismiss, Modifier.heightIn(min = 52.dp), style = ButtonStyle.Secondary)
+                KavButton(T("Save", "שמירה"), { onSave(name) })
+            }
+        }
+    }
+}
+
+// The line under a stop's name, with the stop's own name first where the rider gave it one of theirs.
+private fun ownDetail(net: Net, stop: Int, given: String?, town: Boolean = true): String =
+    stopDetail(net, stop, town).let { d -> if (given == null) d else listOf(net.stopName(stop), d).filter { it.isNotBlank() }.joinToString(" · ") }
 
 @Composable
 private fun DepartureBoard(model: KavModel, net: Net, stop: Int, onBack: () -> Unit) {
@@ -1055,11 +1107,12 @@ private fun scheduleRows(deps: List<Schedules.Departure>, midnight: Long, t0: In
         .filter { it.shown >= t0 }.sortedBy { it.shown }.take(limit)
 }
 
-// A saved stop: its next three departures, live ones coloured as on its board, and its line alerts.
+// A saved stop: its next three departures, live ones colored as on its board, and its line alerts. Titled by the name
+// the rider gave it, where they gave one.
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SavedStopRow(
-    net: Net, stop: Int, live: List<LiveAt>, t0: Int, alerts: List<LineAlert>, first: Boolean, last: Boolean,
+    net: Net, stop: Int, given: String?, live: List<LiveAt>, t0: Int, alerts: List<LineAlert>, first: Boolean, last: Boolean,
     day: ScheduleDay? = null, asking: Boolean = false, onClick: () -> Unit,
 ) {
     val rows = remember(stop, t0, live, day) {
@@ -1077,8 +1130,8 @@ private fun SavedStopRow(
             StationThumb(net, stop)
             Spacer(Modifier.width(K.gap3))
             Column(Modifier.weight(1f)) {
-                Text(net.stopName(stop), style = K.type.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(stopDetail(net, stop), style = K.type.subhead, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(given ?: net.stopName(stop), style = K.type.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(ownDetail(net, stop, given), style = K.type.subhead, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Spacer(Modifier.height(K.gap2))
@@ -1135,10 +1188,10 @@ private fun SavedStopRow(
 // A stop in a list: its photo, its name over its platform, code and town, and how far it is. The rows of a section
 // share one card, the hairlines between them starting where the text does.
 @Composable
-private fun StopListRow(net: Net, stop: Int, distance: String?, town: Boolean, first: Boolean, last: Boolean, onClick: () -> Unit) {
+private fun StopListRow(net: Net, stop: Int, distance: String?, town: Boolean, first: Boolean, last: Boolean, given: String? = null, onClick: () -> Unit) {
     ListRow(
-        net.stopName(stop), Modifier.groupItem(first, last, inset = RowInset),
-        subtitle = stopDetail(net, stop, town).ifBlank { null }, value = distance,
+        given ?: net.stopName(stop), Modifier.groupItem(first, last, inset = RowInset),
+        subtitle = ownDetail(net, stop, given, town).ifBlank { null }, value = distance,
         leading = { StationThumb(net, stop) }, onClick = onClick,
     )
 }

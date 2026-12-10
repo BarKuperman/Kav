@@ -106,9 +106,12 @@ class DeparturesWidgetConfigActivity : ComponentActivity() {
         val keys = Prefs.savedStops(this)
         if (keys.isEmpty()) return emptyList()
         val net = Loaded.net ?: runCatching { kotlinx.coroutines.runBlocking { loadNet(this@DeparturesWidgetConfigActivity) } }.getOrNull()
+        val names = Prefs.savedStopNames(this)
         return keys.map { key ->
             val stop = net?.stopOfKey(key)?.takeIf { it >= 0 }
-            if (net == null || stop == null) Option(key, key.substringBefore('/'), "") else Option(key, net.stopName(stop), net.cityName(stop))
+            val option = if (net == null || stop == null) Option(key, key.substringBefore('/'), "") else Option(key, net.stopName(stop), net.cityName(stop))
+            // A stop the rider named is listed by that name, its own name under it.
+            names[key]?.let { Option(key, it, listOf(option.name, option.city).filter { s -> s.isNotBlank() }.joinToString(" · ")) } ?: option
         }
     }
 

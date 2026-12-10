@@ -616,7 +616,19 @@ class KavModel(net: Net? = null, ctx: Context? = null) : ViewModel() {
         if (uk.noammm.kav.ext.Actions.take(null, "stop.save") { org.json.JSONObject().put("stops", org.json.JSONArray(keys)) }) return
         saveStopsOwn(ctx, keys)
     }
-    fun saveStopsOwn(ctx: Context, keys: List<String>) { savedStops = keys; Prefs.setSavedStops(ctx, keys); DeparturesWidget.refresh(ctx) }
+    fun saveStopsOwn(ctx: Context, keys: List<String>) {
+        savedStops = keys; Prefs.setSavedStops(ctx, keys)
+        // A stop no longer saved loses its name, so saved again it has none.
+        uk.noammm.kav.data.SavedStopNames.kept(stopNames, keys).takeIf { it != stopNames }?.let { stopNames = it; Prefs.setSavedStopNames(ctx, it) }
+        DeparturesWidget.refresh(ctx)
+    }
+    // The names the rider gave their saved stops, by stop key.
+    var stopNames by mutableStateOf(ctx?.let { Prefs.savedStopNames(it) } ?: emptyMap())
+    fun nameStop(ctx: Context, key: String, name: String) {
+        stopNames = uk.noammm.kav.data.SavedStopNames.named(stopNames, key, name)
+        Prefs.setSavedStopNames(ctx, stopNames)
+        DeparturesWidget.redraw(ctx)
+    }
     var savedLines by mutableStateOf(ctx?.let { Prefs.savedLines(it) } ?: emptyList())
     fun saveLines(ctx: Context, keys: List<String>) {
         if (uk.noammm.kav.ext.Actions.take(null, "line.save") { org.json.JSONObject().put("lines", org.json.JSONArray(keys)) }) return
@@ -766,6 +778,7 @@ class KavModel(net: Net? = null, ctx: Context? = null) : ViewModel() {
         prefsVersion++
         favourites = Prefs.favourites(ctx)
         savedStops = Prefs.savedStops(ctx)
+        stopNames = Prefs.savedStopNames(ctx)
         savedLines = Prefs.savedLines(ctx)
         loadSavedTrips(ctx)
         lineAlerts = Prefs.lineAlerts(ctx)
@@ -2171,6 +2184,11 @@ object Prefs {
     fun dropWidgetStop(ctx: Context, id: Int) { store(ctx).edit().remove("widgetStop.$id").apply() }
     fun setSavedStops(ctx: Context, keys: List<String>) =
         store(ctx).edit().putString("savedStops", org.json.JSONArray(keys).toString()).apply()
+    // The names the rider gave saved stops (SavedStopNames), beside the list of them.
+    fun savedStopNames(ctx: Context): Map<String, String> =
+        uk.noammm.kav.data.SavedStopNames.read(store(ctx).getString(uk.noammm.kav.data.SavedStopNames.KEY, null))
+    fun setSavedStopNames(ctx: Context, names: Map<String, String>) =
+        store(ctx).edit().putString(uk.noammm.kav.data.SavedStopNames.KEY, uk.noammm.kav.data.SavedStopNames.json(names)).apply()
 
     fun savedLines(ctx: Context): List<String> = strings(ctx, "savedLines")
     fun setSavedLines(ctx: Context, keys: List<String>) =
@@ -2630,6 +2648,7 @@ object Prefs {
             .put("recents", arr("recents"))
             .put("recentLines", arr(RECENT_LINES))
             .put("savedStops", arr("savedStops"))
+            .put(uk.noammm.kav.data.SavedStopNames.KEY, uk.noammm.kav.data.SavedStopNames.backup(s.getString(uk.noammm.kav.data.SavedStopNames.KEY, null)))
             .put("savedLines", arr("savedLines"))
             .put("lineAlerts", arr("lineAlerts"))
             .put("lang", lang(ctx).code)
@@ -2694,6 +2713,7 @@ object Prefs {
         for (key in listOf("favourites", "trips", "recents", RECENT_LINES, "savedStops", "savedLines", "lineAlerts")) {
             o.optJSONArray(key)?.let { e.putString(key, it.toString()) }
         }
+        uk.noammm.kav.data.SavedStopNames.restored(o)?.let { e.putString(uk.noammm.kav.data.SavedStopNames.KEY, it) }
         if (o.has("lang")) e.putString("lang", o.optString("lang"))
         o.optString("stopNames").takeIf { it == "en" || it == "he" }?.let { e.putString("stopNames", it) }
         if (o.has("accent")) e.putInt("accent", o.optInt("accent"))

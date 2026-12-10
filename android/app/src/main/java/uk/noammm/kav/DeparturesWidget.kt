@@ -115,6 +115,10 @@ internal object NextBuses {
         return Widgets.Content(got.name, rows, note, empty, null, 0) to shown.map { it.live }
     }
 
+    // Titled by the name the rider gave its stop, where they gave one. Applied as it is drawn, so a name given later
+    // shows without fetching again.
+    fun named(g: Got?, names: Map<String, String>): Got? = g?.let { names[it.key]?.let { n -> it.copy(name = n) } ?: it }
+
     fun placed(ctx: Context): List<Int> = runCatching {
         AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, DeparturesWidget::class.java)).toList()
     }.getOrDefault(emptyList())
@@ -127,6 +131,7 @@ internal object NextBuses {
         StopNames.english = Prefs.stopNamesEnglish(app)
         if (fetch) Prefs.loadSources(app)
         val saved = Prefs.savedStops(app)
+        val names = Prefs.savedStopNames(app)
         val now = System.currentTimeMillis() / 1000
         val clock = clockFormat()
         for (id in ids) runCatching {
@@ -137,7 +142,7 @@ internal object NextBuses {
                 val kept = kept(app, id)?.takeIf { it.key == k }
                 (if (fetch || kept == null) fetched(app, k, now)?.also { keep(app, id, it) } else null) ?: kept
             }
-            val (content, live) = content(got, key != null, now) { clock.format(Date(it * 1000)) }
+            val (content, live) = content(named(got, names), key != null, now) { clock.format(Date(it * 1000)) }
             ExtWidgets.drawOwn(app, id, content, live, open(app, id, key))
         }
         schedule(app, now)
