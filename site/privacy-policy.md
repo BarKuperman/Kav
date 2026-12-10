@@ -19,6 +19,10 @@ When you pick Kav for live buses, planning or timetables, the app asks Kav's ser
   on Recognize the bus in a trip's settings, to see whether you're on one of them;
 - the next buses at the stop a home screen widget shows, about every half hour and when your saved stops change, also
   while Kav is closed;
+- the next buses at the stop of an alert you set, during the alert's hours or around the last ride it is for, also
+  while Kav is closed;
+- the walk from where you are to an alert's stop, once, when you choose When to leave or Also when to leave for
+  that alert: your location and the stop are sent as for a trip you plan;
 - trips between the start and end you plan, and the time;
 - the English of a line alert your phone got in Hebrew;
 - the server's status.
@@ -106,8 +110,7 @@ through 10, the Pay buttons open your payment app without Kav payments, the read
 Kav from GitHub carries the Kav payments installer and checks its SHA-256 against the value packed with it before
 handing it to Android's installer. Android may first ask you to allow Kav to install unknown apps. Kav uses that
 permission for Kav payments and its own updates. If a Kav update needs a newer Kav payments, paying setup offers the
-packed update. Android may still ask you to confirm. The F-Droid build opens the store for Kav payments instead of
-packing it.
+packed update. Android may still ask you to confirm.
 
 If you had paying on before updating, on Android 11 or newer Kav opens the setup popup once when it finds Kav payments
 is missing or needs an update. Paying works again once the chosen payment app is installed, Kav payments is ready
