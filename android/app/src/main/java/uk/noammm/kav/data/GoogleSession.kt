@@ -14,15 +14,23 @@ import kotlinx.coroutines.sync.withLock
 // Google Maps asked the way one logged-out browser asks it, as Vela Maps does (github.com/PimpinPumpkin/Vela,
 // GoogleSession.kt and BrowserHeaders.kt): the Maps page is opened once so Google's own cookies are set, and every
 // request after it carries them with Chrome's full set of headers. Plain requests with no cookies got Google's "limited
-// view" after about a dozen. The cookies are kept across launches, since Google gives new sessions less.
+// view" after about a dozen. The cookies are kept across launches, since Google gives new sessions less, and for a week
+// at most (LIFE_MS), as Vela does by default (SessionRotation.kt): cookies are a name Google can tie a phone's requests
+// together by, and a week is as long as that name lasts.
 internal object GoogleSession {
     private const val WARM_URL = "https://www.google.com/maps?hl=iw&gl=il"
     private const val REFERER = "https://www.google.com/maps"
     private const val LANGUAGES = "he-IL,he;q=0.9,en-US;q=0.8,en;q=0.7"
     private const val ACCEPT_DOCUMENT = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8"
 
+    internal const val LIFE_MS = 7 * 24 * 3600_000L
+
     @Volatile private var store: android.content.SharedPreferences? = null
     @Volatile private var warmed = false
+
+    // Whether the cookies kept since began have had their week. Before a first day is noted (0) none have, and a clock
+    // set back ends no week early.
+    internal fun spent(began: Long, now: Long): Boolean = began > 0 && now - began >= LIFE_MS
 
     fun init(ctx: Context) {
         if (store == null) store = ctx.applicationContext.getSharedPreferences("google-session", Context.MODE_PRIVATE)
@@ -31,12 +39,14 @@ internal object GoogleSession {
     private object Jar : CookieJar {
         private val kept = LinkedHashMap<String, Cookie>()
         private var loaded = false
+        private var began = 0L
 
         private fun id(c: Cookie) = "${c.domain}|${c.path}|${c.name}"
 
         @Synchronized private fun load() {
             if (loaded) return
             loaded = true
+            began = store?.getLong("began", 0L) ?: 0L
             val saved = store?.getString("cookies", null) ?: return
             runCatching {
                 val a = JSONArray(saved)
@@ -74,6 +84,18 @@ internal object GoogleSession {
             return kept.values.filter { it.matches(url) }
         }
 
+        // Throws the cookies away once their week is over, and says so. Cookies from before a first day was noted (an
+        // install from before 5.4) start their week now.
+        @Synchronized fun renew(now: Long): Boolean {
+            load()
+            if (began > 0 && !spent(began, now)) return false
+            val old = began > 0
+            if (old) kept.clear()
+            began = now
+            store?.edit()?.let { e -> if (old) e.remove("cookies"); e.putLong("began", now).apply() }
+            return old
+        }
+
         @Synchronized fun has(name: String): Boolean {
             load()
             val now = System.currentTimeMillis()
@@ -101,6 +123,8 @@ internal object GoogleSession {
 
     // A Maps data request, as the page's own script makes it. Null when Google answered with anything but 200.
     fun get(url: String): String? {
+        // After a week: new cookies, from the Maps page opened again, and never on a connection the old ones used.
+        if (Jar.renew(System.currentTimeMillis())) { warmed = false; dropConnections() }
         warm()
         return http.newCall(headers(Request.Builder().url(url), document = false).build()).execute().use { r ->
             if (r.code != 200) null else r.body?.string()

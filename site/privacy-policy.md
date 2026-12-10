@@ -58,7 +58,8 @@ you visit:
 - **Line alerts**, only once you turn them on in Settings, from the source you pick: Kav's server (or your own)
   sends Israel's whole list, and your lines are found in it on your phone, so it learns nothing of your trip. Google Maps is asked about each ride of a trip you open, at most every five minutes: it
   gets the stop you board at and the stop you leave at, without a key or an account. For these requests only, Kav keeps
-  the cookies Google sets (as a browser would), on your phone.
+  the cookies Google sets (as a browser would), on your phone, for a week at most: then it throws them away and
+  Google sets new ones.
 - **How busy**, from the source you pick in Settings (new installs start on Kav's; an install from before Kav 5
   keeps the choice it had). Kav's: whichever source your live buses come from, Kav's server (or your own, when your live
   buses come from it) is asked how busy the lines you look at usually are, so it learns which lines; the levels come from
