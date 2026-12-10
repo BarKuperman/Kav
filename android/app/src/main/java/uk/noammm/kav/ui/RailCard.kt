@@ -224,10 +224,12 @@ internal fun RailCard(net: Net?, pair: RailPair, modifier: Modifier = Modifier, 
                         // Arriving by a time, the train the closed card names.
                         val lastInTime = soon?.lastOrNull()?.takeIf { pair.way == Transit.TIME_ARRIVAL && trains?.fits == true }
                         soon.orEmpty().forEachIndexed { i, j ->
+                            // The row's press shape has the tags' corner: a rounder one cut the first tag, which sits in
+                            // the row's bottom corner.
                             Box(
                                 Modifier.popIn(i, a).then(
                                     if (onJourney == null) Modifier
-                                    else Modifier.clip(RoundedCornerShape(K.rTile)).clickable(role = Role.Button) { onJourney(j) },
+                                    else Modifier.clip(RoundedCornerShape(TAG_CORNER)).clickable(role = Role.Button) { onJourney(j) },
                                 ),
                             ) { RailJourney(net, j, j in wait, j === lastInTime) }
                         }
@@ -292,9 +294,11 @@ private fun RailJourney(net: Net?, j: IsraelRail.Journey, wait: Boolean = false,
     }
 }
 
+private val TAG_CORNER = 6.dp
+
 @Composable
 private fun Tag(text: String, color: Color = K.muted) {
-    Box(Modifier.panel(6.dp).padding(horizontal = 6.dp, vertical = 2.dp)) {
+    Box(Modifier.panel(TAG_CORNER).padding(horizontal = 6.dp, vertical = 2.dp)) {
         Text(text, fontSize = 12.sp, color = color, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
