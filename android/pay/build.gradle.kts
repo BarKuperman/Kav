@@ -31,9 +31,6 @@ android {
 
     sourceSets.getByName("main").java.srcDir("../paycommon/src/main/java")
 
-    // -PkavFdroid, as in Kav's build: no dependency block in the APK, which F-Droid's scanner refuses.
-    if (project.hasProperty("kavFdroid")) dependenciesInfo { includeInApk = false; includeInBundle = false }
-
     buildTypes {
         debug { isMinifyEnabled = false }
         release {

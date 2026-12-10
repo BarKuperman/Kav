@@ -399,8 +399,8 @@ private fun Foreign(onClose: () -> Unit, onOpen: () -> Unit) {
     Header(T("Another Kav payments is installed", "יש בטלפון תשלומי Kav אחרת"), 1, onClose)
     Says(T("It isn't signed like this Kav, so Kav can't use it, and Android won't install Kav's own over it. Remove it in its App info, then come back.",
             "היא לא חתומה כמו Kav הזו, אז Kav לא יכולה להשתמש בה, וAndroid לא תתקין עליה את של Kav. הסירו אותה בפרטי האפליקציה וחזרו לכאן."),
-        more = T("This happens when it came from another build of Kav (F-Droid's or GitHub's) or from someone else.",
-            "זה קורה כשהיא הגיעה מגרסה אחרת של Kav (של F-Droid או של GitHub) או ממישהו אחר."))
+        more = T("This happens when it came from another build of Kav or from someone else.",
+            "זה קורה כשהיא הגיעה מגרסה אחרת של Kav או ממישהו אחר."))
     Action(Slot.BUTTON, T("Open App info", "פתיחת פרטי האפליקציה"), onOpen)
 }
 
@@ -452,13 +452,11 @@ private fun Install(installedNow: Boolean, scanOff: Boolean, onClose: () -> Unit
         PaySetup.moved -> T("Paying now has its own small app, Kav payments. $asks", "התשלום עבר לתשלומי Kav, אפליקציה קטנה משלו. $asks")
         else -> T("A small second app that reads your ticket in ${app.en}. $asks", "אפליקציה קטנה נוספת שקוראת את הכרטיס ב${app.he}. $asks")
     }
-    // Kav's way past Play Protect follows only an install Kav made itself, which F-Droid's build never makes.
-    val past = if (KavPay.installs) T(" If Play\u00A0Protect stops it, Kav shows you the way past it.", " אם Play\u00A0Protect עוצר אותה, Kav מראה לכם איך לעבור אותו.") else ""
     val why = if (update || installedNow) null else T(
         "It reads only ${app.en}'s ticket screens and brings you back to Kav after you pay. It's separate so that Kav itself " +
-            "never reads the screen, and only riders who pay add it.",
+            "never reads the screen, and only riders who pay add it. If Play\u00A0Protect stops it, Kav shows you the way past it.",
         "היא קוראת רק את מסכי הכרטיס ${app.heOf} ומחזירה אתכם לKav אחרי התשלום. היא נפרדת כדי שKav עצמה לא תקרא את המסך, " +
-            "ורק מי שמשלמים מוסיפים אותה.") + past
+            "ורק מי שמשלמים מוסיפים אותה. אם Play\u00A0Protect עוצר אותה, Kav מראה לכם איך לעבור אותו.")
     val source = said("Allow from this source", "לאפשר מהמקור הזה")
     val allow = T("Turn on $source for Kav. It installs only Kav payments and its own updates.",
         "הפעילו את $source עבור Kav. היא מתקינה רק את תשלומי Kav ואת העדכונים שלה.")
@@ -482,7 +480,6 @@ private fun Install(installedNow: Boolean, scanOff: Boolean, onClose: () -> Unit
         else -> Slot.BUTTON
     }
     val (label, act) = when {
-        !KavPay.installs -> T("Get Kav payments", "הורדת תשלומי Kav") to { KavPay.openStore(ctx); Unit }
         step == KavPay.Step.Refused -> T("Open settings", "פתיחת ההגדרות") to { KavPay.openAllow(ctx); Unit }
         step == KavPay.Step.Idle || step == KavPay.Step.Canceled ->
             (if (update) T("Update", "עדכון") else T("Install", "התקנה")) to { KavPay.install(ctx) }

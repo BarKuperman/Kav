@@ -51,7 +51,6 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import uk.noammm.kav.BuildConfig
 import uk.noammm.kav.KavModel
 import uk.noammm.kav.PendingBackup
 import uk.noammm.kav.Prefs
@@ -232,9 +231,9 @@ fun SettingsScreen(model: KavModel, active: Boolean = true, onClose: () -> Unit)
                 ?: T(" · no ads, analytics or account", " · בלי פרסומות, אנליטיקה או חשבון")),
     ) {
         Spacer(Modifier.height(K.gap1))
-        if (BuildConfig.UPDATER) UpdateSection(model)
+        UpdateSection(model)
         Column(Modifier.fillMaxWidth().padding(horizontal = K.gap3)) {
-            if (BuildConfig.UPDATER) AutomaticUpdates()
+            AutomaticUpdates()
             BackupSection(model)
             HelpSection()
         }

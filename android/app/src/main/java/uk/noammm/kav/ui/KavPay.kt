@@ -25,7 +25,7 @@ import java.security.MessageDigest
 // Kav payments, the second app paying needs: Kav's ticket reader and the button back to Kav, kept out of Kav itself so
 // that Kav declares nothing Google Play Protect blocks a sideloaded app for. Kav carries the exact build it was made with
 // (assets/kavpay/kavpay.apk, its version and SHA-256 in kavpay.json beside it): checked and handed to Android's installer
-// the way Kav updates itself. F-Droid's build carries only the version and sends the rider to the store (openStore).
+// the way Kav updates itself.
 internal object KavPay {
     // Where the install is, as the setup popup shows it.
     sealed class Step {
@@ -57,18 +57,15 @@ internal object KavPay {
     @Volatile private var confirm: Intent? = null
     private val main by lazy { Handler(Looper.getMainLooper()) }
 
-    // sha256 is empty in F-Droid's build, which carries no APK to check.
     class Pinned(val sha256: String, val versionCode: Long)
 
     // Read once: it's part of Kav's own APK.
     @Volatile private var pin: Pinned? = null
 
     fun pinned(ctx: Context): Pinned? = pin ?: runCatching {
-        pinnedOf(ctx.assets.open("kavpay/kavpay.json").use { it.readBytes().decodeToString() })
+        val o = JSONObject(ctx.assets.open("kavpay/kavpay.json").use { it.readBytes().decodeToString() })
+        Pinned(o.getString("sha256"), o.getLong("versionCode"))
     }.getOrNull()?.also { pin = it }
-
-    // kavpay.json as the build wrote it.
-    internal fun pinnedOf(json: String): Pinned = JSONObject(json).let { Pinned(it.optString("sha256"), it.getLong("versionCode")) }
 
     private fun version(ctx: Context): Long? = runCatching {
         ctx.packageManager.getPackageInfo(BuildConfig.PAY_PACKAGE, 0).longVersionCode
@@ -94,9 +91,6 @@ internal object KavPay {
     // An app under Kav payments' name signed by another key (another build's, or not Kav's at all): Kav can't use it,
     // and Android won't install Kav's own over it until it's removed.
     fun foreign(ctx: Context) = installed(ctx) && !sameSigner(ctx)
-
-    // Kav's own updater is left out of the F-Droid build: there Kav payments comes from F-Droid too.
-    val installs get() = BuildConfig.UPDATER
 
     fun mayInstall(ctx: Context) = ctx.packageManager.canRequestPackageInstalls()
 
@@ -151,20 +145,6 @@ internal object KavPay {
 
     // The rider says Play Protect's refusal was their own Don't install: not installed, Install again.
     fun chose() { if (step == Step.Blocked) step = Step.Canceled }
-
-    // The F-Droid build: Kav payments' page in the store the phone has. The Play Store and Aurora Store answer the same
-    // link and can't have Kav payments, so they're passed over; with no other store, its page on F-Droid's site.
-    internal fun storeFor(answering: Collection<String>): String? = answering.firstOrNull { pkg -> RavPass.Store.entries.none { it.pkg == pkg } }
-
-    fun openStore(ctx: Context): Boolean {
-        val page = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + BuildConfig.PAY_PACKAGE))
-        val store = storeFor(runCatching {
-            @Suppress("DEPRECATION") ctx.packageManager.queryIntentActivities(page, 0).map { it.activityInfo.packageName }
-        }.getOrDefault(emptyList()))
-        fun go(i: Intent) = runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
-        return store != null && go(page.setPackage(store)) ||
-            go(Intent(Intent.ACTION_VIEW, Uri.parse("https://f-droid.org/packages/" + BuildConfig.PAY_PACKAGE + "/")))
-    }
 
     fun install(ctx: Context) {
         // One at a time: a second tap (the button fading out still takes one) doesn't start another.
