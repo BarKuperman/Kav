@@ -47,7 +47,9 @@ import uk.noammm.kav.data.Tickets
 internal object TicketView {
     fun supported(sdk: Int = Build.VERSION.SDK_INT) = sdk >= Build.VERSION_CODES.R
 
-    // A ticket for a ride on the trip page: its kind, its line where both are known, paid around the ride's time.
+    // A ticket for a ride on the trip page: its kind, its line where both are known, paid around the ride's time. A train
+    // entrance still open goes with every train ride, whenever it was paid: one entrance is all the trains until the exit,
+    // changes and a later train than planned included (callers only pass tickets not yet over).
     fun matches(t: Ticket, section: RavPass.Section, line: String?, dep: Long): Boolean {
         val kind = when (t.kind) {
             TicketScreens.Kind.BUS -> RavPass.Section.BUS
@@ -55,6 +57,7 @@ internal object TicketView {
             TicketScreens.Kind.LIGHT_RAIL -> RavPass.Section.LIGHT_RAIL
         }
         if (kind != section) return false
+        if (t.kind == TicketScreens.Kind.TRAIN_ENTRANCE) return true
         if (t.line != null && !line.isNullOrBlank() && t.line != line) return false
         return (t.paidAt ?: t.shownAt ?: t.readAt) in (dep - 60 * Ticket.MINUTE)..(dep + 60 * Ticket.MINUTE)
     }
