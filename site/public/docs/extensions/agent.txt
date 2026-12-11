@@ -363,7 +363,8 @@ val stations = kav.stops("""{"near": [32.08, 34.78], "mode": 2, "limit": 5}""")
 val buses = kav.vehicles("""{"line": "37"}""")            // or {"near": [lat, lon], "km": 1}, or both
 // [{"key", "plate": "12-345-67", "route", "line": "37", "to", "agency", "mode", "lat", "lon", "bearing", "speed", "at"}]
 val board = kav.departures("""{"stop": "il.mot/gtfs/stop/21345", "limit": 10}""")
-// [{"line": "37", "to": "...", "mode": 3, "platform": "", "at": 1795421100, "live": 1795421160, "cancelled": false}]
+// [{"line": "37", "to": "...", "mode": 3, "platform": "", "at": 1795421100, "live": 1795421160, "cancelled": false,
+//   "vehicle": {"key": "...", "lat": 32.07, "lon": 34.78, "bearing": 90, "speed": 23, "at": 1795421040}}]
 
 // Rides already over, into Kav's ride history; the same key again updates one, and "removed" takes one out.
 kav.addRides("""[{"key": "r1", "kind": "BUS", "line": "37", "from": "...", "to": "...", "at": 1795421100000, "riders": 1, "band": 15, "price": 600}]""")
@@ -379,7 +380,9 @@ kav.addRides("""[{"key": "r1", "removed": true}]""")
   when the vehicle last said where it was, `bearing` and `speed` are `-1` when it didn't say.
 - `departures` is the stop's board as Kav shows it now: the timetable's provider where Kav asks one, else the week on
   the phone, each with its live time where there is one. `at` is the timetable's time, `live` the live one or `null`,
-  both in seconds. `null` for a stop Kav doesn't know.
+  both in seconds. `vehicle` is the live vehicle Kav's board shows for that departure, or `null` with none: its `key`,
+  the same `vehicles` gives it, and, when it said where it was, `lat`, `lon`, `bearing`, `speed` and `at`, as
+  `vehicles` has them. `null` for a stop Kav doesn't know.
 - `addRides` takes `kind` `BUS`, `TRAIN` or `LIGHT_RAIL`, `at` in milliseconds, `band` the fare's reach in km and
   `price` in agorot, the same fields its ride history shows; Kav keeps each
   key as `"ext:<your id()>:<key>"`, as with tickets, so you never touch another's rides or the ones Kav read.
@@ -490,6 +493,7 @@ for the screen it was asked from, so `kavAction` on one of those works while tha
 | `report.send` | `report`'s args, with `"about"`, `"issue"`, `"line"` and `"words"` | "Fill in the ministry's form" at the end of a report. Never told who reports it: the rider's name, phone, ID and photos stay in Kav's form. Kav's own opens the form while that step is open. Needs `"api": 5`. | `ui/Report.kt:939` |
 | `place.pick` | `{"place": {"name", "detail", "lat", "lon", "type", "mode"}, "title"}` | A place chosen in Kav's place search (a result, a saved place, a recent one, a stop), for any end of a trip. `title` is the search's heading. Kav's own uses the place given, so `kavAction` can give another; while the search is open. Needs `"api": 5`. | `ui/Pickers.kt:223` |
 | `link.open` | `{"from", "to", "toName", "at", "shared"}` | A trip link Kav was opened with (`kav://trip`, a shared trip, a `geo:` place). Each place is `{"name", "lat", "lon"}`, or `null` when the link leaves it to the rider; `at` in seconds, 0 for now; `shared` for a whole trip someone shared. Kav's own opens it in the planner. Needs `"api": 5`. | `MainActivity.kt:1065` |
+| `link.shared` | `{"text", "links"}` | Text shared to Kav (Android's Share) with no link Kav opens itself: another app's link, say. `text` is what was shared, at most 8,000 characters; `links` every `http(s)` link in it, in order. Shared as Kav starts, Kav waits for its extensions to start before asking. Kav's own says there's no trip link in it. Needs `"api": 5`. | `MainActivity.kt` |
 
 The sort orders are `recommended`, `fastest`, `earliest_departure`, `earliest_arrival`, `least_transfers`,
 `least_walking`, `cheapest` and `lowest_co2` (when emissions are shown). Call the default `results.*` actions
@@ -595,7 +599,7 @@ when the part next shows.
 | `nav.wait.details` | `{"trip", "leg", "index", "option"}` | In a step's Wait for card, after how busy the line usually is, once for each line the rider can take there. `leg` is that line's ride, `index` its place in `trip.legs`, `option` the line's place among them (0 the planned one). Kav draws nothing here itself. Needs `"api": 5`: a Kav with API 4 has no such part, and `kav.part` throws there. | `ui/Navigate.kt:876` |
 | `nav.ride.details` | `{"trip", "leg", "index"}` | In a step's Ride card, after the line's row and above paying. `leg` is the ride the rider chose, `index` its place in `trip.legs`. Kav draws nothing here itself. Needs `"api": 5`: a Kav with API 4 has no such part, and `kav.part` throws there. | `ui/Navigate.kt:922` |
 | `nav.banner` | `{"trip", "step", "kind", "leg", "index", "shown"}` | Under navigation's row of step dots, as wide as the row. `step` is the step the trip is on (from zero) and `kind` its kind (as in [trip events](https://kavapp.link/docs/extensions/hooks#the-riders-trips-tripshistory-and-tripsfollow-api-5)); `leg` is that step's leg, for a wait or a ride the line the rider chose, and `index` its place in `trip.legs` (`null` and `-1` for a step with no leg of its own, as a walk, the start and the end); `shown` is the step whose card the rider swiped to (Kav 5.2). Made again as the trip moves on to another step, the rider picks another line or swipes to another card. Kav draws nothing here itself: each view sits on a glass card as wide as the row of dots, since it's over the map, and with no view navigation looks as it always did. Needs `"api": 5`: a Kav with API 4 has no such part, and `kav.part` throws there. | `ui/Navigate.kt:464` |
-| `ride.pay` | `{"trip", "leg", "index"}` | The pay row of a ride's card, on a trip's page, in navigation's cards and on Home's current trip card: "Pay for this ride" (or a station's) and what to do, under which Kav shows the ride's ticket instead once it has one (and then no part). `leg` is the ride, `index` its place in `trip.legs`. Replaced, your view sits in Kav's own rounded row and is all of it, so its taps are yours. Kav 5.1 and older have no such part, and `kav.part` throws there. | `ui/RavPass.kt:337` |
+| `ride.pay` | `{"trip", "leg", "index"}` | The pay row of a ride's card, on a trip's page, in navigation's cards and on Home's current trip card: "Pay for this ride" (or a station's) and what to do, under which Kav shows the ride's ticket instead once it has one (and then no part). `leg` is the ride, `index` its place in `trip.legs`. Replaced, your view sits in Kav's own rounded row and is all of it, so its taps are yours. On navigation's ride card a bus ride's own row is a pay button beside its line instead: your views before and after it sit under the line, in that rounded row, and a replacement takes the button's place too. Kav 5.1 and older have no such part, and `kav.part` throws there. | `ui/RavPass.kt:337` |
 | `share.targets` | `{"link"}` | The share sheet's row of targets. | `ui/ShareSheet.kt:588` |
 | `ticket.codes` | `ticket.header`'s, with `"code"` and `"codes"` | The ticket's codes and the line under them. `code` is the one shown, from zero. | `ui/TicketCard.kt:311` |
 | `pay.setup` | `{"page": "get" \| "allow" \| "reader" \| "done"}` | The paying setup popup's page. | `ui/PaySetup.kt:137` |
@@ -735,6 +739,13 @@ updates it. `kind` is `BUS`, `TRAIN` or `LIGHT_RAIL`; a train ticket with `needs
 bus's Pay asks about. Times are in milliseconds; `price` in agorot. Each code is a passenger's QR code, drawn by
 Kav. It ends at `validUntil`, and stays when your extension is switched off or removed. A ticket that isn't right
 (no key, another kind, `validUntil` not after `boughtAt`) throws.
+
+Two fields say which ride the ticket goes with, when you know them: `plate`, the number plate of the bus it was paid on
+(`"12-345-67"`, digits are what count), and `stop`, the stop it was boarded at (`"il.mot/gtfs/stop/21345"`). Riders never
+see them. A ride's card shows a ticket of its kind and line paid within an hour of the ride; with a `plate`, only on the
+ride whose live bus has that plate, where Kav knows it; else with a `stop`, only on rides boarded at that stop. So a
+second bus of the same line soon after, or the same line back from across the street, isn't shown your ticket. A plate
+or stop Kav can't read is left out.
 
 #### Hooks into Kav itself
 
@@ -945,7 +956,9 @@ public interface Kav {
 
     /** API 5. A stop's next departures, as its board in Kav shows them now. query: {"stop": "il.mot/gtfs/stop/<code>",
      *  "limit"} (20 by default, 100 at most). Answers a JSON array of {"line", "to", "mode", "platform", "at", "live",
-     *  "cancelled"}, times in seconds since 1970, live null for one with no live time; null when Kav doesn't know the
+     *  "cancelled", "vehicle"}, times in seconds since 1970, live null for one with no live time; vehicle the live
+     *  vehicle Kav's board shows for it, {"key", "lat", "lon", "bearing", "speed", "at"} (key as vehicles gives it, the
+     *  rest only when it said where it was), or null with none; null when Kav doesn't know the
      *  stop or its timetable hasn't loaded. It asks the network: never on the main thread, where it throws. */
     default String departures(String query) { return null; }
 
@@ -2202,6 +2215,10 @@ from extensions (Settings › Look, once a theme is installed, and Settings › 
 applies one at a time: applying one takes any other off, and "Kav" goes back to Kav's own look. Sources host themes
 as they host extensions, in the same bundle or a bundle of their own, and the community list takes them the same way.
 
+A theme whose `theme` sets only a `font` is a font pack. Kav lists font packs apart, under Font, and applies one at a
+time on top of whichever theme is applied: applying a theme leaves the font pack on, and the other way round, and
+"Open Sans" goes back to Kav's own font. Older Kav applies a font pack as any other theme.
+
 ```json
 {
   "format": 1, "kind": "theme", "minKav": 48, "api": 5,
@@ -2232,7 +2249,7 @@ without a setting simply happens while it is applied, and stops when another the
 | `accent` (in a look) | buttons, chosen chips, switches and links | the rider's own color |
 | `lineBadges` | bus line badges: `"kav"` (Kav's plate in the operator's color) or `"strip"` (a gray plate over a strip of it) | the rider's own choice |
 | `corners` | whole dp: `card` 0 to 32 (Kav's 22), `sheet` 0 to 40 (28), `tile` 0 to 24 (12), `badge` 0 to 16 (8), `control` 0 to 24 (Kav's are round at the ends: buttons, chips, segmented controls, switches, icon buttons, fields, and the buttons that float over the map) | Kav's own corner |
-| `font` | the path of a `.ttf` or `.otf` file in the theme's own folder, at most three folders deep (`"fonts/Sea.ttf"`), for all of Kav's text | Kav's own type |
+| `font` | the path of a `.ttf` or `.otf` file in the theme's own folder, at most three folders deep (`"fonts/Sea.ttf"`), for all of Kav's text | Kav's own font, Open Sans, or the font pack's |
 | `map` | for any of `dark`, `oled` and `light`: Kav's own map drawn in two colors, `ground` (the land) and `ink` (the town names), with every road, building and name in a shade between them, and `water` in its own color if you give one | that look's map stays Kav's |
 | `outline` | how cards and controls are edged: `"kav"` (Kav's own hairline round cards), `"line"` (one solid line), `"double"` (two thin lines round cards, one round controls), `"sketch"` (drawn by hand) or `"bevel"` (a raised edge lit from above, and a gloss on controls) | Kav's own |
 | `skin` | pictures Kav draws some of its parts with, each a PNG stretched by nine slices: see **Skins** below | Kav's own parts |
@@ -2301,8 +2318,8 @@ marks its own way with `kav.map()` ([native.md](https://kavapp.link/docs/extensi
 below 4.5:1, or `realtime`, `problem` or `critical` below 3:1, on `bg`, `surface` or `surfaceRaised`, where your
 theme sets both colors. Look at it in Kav, in each look you set, before you publish.
 
-Kav keeps its own look on its protected screens: Settings (with extension management, sources, safe mode and the
-themes list itself), its notices, the report form and navigation. So a theme shows once the rider leaves Settings.
+Kav keeps its own look on its notices and prompts and on the report form. Everywhere else, Settings and navigation
+included, shows the applied theme.
 
 An extension (no `kind`) may still bring a look with a `theme` contribution and the same `"theme"` field, as before.
 The rider chooses it with "Use this look" on its page. It is the same single choice as a theme: choosing it takes the
@@ -2583,6 +2600,12 @@ see those.
 Riders add it by typing `owner/repo`, `github.com/owner/repo` or any GitHub address in the repository, or with an
 add-source link (below).
 
+**A private repository.** Under Private repository, a rider gives a GitHub token that can read the repository's
+contents (a fine-grained token with Contents: read-only is enough). Kav keeps it on the phone, sealed by Android's
+keystore, and sends it to `api.github.com` only: for the latest release, and for its `.kavb` through the release
+asset's API address (`Accept: application/octet-stream`), never along GitHub's redirect to the file. An add-source
+link never carries a token. When the token runs out, the source's page has Replace the GitHub token.
+
 **Updates.** Kav's background check (about every six hours, while Kav is closed) and Check now ask GitHub for each
 source's latest release, with a conditional request, so an unchanged release costs nothing. When the bundle's SHA-256
 differs from the one in use, Kav reads the new bundle and puts it in place of the old one:
@@ -2799,7 +2822,7 @@ extensions, each with its own switch. A tap on an extension opens its page.
 | Show its tags on routes | הצגת התגיות שלו על מסלולים | `results.annotate` |
 | Required | חובה | under a walking model, a transfer rule or a filter that is on: "Without it, a search shows no routes" |
 | Use it as my Home screen | שימוש בו כמסך הבית שלי | `home.body`, with "Kav's Home shows if it fails" |
-| Use its look | שימוש במראה שלו | an extension's `theme` contribution, with "Settings keep Kav's own look" |
+| Use its look | שימוש במראה שלו | an extension's `theme` contribution |
 | Use this theme | שימוש בערכת הנושא | a theme (`"kind": "theme"`): its switch at the top of its page. Elsewhere each theme has Apply (החלה), and a tick once applied |
 | Theme, Themes | ערכת נושא, ערכות נושא | what Kav calls a theme package everywhere |
 | Kav's own look | המראה של Kav | the "Kav" row of the themes list, which takes every theme off |

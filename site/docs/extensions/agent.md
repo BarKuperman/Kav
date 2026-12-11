@@ -372,7 +372,8 @@ val stations = kav.stops("""{"near": [32.08, 34.78], "mode": 2, "limit": 5}""")
 val buses = kav.vehicles("""{"line": "37"}""")            // or {"near": [lat, lon], "km": 1}, or both
 // [{"key", "plate": "12-345-67", "route", "line": "37", "to", "agency", "mode", "lat", "lon", "bearing", "speed", "at"}]
 val board = kav.departures("""{"stop": "il.mot/gtfs/stop/21345", "limit": 10}""")
-// [{"line": "37", "to": "...", "mode": 3, "platform": "", "at": 1795421100, "live": 1795421160, "cancelled": false}]
+// [{"line": "37", "to": "...", "mode": 3, "platform": "", "at": 1795421100, "live": 1795421160, "cancelled": false,
+//   "vehicle": {"key": "...", "lat": 32.07, "lon": 34.78, "bearing": 90, "speed": 23, "at": 1795421040}}]
 
 // Rides already over, into Kav's ride history; the same key again updates one, and "removed" takes one out.
 kav.addRides("""[{"key": "r1", "kind": "BUS", "line": "37", "from": "...", "to": "...", "at": 1795421100000, "riders": 1, "band": 15, "price": 600}]""")
@@ -388,7 +389,9 @@ kav.addRides("""[{"key": "r1", "removed": true}]""")
   when the vehicle last said where it was, `bearing` and `speed` are `-1` when it didn't say.
 - `departures` is the stop's board as Kav shows it now: the timetable's provider where Kav asks one, else the week on
   the phone, each with its live time where there is one. `at` is the timetable's time, `live` the live one or `null`,
-  both in seconds. `null` for a stop Kav doesn't know.
+  both in seconds. `vehicle` is the live vehicle Kav's board shows for that departure, or `null` with none: its `key`,
+  the same `vehicles` gives it, and, when it said where it was, `lat`, `lon`, `bearing`, `speed` and `at`, as
+  `vehicles` has them. `null` for a stop Kav doesn't know.
 - `addRides` takes `kind` `BUS`, `TRAIN` or `LIGHT_RAIL`, `at` in milliseconds, `band` the fare's reach in km and
   `price` in agorot, the same fields its ride history shows; Kav keeps each
   key as `"ext:<your id()>:<key>"`, as with tickets, so you never touch another's rides or the ones Kav read.
@@ -499,6 +502,7 @@ for the screen it was asked from, so `kavAction` on one of those works while tha
 | `report.send` | `report`'s args, with `"about"`, `"issue"`, `"line"` and `"words"` | "Fill in the ministry's form" at the end of a report. Never told who reports it: the rider's name, phone, ID and photos stay in Kav's form. Kav's own opens the form while that step is open. Needs `"api": 5`. | `ui/Report.kt:939` |
 | `place.pick` | `{"place": {"name", "detail", "lat", "lon", "type", "mode"}, "title"}` | A place chosen in Kav's place search (a result, a saved place, a recent one, a stop), for any end of a trip. `title` is the search's heading. Kav's own uses the place given, so `kavAction` can give another; while the search is open. Needs `"api": 5`. | `ui/Pickers.kt:223` |
 | `link.open` | `{"from", "to", "toName", "at", "shared"}` | A trip link Kav was opened with (`kav://trip`, a shared trip, a `geo:` place). Each place is `{"name", "lat", "lon"}`, or `null` when the link leaves it to the rider; `at` in seconds, 0 for now; `shared` for a whole trip someone shared. Kav's own opens it in the planner. Needs `"api": 5`. | `MainActivity.kt:1065` |
+| `link.shared` | `{"text", "links"}` | Text shared to Kav (Android's Share) with no link Kav opens itself: another app's link, say. `text` is what was shared, at most 8,000 characters; `links` every `http(s)` link in it, in order. Shared as Kav starts, Kav waits for its extensions to start before asking. Kav's own says there's no trip link in it. Needs `"api": 5`. | `MainActivity.kt` |
 
 The sort orders are `recommended`, `fastest`, `earliest_departure`, `earliest_arrival`, `least_transfers`,
 `least_walking`, `cheapest` and `lowest_co2` (when emissions are shown). Call the default `results.*` actions
@@ -961,7 +965,9 @@ public interface Kav {
 
     /** API 5. A stop's next departures, as its board in Kav shows them now. query: {"stop": "il.mot/gtfs/stop/<code>",
      *  "limit"} (20 by default, 100 at most). Answers a JSON array of {"line", "to", "mode", "platform", "at", "live",
-     *  "cancelled"}, times in seconds since 1970, live null for one with no live time; null when Kav doesn't know the
+     *  "cancelled", "vehicle"}, times in seconds since 1970, live null for one with no live time; vehicle the live
+     *  vehicle Kav's board shows for it, {"key", "lat", "lon", "bearing", "speed", "at"} (key as vehicles gives it, the
+     *  rest only when it said where it was), or null with none; null when Kav doesn't know the
      *  stop or its timetable hasn't loaded. It asks the network: never on the main thread, where it throws. */
     default String departures(String query) { return null; }
 
@@ -2603,6 +2609,12 @@ see those.
 Riders add it by typing `owner/repo`, `github.com/owner/repo` or any GitHub address in the repository, or with an
 add-source link (below).
 
+**A private repository.** Under Private repository, a rider gives a GitHub token that can read the repository's
+contents (a fine-grained token with Contents: read-only is enough). Kav keeps it on the phone, sealed by Android's
+keystore, and sends it to `api.github.com` only: for the latest release, and for its `.kavb` through the release
+asset's API address (`Accept: application/octet-stream`), never along GitHub's redirect to the file. An add-source
+link never carries a token. When the token runs out, the source's page has Replace the GitHub token.
+
 **Updates.** Kav's background check (about every six hours, while Kav is closed) and Check now ask GitHub for each
 source's latest release, with a conditional request, so an unchanged release costs nothing. When the bundle's SHA-256
 differs from the one in use, Kav reads the new bundle and puts it in place of the old one:
@@ -2819,7 +2831,7 @@ extensions, each with its own switch. A tap on an extension opens its page.
 | Show its tags on routes | הצגת התגיות שלו על מסלולים | `results.annotate` |
 | Required | חובה | under a walking model, a transfer rule or a filter that is on: "Without it, a search shows no routes" |
 | Use it as my Home screen | שימוש בו כמסך הבית שלי | `home.body`, with "Kav's Home shows if it fails" |
-| Use its look | שימוש במראה שלו | an extension's `theme` contribution, with "Settings keep Kav's own look" |
+| Use its look | שימוש במראה שלו | an extension's `theme` contribution |
 | Use this theme | שימוש בערכת הנושא | a theme (`"kind": "theme"`): its switch at the top of its page. Elsewhere each theme has Apply (החלה), and a tick once applied |
 | Theme, Themes | ערכת נושא, ערכות נושא | what Kav calls a theme package everywhere |
 | Kav's own look | המראה של Kav | the "Kav" row of the themes list, which takes every theme off |
