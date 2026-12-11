@@ -246,6 +246,20 @@ internal fun tripArrival(
     return maxOf(planned, trip.arr + (boarding?.let { (ride, wait) -> waitedOn(ride, wait, r, now) } ?: 0L))
 }
 
+// When the trip gets there now, as the top bar shows it: from the bus ridden, else from the bus waited for next.
+internal fun liveArrival(
+    trip: Transit.Itinerary, steps: List<Step>, current: Int, r: Transit.Resolved, chosen: Map<Int, Int>,
+    fix: Fix?, now: Long,
+): Long {
+    val riding = (steps.getOrNull(current) as? Step.Ride)
+        ?.let { boardingChoice(it.ride, it.wait, chosen[it.legIndex] ?: 0).first }
+    // The ride walked to or waited for next, before any ride: its wait card's bus is the one taken.
+    val boarding = if (riding != null) null else steps.drop(current.coerceAtLeast(0))
+        .takeWhile { it !is Step.Ride }.firstOrNull { it is Step.Wait }
+        ?.let { it as Step.Wait; boardingChoice(it.ride, it.wait, chosen[it.legIndex] ?: 0) }
+    return tripArrival(trip, r, chosen, riding, fix, now, boarding)
+}
+
 // Waiting for a bus over a minute past its time with nothing saying it's still coming (its own live time at the stop,
 // as busGone() reads it), the wait card has left it for the next one it shows: how much later that one leaves than the
 // plan's (from now when none is known), else 0.
@@ -498,13 +512,7 @@ fun NavigateScreen(
                     KavIconButton(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, T("Back to home", "חזרה לבית"), onExit,
                         tint = K.text)
                     Column(Modifier.weight(1f)) {
-                        val riding = (steps.getOrNull(currentStep) as? Step.Ride)
-                            ?.let { boardingChoice(it.ride, it.wait, chosen[it.legIndex] ?: 0).first }
-                        // The ride walked to or waited for next, before any ride: its wait card's bus is the one taken.
-                        val boarding = if (riding != null) null else steps.drop(currentStep.coerceAtLeast(0))
-                            .takeWhile { it !is Step.Ride }.firstOrNull { it is Step.Wait }
-                            ?.let { it as Step.Wait; boardingChoice(it.ride, it.wait, chosen[it.legIndex] ?: 0) }
-                        val arrive = tripArrival(trip, r, chosen, riding, fix, now, boarding)
+                        val arrive = liveArrival(trip, steps, currentStep, r, chosen, fix, now)
                         Text(T("Trip", "נסיעה"), style = K.type.headline)
                         LiveText("${durMinutes(minsLeft(arrive - now).toInt())} · ${hm.format(Date(arrive * 1000))}",
                             style = K.type.subhead.tabular, maxLines = 1)
@@ -608,6 +616,7 @@ fun NavigateScreen(
                                     report = { model.openReport(it) },
                                     tripArgs = ::tripArgs,
                                     waitNote = if (failure != null) null else missed?.takeIf { it.step == page }?.line,
+                                    arrive = liveArrival(trip, steps, currentStep, r, chosen, fix, now),
                                 )
                             }
                         }
@@ -842,6 +851,8 @@ internal fun StepCard(
     navParts: Boolean = true,
     // A missed ride the plan goes on without: the wait card's line about it (missedKept).
     waitNote: String? = null,
+    // When the trip gets there now (liveArrival), for the Arrive card; 0 for the plan's time.
+    arrive: Long = 0,
 ) {
     when (step) {
         // The place is the card's first line: a Hebrew header can't end in "from" with its place on the line under it.
@@ -880,7 +891,7 @@ internal fun StepCard(
             // The place itself, as a stop's photo shows the stop: a favourite's icon, a place's photo from Google Maps.
             TripEndRow(rememberTripEnd(step.label, step.focus.lastOrNull())) {
                 Text(step.label, style = K.type.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                LiveText(hm.format(Date(step.time * 1000)), style = K.type.subhead.tabular)
+                LiveText(hm.format(Date((arrive.takeIf { it > 0 } ?: step.time) * 1000)), style = K.type.subhead.tabular)
             }
         }
 

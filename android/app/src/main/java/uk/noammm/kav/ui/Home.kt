@@ -469,7 +469,8 @@ private fun JourneyCard(model: KavModel, journey: ActiveJourney, onResume: () ->
                     // Paying for the ride as the trip's own page has it, an extension's ride.pay part too.
                     pay = Shown.payments,
                     tripArgs = { JSONObject().put("trip", uk.noammm.kav.ext.Slots.trip(journey.trip, journey.resolved)) },
-                    navParts = false)
+                    navParts = false,
+                    arrive = liveArrival(journey.trip, steps, current, journey.resolved, journey.chosen, model.fix, now))
             }
         }
         // The dots in the middle; back to the step on now, from another, at the end of the same row.
