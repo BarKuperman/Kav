@@ -300,6 +300,10 @@ internal data class Ticket(
     val price: Int? = null,
     // When it ends, for a ticket an extension sold (ExtTickets), which says so; null for one read from Rav-Pass.
     val endsAt: Long? = null,
+    // The bus it was paid on, by its number plate (digits only), and the stop it was boarded at, by its ministry code, when
+    // the extension that sold it knows them (ExtTickets): which ride's card it goes with (TicketView.matches). Never shown.
+    val plate: String? = null,
+    val stop: Int? = null,
 ) {
     // How long Kav keeps it. Rav-Pass shows no expiry, so by kind, from its shown time (else when it was read): a bus
     // ticket for 6 hours (longer than the longest intercity line); light rail for 3; a train entrance for 4 hours, or until
@@ -328,7 +332,7 @@ internal data class Ticket(
 
     fun json() = JSONObject().put("key", key).put("kind", kind.name).put("line", line).put("shown", shown).put("number", number)
         .put("paidAt", paidAt).put("readAt", readAt).put("shownAt", shownAt).put("expected", expected).put("returned", returned).put("from", from).put("to", to)
-        .put("band", band).put("windowFrom", windowFrom).put("price", price).put("endsAt", endsAt)
+        .put("band", band).put("windowFrom", windowFrom).put("price", price).put("endsAt", endsAt).put("plate", plate).put("stop", stop)
         .put("passengers", JSONArray(passengers.map { JSONObject().put("name", it.name).put("code", it.code).put("format", it.format) }))
 
     companion object {
@@ -349,7 +353,7 @@ internal data class Ticket(
                 o.getString("key"), TicketScreens.Kind.valueOf(o.getString("kind")), TicketScreens.clean(o.str("line")), o.str("shown"), o.str("number"),
                 passengers, o.long("paidAt"), o.getLong("readAt"), o.long("shownAt"), o.optInt("expected", passengers.size),
                 o.str("from"), o.str("to"), o.optBoolean("returned", false), o.long("band")?.toInt(), o.long("windowFrom"),
-                o.long("price")?.toInt(), o.long("endsAt"),
+                o.long("price")?.toInt(), o.long("endsAt"), o.str("plate"), o.long("stop")?.toInt(),
             )
         }.getOrNull()
 

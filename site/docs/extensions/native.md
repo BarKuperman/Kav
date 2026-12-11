@@ -717,6 +717,13 @@ bus's Pay asks about. Times are in milliseconds; `price` in agorot. Each code is
 Kav. It ends at `validUntil`, and stays when your extension is switched off or removed. A ticket that isn't right
 (no key, another kind, `validUntil` not after `boughtAt`) throws.
 
+Two fields say which ride the ticket goes with, when you know them: `plate`, the number plate of the bus it was paid on
+(`"12-345-67"`, digits are what count), and `stop`, the stop it was boarded at (`"il.mot/gtfs/stop/21345"`). Riders never
+see them. A ride's card shows a ticket of its kind and line paid within an hour of the ride; with a `plate`, only on the
+ride whose live bus has that plate, where Kav knows it; else with a `stop`, only on rides boarded at that stop. So a
+second bus of the same line soon after, or the same line back from across the street, isn't shown your ticket. A plate
+or stop Kav can't read is left out.
+
 ### Hooks into Kav itself
 
 List each function you hook in the manifest, and hook it by that name:

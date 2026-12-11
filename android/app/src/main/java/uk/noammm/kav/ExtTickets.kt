@@ -18,7 +18,9 @@ internal object ExtTickets {
     fun mine(t: Ticket) = t.key.startsWith(PREFIX)
 
     // The ticket from its JSON ({"key", "kind", "line", "from", "to", "boughtAt", "validUntil", "riders", "price",
-    // "number", "codes", "needsExit"}), as Kav keeps it: a passenger for each code, drawn as a QR code.
+    // "number", "codes", "needsExit", "plate", "stop"}), as Kav keeps it: a passenger for each code, drawn as a QR code.
+    // plate (the bus's number plate) and stop (the boarding stop, "il.mot/gtfs/stop/<code>") are optional: what a plate or
+    // a stop that can't be read gives is none.
     fun ticket(identity: String, o: JSONObject, now: Long): Ticket {
         fun text(k: String) = o.optString(k).trim().takeIf { o.has(k) && !o.isNull(k) && it.isNotEmpty() }?.take(200)
         val id = text("key") ?: throw IllegalArgumentException("a ticket needs a key")
@@ -36,11 +38,14 @@ internal object ExtTickets {
         val codes = o.optJSONArray("codes")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { c -> c.isNotEmpty() } } }.orEmpty()
             .distinct().take(20)
         val riders = maxOf(1, o.optInt("riders", 1), codes.size)
+        val plate = text("plate")?.filter(Char::isDigit)?.takeIf { it.length in 5..8 }
+        val stop = text("stop")?.removePrefix("il.mot/gtfs/stop/")?.toIntOrNull()?.takeIf { it > 0 }
         return Ticket(
             key = key(identity, id), kind = kind, line = text("line"), shown = null, number = text("number"),
             passengers = codes.map { Passenger(null, it, "QR_CODE") }, paidAt = bought, readAt = now, shownAt = bought,
             expected = riders, from = text("from"), to = text("to"),
             price = if (o.has("price") && !o.isNull("price")) o.optInt("price").takeIf { it >= 0 } else null, endsAt = until,
+            plate = plate, stop = stop,
         )
     }
 

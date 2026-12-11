@@ -49,8 +49,12 @@ internal object TicketView {
 
     // A ticket for a ride on the trip page: its kind, its line where both are known, paid around the ride's time. A train
     // entrance still open goes with every train ride, whenever it was paid: one entrance is all the trains until the exit,
-    // changes and a later train than planned included (callers only pass tickets not yet over).
-    fun matches(t: Ticket, section: RavPass.Section, line: String?, dep: Long): Boolean {
+    // changes and a later train than planned included (callers only pass tickets not yet over). Where the ticket says the
+    // bus it was paid on and Kav knows the ride's bus (its live vehicle), the same plate; else, where both know the
+    // boarding stop, the same stop. So a second bus of the same line soon after, or the same line back from the other side
+    // of the street, isn't shown the first bus's ticket. plate: the ride's bus, as KavLive.plateOf writes it; stop: its
+    // boarding stop's ministry code.
+    fun matches(t: Ticket, section: RavPass.Section, line: String?, dep: Long, plate: String? = null, stop: Int? = null): Boolean {
         val kind = when (t.kind) {
             TicketScreens.Kind.BUS -> RavPass.Section.BUS
             TicketScreens.Kind.TRAIN_ENTRANCE, TicketScreens.Kind.TRAIN_EXIT -> RavPass.Section.TRAIN
@@ -59,6 +63,9 @@ internal object TicketView {
         if (kind != section) return false
         if (t.kind == TicketScreens.Kind.TRAIN_ENTRANCE) return true
         if (t.line != null && !line.isNullOrBlank() && t.line != line) return false
+        val ridePlate = plate?.filter(Char::isDigit)?.ifEmpty { null }
+        if (t.plate != null && ridePlate != null) { if (t.plate != ridePlate) return false }
+        else if (t.stop != null && stop != null && t.stop != stop) return false
         return (t.paidAt ?: t.shownAt ?: t.readAt) in (dep - 60 * Ticket.MINUTE)..(dep + 60 * Ticket.MINUTE)
     }
 
@@ -505,8 +512,9 @@ private fun Code(content: String, format: String, modifier: Modifier = Modifier)
 // the card the rider rides the train with (navigation's ride card): a train entrance still open shows its exit ticket there
 // instead, since that's what's left to do on it; the entrance itself stays a tap away in the top bar.
 @Composable
-internal fun RideTicketRow(section: RavPass.Section, line: String?, depMs: Long, exit: Boolean = false): Boolean {
-    val t = rideTicket(section, line, depMs) ?: return false
+internal fun RideTicketRow(section: RavPass.Section, line: String?, depMs: Long, exit: Boolean = false, plate: String? = null,
+    stop: Int? = null): Boolean {
+    val t = rideTicket(section, line, depMs, plate, stop) ?: return false
     if (exit && t.kind == TicketScreens.Kind.TRAIN_ENTRANCE) {
         val ctx = LocalContext.current
         ExitTicketRow(t, inset = K.gap3) { RavPass.open(ctx, RavPass.Section.TRAIN) }
@@ -535,11 +543,19 @@ private fun ExitTicketRow(t: Ticket, inset: androidx.compose.ui.unit.Dp, onClick
     }
 }
 
+// A ride's own bus as a ticket is matched to it: the number plate of its live vehicle, when Kav has one, and its boarding
+// stop's ministry code.
+internal fun ridePlate(ride: uk.noammm.kav.data.Transit.Leg, r: uk.noammm.kav.data.Transit.Resolved): String? =
+    r.arrival(ride)?.vehicleId?.let(uk.noammm.kav.data.KavLive::plateOf)
+
+internal fun rideStop(ride: uk.noammm.kav.data.Transit.Leg, r: uk.noammm.kav.data.Transit.Resolved): Int? =
+    r.stop(ride.fromStop)?.ministryCode()
+
 // The ticket Kav has for a ride, the latest read: null where there is none, or none can be read on this phone.
 @Composable
-internal fun rideTicket(section: RavPass.Section, line: String?, depMs: Long): Ticket? =
+internal fun rideTicket(section: RavPass.Section, line: String?, depMs: Long, plate: String? = null, stop: Int? = null): Ticket? =
     if (!TicketView.supported()) null
-    else liveTickets().filter { TicketView.matches(it, section, line, depMs) }.maxByOrNull { it.readAt }
+    else liveTickets().filter { TicketView.matches(it, section, line, depMs, plate, stop) }.maxByOrNull { it.readAt }
 
 // Home's tickets, as the old ones were: rows inside the Pay card, under its own row.
 @Composable
