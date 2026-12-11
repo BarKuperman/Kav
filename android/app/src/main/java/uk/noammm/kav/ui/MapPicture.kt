@@ -194,7 +194,7 @@ internal fun HomeLiveMap(model: KavModel, padding: PaddingValues, modifier: Modi
 @Composable
 private fun HomeTripMap(model: KavModel, journey: ActiveJourney, heading: Float?, padding: PaddingValues, onDrawn: () -> Unit,
     onFailing: (Boolean) -> Unit) {
-    val steps = remember(journey.trip, journey.fromLabel, journey.toLabel) { buildSteps(journey.trip, journey.fromLabel, journey.toLabel) }
+    val steps = remember(journey.trip, journey.fromLabel, journey.toLabel, journey.cut) { journey.steps() }
     val current = model.journeyStep.coerceIn(0, steps.lastIndex)
     val step = steps.getOrNull(current)
     var now by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }

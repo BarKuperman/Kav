@@ -59,6 +59,8 @@ import java.util.Date
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import uk.noammm.kav.ui.cutTrip
+import uk.noammm.kav.ui.steps
 
 internal data class Glyph(val mode: Mode?, val here: Boolean = false)
 
@@ -127,11 +129,11 @@ private fun along(run: Run, live: Fix?, now: Long): Double {
 // the plan and the live times it has. Extensions are told it too (TripEvents).
 internal fun journeyArrival(journey: ActiveJourney, steps: List<Step>, step: Int, fix: Fix?, now: Long): Long {
     val riding = (steps.getOrNull(step) as? Step.Ride)?.let { boardingChoice(it.ride, it.wait, journey.chosen[it.legIndex] ?: 0).first }
-    return tripArrival(journey.trip, journey.resolved, journey.chosen, riding, fix?.takeIf { it.isFresh(now) }, now)
+    return tripArrival(journey.cutTrip(), journey.resolved, journey.chosen, riding, fix?.takeIf { it.isFresh(now) }, now)
 }
 
 internal fun tripNotice(journey: ActiveJourney, current: Int, fix: Fix?, now: Long, accent: Int): TripNotice? {
-    val steps = buildSteps(journey.trip, journey.fromLabel, journey.toLabel)
+    val steps = journey.steps()
     if (steps.isEmpty()) return null
     val index = current.coerceIn(0, steps.lastIndex)
     val r = journey.resolved
@@ -403,7 +405,7 @@ internal fun waitedDeparture(ride: Transit.Leg, wait: Transit.Leg?, r: Transit.R
 // one step, and stay.
 internal fun alertStillDue(key: String, journey: ActiveJourney, current: Int, now: Long): Boolean {
     val leg = key.substringAfter('-').toIntOrNull()
-    val steps = buildSteps(journey.trip, journey.fromLabel, journey.toLabel)
+    val steps = journey.steps()
     val step = steps.getOrNull(current.coerceIn(0, maxOf(steps.lastIndex, 0)))
     fun waiting() = step is Step.Wait && step.legIndex == leg && run {
         val (ride, wait) = boardingChoice(step.ride, step.wait, journey.chosen[step.legIndex] ?: 0)
@@ -430,7 +432,7 @@ private const val LAST_STRETCH_S = 90.0
 private const val TRAFFIC_AHEAD_S = 30 * 60L
 
 internal fun tripAlert(journey: ActiveJourney, current: Int, fix: Fix?, now: Long): TripAlert? {
-    val steps = buildSteps(journey.trip, journey.fromLabel, journey.toLabel)
+    val steps = journey.steps()
     if (steps.isEmpty()) return null
     val r = journey.resolved
     return when (val step = steps[current.coerceIn(0, steps.lastIndex)]) {

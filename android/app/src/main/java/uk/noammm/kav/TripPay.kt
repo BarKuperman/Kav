@@ -13,6 +13,7 @@ import uk.noammm.kav.ui.boardingChoice
 import uk.noammm.kav.ui.buildSteps
 import uk.noammm.kav.ui.isRail
 import uk.noammm.kav.ui.modeOf
+import uk.noammm.kav.ui.steps
 
 // Paying on the trip's notification: "Pay" for the ride being waited for (a train or light rail also on the walk to its
 // station, paid at the gates), and for a bus once aboard, where its code is scanned; "Show ticket" once Kav has read that
@@ -21,7 +22,7 @@ internal data class TripPay(val section: RavPass.Section, val ride: PayFor, val 
 
 // fix: where the rider is, so aboard a bus its ticket goes by the bus they're on (ridePlate).
 internal fun tripPay(journey: ActiveJourney, current: Int, kept: List<Ticket>, nowMs: Long, fix: uk.noammm.kav.ui.Fix? = null): TripPay? {
-    val steps = buildSteps(journey.trip, journey.fromLabel, journey.toLabel)
+    val steps = journey.steps()
     if (steps.isEmpty()) return null
     val r = journey.resolved
     fun pick(ride: Transit.Leg, wait: Transit.Leg?, leg: Int) = boardingChoice(ride, wait, journey.chosen[leg] ?: 0).first
@@ -48,7 +49,7 @@ internal fun tripPay(journey: ActiveJourney, current: Int, kept: List<Ticket>, n
 // The get-off alert of a train ride, with a train entrance still open in Kav: "Exit ticket", which opens Rav-Pass's
 // train section, where an open entrance shows its "I'm off the train".
 internal fun exitTicketDue(journey: ActiveJourney, current: Int, kept: List<Ticket>, nowMs: Long): Boolean {
-    val steps = buildSteps(journey.trip, journey.fromLabel, journey.toLabel)
+    val steps = journey.steps()
     val s = steps.getOrNull(current.coerceIn(0, steps.lastIndex.coerceAtLeast(0))) as? Step.Ride ?: return false
     val ride = boardingChoice(s.ride, s.wait, journey.chosen[s.legIndex] ?: 0).first
     return RavPass.section(ride, journey.resolved) == RavPass.Section.TRAIN && TicketTimes.openEntrance(kept, nowMs) != null
@@ -60,7 +61,7 @@ internal fun exitTicketDue(journey: ActiveJourney, current: Int, kept: List<Tick
 internal fun transferAlert(journey: ActiveJourney, current: Int, kept: List<Ticket>, nowMs: Long): TripAlert? {
     val ends = TicketTimes.transferTicket(kept, journey.trip.dep * 1000, nowMs)?.validUntil ?: return null
     if (!TicketTimes.transferEndsSoon(ends, nowMs)) return null
-    val steps = buildSteps(journey.trip, journey.fromLabel, journey.toLabel)
+    val steps = journey.steps()
     if (steps.isEmpty()) return null
     val at = current.coerceIn(0, steps.lastIndex)
     val r = journey.resolved

@@ -96,6 +96,8 @@ import uk.noammm.kav.data.AutoUpdate
 import uk.noammm.kav.ui.*
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import uk.noammm.kav.ui.cutTrip
+import uk.noammm.kav.ui.steps
 
 enum class Tab {
     // Ext: the one extension page the rider pinned as a tab (ExtShown.tab), in the bar only while there is one.
@@ -546,12 +548,17 @@ class MainActivity : ComponentActivity() {
 
 fun noTripLink() = T("There's no trip link in what was shared.", "אין קישור לנסיעה במה ששותף.")
 
+// A destination changed on the way ("Change destination to here" on the ride's stop list): the trip ends at this
+// stop of this leg, the ride's stops after it and the legs after it dropped (ui/Navigate.kt's cutTrip).
+data class DestCut(val leg: Int, val stop: Int)
+
 data class ActiveJourney(
     val trip: Transit.Itinerary,
     val resolved: Transit.Resolved,
     val fromLabel: String,
     val toLabel: String,
     val chosen: Map<Int, Int> = emptyMap(),
+    val cut: DestCut? = null,
     // The rider began the trip where it starts: leaving that spot early starts it. A trip from elsewhere waits for its time.
     val fromHere: Boolean = true,
     // The stops on the way it was planned through (a search with "Add a stop"), so it's planned through them again.
@@ -1183,7 +1190,7 @@ private fun Shell(model: KavModel) {
     LaunchedEffect(model) {
         withContext(Dispatchers.IO) { JourneyFile.load(ctx) }?.let { (journey, step) ->
             if (model.activeJourney == null) {
-                val last = buildSteps(journey.trip, journey.fromLabel, journey.toLabel).size - 1
+                val last = journey.steps().size - 1
                 model.journeyStep = step.coerceIn(0, last.coerceAtLeast(0))
                 model.activeJourney = journey
             }
@@ -1202,23 +1209,23 @@ private fun Shell(model: KavModel) {
     LaunchedEffect(model) {
         var was: uk.noammm.kav.ext.TripEvents.Seen? = null
         var wasJourney: ActiveJourney? = null
-        var steps: Pair<Transit.Itinerary, List<uk.noammm.kav.ui.Step>>? = null
+        var steps: Triple<Transit.Itinerary, DestCut?, List<uk.noammm.kav.ui.Step>>? = null
         snapshotFlow { Triple(model.activeJourney, model.journeyStep, model.journeyShown) }.collect { (journey, step, shown) ->
             val now = journey?.let { j ->
-                val s = steps?.takeIf { it.first === j.trip }?.second
-                    ?: buildSteps(j.trip, j.fromLabel, j.toLabel).also { steps = j.trip to it }
+                val s = steps?.takeIf { it.first === j.trip && it.second == j.cut }?.third
+                    ?: j.steps().also { steps = Triple(j.trip, j.cut, it) }
                 uk.noammm.kav.ext.TripEvents.Seen(j.trip, step, s.lastIndex, shown)
             }
             val events = uk.noammm.kav.ext.TripEvents.changes(was, now)
             val before = was; val ended = wasJourney
             was = now; wasJourney = journey
             if (events.isEmpty() || !uk.noammm.kav.ext.Native.listensToTrips()) return@collect
-            val stepsNow = steps?.second.orEmpty()
+            val stepsNow = steps?.third.orEmpty()
             val fix = model.fix
             withContext(Dispatchers.Default) {
                 for (e in events) runCatching {
                     val json = if (e == "end" && ended != null && before != null)
-                        uk.noammm.kav.ext.TripEvents.json(e, ended, before.step, buildSteps(ended.trip, ended.fromLabel, ended.toLabel),
+                        uk.noammm.kav.ext.TripEvents.json(e, ended, before.step, ended.steps(),
                             uk.noammm.kav.ext.TripEvents.reason(before), before.shown, fix)
                     else if (journey != null) uk.noammm.kav.ext.TripEvents.json(e, journey, step, stepsNow, shown = shown, fix = fix)
                     else null
@@ -1360,10 +1367,11 @@ private fun Shell(model: KavModel) {
     }
     LaunchedEffect(model.activeJourney?.trip) {
         val journey = model.activeJourney ?: return@LaunchedEffect
-        val steps = buildSteps(journey.trip, journey.fromLabel, journey.toLabel)
         var arrivedAt = 0L
         while (true) {
             val current = model.activeJourney?.takeIf { it.trip === journey.trip } ?: break
+            // Read with the journey each pass: a destination changed on the way (ActiveJourney.cut) shortens these.
+            val steps = current.steps()
             val now = System.currentTimeMillis() / 1000
             val next = journeyProgress(
                 steps, model.journeyStep, current.resolved, current.chosen,
@@ -1371,7 +1379,7 @@ private fun Shell(model: KavModel) {
                 current.fromHere,
             )
             // There: the trip shows it's arrived, and ends a little later, as its End trip would.
-            if (arrivedAtEnd(steps, next, current.resolved, current.chosen, now, model.stepFix, current.trip.arr)) {
+            if (arrivedAtEnd(steps, next, current.resolved, current.chosen, now, model.stepFix, current.cutTrip().arr)) {
                 model.journeyStep = steps.lastIndex
                 if (arrivedAt == 0L) arrivedAt = now
                 else if (now - arrivedAt >= ARRIVED_END_S) { model.activeJourney = null; break }

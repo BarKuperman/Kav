@@ -321,7 +321,7 @@ private fun rememberRideNow(model: KavModel, net: Net): RideNow? {
         // Set only once worked out, so the row doesn't blink out each time Kav refreshes the trip's live times.
         val j = journey ?: run { value = null; return@produceState }
         value = withContext(Dispatchers.Default) {
-            val s = buildSteps(j.trip, j.fromLabel, j.toLabel).getOrNull(step) as? Step.Ride ?: return@withContext null
+            val s = j.steps().getOrNull(step) as? Step.Ride ?: return@withContext null
             // The line the rider chose at the stop, when another than the planned one came first.
             val ride = boardingChoice(s.ride, s.wait, j.chosen[s.legIndex] ?: 0).first
             rideRoute(net, j.resolved, ride)

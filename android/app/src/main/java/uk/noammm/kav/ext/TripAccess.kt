@@ -10,6 +10,7 @@ import uk.noammm.kav.ui.Fix
 import uk.noammm.kav.ui.Step
 import uk.noammm.kav.ui.isFresh
 import java.io.File
+import uk.noammm.kav.ui.steps
 
 // The rider's trips, for an extension only once the rider allows it, each on the extension's page and off until then:
 // "trips.history", the trips Kav's Recent trips list has (Kav.trips), and "trips.follow", the trip the rider follows as
@@ -135,7 +136,7 @@ object TripEvents {
     // that event.
     fun arrival(j: ActiveJourney, step: Int, fix: Fix?) {
         if (!Native.listensToTrips()) return
-        val steps = uk.noammm.kav.ui.buildSteps(j.trip, j.fromLabel, j.toLabel)
+        val steps = j.steps()
         val now = System.currentTimeMillis() / 1000
         val eta = journeyArrival(j, steps, step, fix, now)
         val alight = alightAt(steps.getOrNull(step), j, fix, now)
@@ -199,7 +200,7 @@ object TripEvents {
     // A listener set while a trip is under way: told it at once, as its start.
     fun catchUp(identity: String) {
         val (j, step) = uk.noammm.kav.TripBridge.journey?.invoke() ?: return
-        val steps = uk.noammm.kav.ui.buildSteps(j.trip, j.fromLabel, j.toLabel)
+        val steps = j.steps()
         val shown = uk.noammm.kav.TripBridge.shown?.invoke() ?: -1
         val fix = uk.noammm.kav.TripBridge.fixNow?.invoke()
         Native.tripEvent(json("start", j, step, steps, shown = shown, fix = fix).toString(), only = identity)

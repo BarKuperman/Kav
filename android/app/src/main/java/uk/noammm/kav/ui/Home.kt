@@ -425,8 +425,8 @@ private fun JourneyCard(model: KavModel, journey: ActiveJourney, onResume: () ->
             kotlinx.coroutines.delay(15_000)
         }
     }
-    val steps = remember(journey.trip, journey.fromLabel, journey.toLabel) {
-        buildSteps(journey.trip, journey.fromLabel, journey.toLabel)
+    val steps = remember(journey.trip, journey.fromLabel, journey.toLabel, journey.cut) {
+        journey.steps()
     }
     val current = model.journeyStep.coerceIn(0, steps.lastIndex)
     val pager = rememberPagerState(initialPage = current) { steps.size }
@@ -470,7 +470,7 @@ private fun JourneyCard(model: KavModel, journey: ActiveJourney, onResume: () ->
                     pay = Shown.payments,
                     tripArgs = { JSONObject().put("trip", uk.noammm.kav.ext.Slots.trip(journey.trip, journey.resolved)) },
                     navParts = false,
-                    arrive = liveArrival(journey.trip, steps, current, journey.resolved, journey.chosen, model.fix, now))
+                    arrive = liveArrival(journey.cutTrip(), steps, current, journey.resolved, journey.chosen, model.fix, now))
             }
         }
         // The dots in the middle; back to the step on now, from another, at the end of the same row.

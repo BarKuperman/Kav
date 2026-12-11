@@ -436,7 +436,7 @@ internal fun replanWords(f: Failure): ReplanWords = if (f.next > 0) ReplanWords(
 
 // The trip alert for a plan that stopped working, once per failure; the app's card has the new route.
 internal fun replanAlert(journey: ActiveJourney, current: Int, fix: Fix?, now: Long, gone: Long = 0L): TripAlert? {
-    val steps = buildSteps(journey.trip, journey.fromLabel, journey.toLabel)
+    val steps = journey.steps()
     val f = planFailure(steps, current, journey.trip, journey.resolved, journey.chosen, fix, now, gone) ?: return null
     val title = failureTitle(f, journey.resolved)
     return TripAlert("replan-${f.key}", title, replanWords(f).alert, title)
@@ -460,11 +460,14 @@ internal fun missedChangeNext(step: Step.Ride, r: Transit.Resolved, now: Long, a
 // the planner's first route, after the legs it keeps; and the step the trip is on then. Null when no planner answers or
 // none is found. Network: call it off the main thread.
 internal fun replanned(journey: ActiveJourney, from: ReplanFrom, routeTypes: List<Int>, current: Int): Pair<ActiveJourney, Int>? {
-    val trip = journey.trip
+    // The trip as it is followed, with a destination changed on the way: a new route goes where it ends now, and its
+    // stops on the way are the ones left before there.
+    val trip = journey.cutTrip()
     val end = trip.legs.lastOrNull { it.shape.isNotEmpty() }?.shape?.lastOrNull() ?: return null
     // Its own planner, never another one: an extension's trip isn't sent to Kav's server, nor Kav's to an extension.
     val planner = KavPlan.replanAt(trip) ?: return null
-    val stopovers = journey.stopovers.drop(trip.legs.take(from.done).count { it.visit != null })
+    val visitsDone = trip.legs.take(from.done).count { it.visit != null }
+    val stopovers = journey.stopovers.drop(visitsDone).take((trip.legs.count { it.visit != null } - visitsDone).coerceAtLeast(0))
     val planned = KavPlan.plan(from.at, end, from.time * 1000, Transit.TIME_DEPARTURE, routeTypes, false, stopovers, planner)
     val now = System.currentTimeMillis() / 1000
     // On Kav's own planner, an extension that adds routes (ext/KavPlans.kt) may give the new route: theirs come first.
@@ -496,7 +499,8 @@ internal fun replanned(journey: ActiveJourney, from: ReplanFrom, routeTypes: Lis
 internal fun switched(
     journey: ActiveJourney, from: ReplanFrom, route: Transit.Itinerary, b: Transit.Resolved, stopovers: List<Transit.Place>,
 ): ActiveJourney {
-    val trip = journey.trip
+    // The legs kept are the trip's as followed: a ride whose destination was changed on the way stays ending there.
+    val trip = journey.cutTrip()
     val a = journey.resolved
     val legs = trip.legs.take(from.keep) + route.legs
     val joined = Transit.Itinerary(trip.guid, trip.group, legs, trip.dep, route.arr, tags = route.tags, sectionId = trip.sectionId,
@@ -507,7 +511,11 @@ internal fun switched(
             a.shapes + b.shapes, a.pollSecs, a.patterns + b.patterns, a.delays + b.delays),
         chosen = journey.chosen.filterKeys { it < from.keep },
         stopovers = stopovers,
-        before = journey.before + trip,
+        // The trip as it was kept opens the journey it became (DirectionsOnline), so its own self, not the shortened
+        // copy the new route was planned from.
+        before = journey.before + journey.trip,
+        // The joined trip ends where the change made it end: no change left to apply.
+        cut = null,
     )
 }
 

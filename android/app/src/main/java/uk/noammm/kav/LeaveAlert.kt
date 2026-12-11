@@ -11,6 +11,7 @@ import uk.noammm.kav.ui.isFresh
 import uk.noammm.kav.ui.leavePlan
 import uk.noammm.kav.ui.metres
 import java.util.Date
+import uk.noammm.kav.ui.steps
 
 // Whether it is time to set off: the bus can still be made (the time left to its stop less the walk is not below
 // nothing) and the margin is down to what was left for it. Once the bus can't be made it stays quiet: the plan has
@@ -22,7 +23,7 @@ internal fun leaveAlert(journey: ActiveJourney, current: Int, fix: Fix?, now: Lo
     val p = leavePlan(journey.trip) ?: return null
     val key = "leave-${p.legIndex}"
     if (key in fired) return null
-    val steps = buildSteps(journey.trip, journey.fromLabel, journey.toLabel)
+    val steps = journey.steps()
     val step = steps.getOrNull(current) ?: return null
     val walking = step as? Step.Walk
     if (step !is Step.Start && (walking == null || walking.toLeg != p.legIndex)) return null
@@ -51,7 +52,7 @@ internal fun leaveAlert(journey: ActiveJourney, current: Int, fix: Fix?, now: Lo
 // the bus hasn't left. Past that the alert is taken down, as a replan alert is once the route is switched.
 internal fun leaveStillDue(journey: ActiveJourney, current: Int, now: Long): Boolean {
     val p = leavePlan(journey.trip) ?: return false
-    val step = buildSteps(journey.trip, journey.fromLabel, journey.toLabel).getOrNull(current) ?: return false
+    val step = journey.steps().getOrNull(current) ?: return false
     if (step !is Step.Start && !(step is Step.Walk && step.toLeg == p.legIndex)) return false
     return boardsAt(p, journey.resolved, journey.chosen) > now
 }

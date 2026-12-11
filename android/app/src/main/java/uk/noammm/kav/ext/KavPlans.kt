@@ -5,6 +5,7 @@ import org.json.JSONObject
 import uk.noammm.kav.data.KavPlan
 import uk.noammm.kav.data.PlanSettings
 import uk.noammm.kav.data.Transit
+import uk.noammm.kav.ui.steps
 
 // Kav's own planner for an extension (Kav.plan), and its routes put first in Kav's own results (the hook "results.add").
 //
@@ -182,7 +183,7 @@ object KavPlans {
         if (trip.dep != dep || trip.arr != arr) return null
         val ride = trip.legs.getOrNull(after)?.takeIf { it.kind == Transit.LegKind.RIDE } ?: return null
         if (k.route.legs.none { it.kind == Transit.LegKind.RIDE }) return null
-        val steps = uk.noammm.kav.ui.buildSteps(trip, journey.fromLabel, journey.toLabel)
+        val steps = journey.steps()
         // Past that ride already (on a walk or ride after it, or there): the rider isn't where the route starts.
         fun leg(s: uk.noammm.kav.ui.Step): Int = when (s) {
             is uk.noammm.kav.ui.Step.Walk -> if (!s.legs.isEmpty()) s.legs.first else trip.legs.indexOf(s.leg)
