@@ -45,6 +45,9 @@ object ExtNative {
     var ready by mutableIntStateOf(0)
         private set
 
+    // Initialize this state before the worker can create it during the first composition.
+    internal fun prepare() { ready }
+
     fun started() { android.os.Handler(android.os.Looper.getMainLooper()).post { ready++ } }
 
     private class Look(private val identity: String) : KavUi {
