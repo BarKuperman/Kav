@@ -24,7 +24,7 @@ object Actions {
         "trip.track", "nav.step", "nav.board.select", "nav.replan", "nav.replan.keep", "nav.plan", "nav.exit", "share.send",
         "pay.mode", "pay.offer.hide", "pay.place.open", "pay.history.clear", "ticket.ravpass.open",
         "live.vehicle.open", "live.stop.open", "stop.alerts.open", "line.alerts.save", "line.getoff", "report.send",
-        "place.pick", "link.open",
+        "place.pick", "link.open", "link.shared",
     )
 
     const val CAPABILITY = "action."

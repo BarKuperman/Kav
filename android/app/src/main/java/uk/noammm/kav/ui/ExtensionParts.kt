@@ -540,6 +540,7 @@ private fun actionWords(name: String) = when (name) {
     "report.send" -> T("sending reports", "שליחת דיווחים")
     "place.pick" -> T("choosing places", "בחירת מקומות")
     "link.open" -> T("opening trip links", "פתיחת קישורים לנסיעות")
+    "link.shared" -> T("opening other apps' links shared to Kav", "פתיחת קישורים של אפליקציות אחרות ששותפו ל-Kav")
     else -> T.ltr(name)
 }
 

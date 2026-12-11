@@ -117,6 +117,9 @@ internal fun kavActions(model: KavModel) {
         a.optJSONArray("alerts")?.let { j -> model.saveAlertsOwn(ctx, (0 until j.length()).mapNotNull { j.optJSONObject(it)?.let(uk.noammm.kav.data.LineAlert::of) }) }
     }
     Actions.own("link.open") { _, _ -> uk.noammm.kav.LinkAsked.plan?.let(model::openLinkOwn) }
+    Actions.own("link.shared") { ctx, _ ->
+        if (uk.noammm.kav.PendingShared.offered != null) android.widget.Toast.makeText(ctx, uk.noammm.kav.noTripLink(), android.widget.Toast.LENGTH_LONG).show()
+    }
     Actions.own("tab.open") { _, a -> uk.noammm.kav.Tab.entries.firstOrNull { it.name.equals(a.optString("tab"), true) }?.let { model.openTab(it) } }
     Actions.own("pay") { ctx, a ->
         val s = RavPass.Section.entries.firstOrNull { RavPass.key(it) == a.optString("section", "bus") } ?: RavPass.Section.BUS

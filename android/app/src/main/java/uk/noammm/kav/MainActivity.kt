@@ -130,6 +130,24 @@ object PendingLink {
     var plan by mutableStateOf<TripLink.Plan?>(null)
 }
 
+// Text shared to Kav with no link Kav opens: offered to an extension holding link.shared (another app's links, say),
+// once the extensions have started; with none, or none taking it, Kav says there's no trip link in it.
+object PendingShared {
+    var text by mutableStateOf<String?>(null)
+
+    // The last text offered, for Kav's own (Kav.kavAction).
+    @Volatile var offered: String? = null
+
+    // What an extension is told: the text as shared (at most 8,000 characters) and each http(s) link in it, in order.
+    fun args(text: String): org.json.JSONObject {
+        val links = Regex("https?://[^\\s<>\"']+").findAll(text).map { it.value.trimEnd('.', ',', ')', '!', '?') }.distinct().take(20)
+        return org.json.JSONObject().put("text", text.take(8_000)).put("links", org.json.JSONArray(links.toList()))
+    }
+
+    // How long a text shared as Kav starts waits for the extensions to start (Native starts each within 5 seconds).
+    const val WAIT_MS = 6_000L
+}
+
 // The last link an extension holding link.open was told (for Kav's own, Kav.kavAction), and what it's told: the trip
 // the link asks for, its places (null when the link leaves one to the rider) and when, in seconds (0 for now), and
 // whether it's a whole trip someone shared.
@@ -516,13 +534,17 @@ class MainActivity : ComponentActivity() {
                     android.widget.Toast.LENGTH_LONG).show()
             null
         }
-        return TripLink.inText(intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()) ?: run {
-            android.widget.Toast.makeText(this, T("There's no trip link in what was shared.", "אין קישור לנסיעה במה ששותף."),
-                android.widget.Toast.LENGTH_LONG).show()
+        val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+        return TripLink.inText(text) ?: run {
+            // An extension may open it (link.shared); Shell says there's no trip link when none does.
+            if (!text.isNullOrBlank()) PendingShared.text = text
+            else android.widget.Toast.makeText(this, noTripLink(), android.widget.Toast.LENGTH_LONG).show()
             null
         }
     }
 }
+
+fun noTripLink() = T("There's no trip link in what was shared.", "אין קישור לנסיעה במה ששותף.")
 
 data class ActiveJourney(
     val trip: Transit.Itinerary,
@@ -1288,6 +1310,17 @@ private fun Shell(model: KavModel) {
             LinkAsked.plan = plan
             if (uk.noammm.kav.ext.Actions.take(null, "link.open") { LinkAsked.args(plan) }) return@collect
             model.openLinkOwn(plan)
+        }
+    }
+    LaunchedEffect(model) {
+        snapshotFlow { PendingShared.text }.collect { text ->
+            if (text == null) return@collect
+            PendingShared.text = null
+            PendingShared.offered = text
+            // Shared as Kav starts: its extensions may still be starting.
+            withContext(Dispatchers.IO) { uk.noammm.kav.ext.ExtApp.awaitStarted(PendingShared.WAIT_MS) }
+            if (uk.noammm.kav.ext.Actions.take(ctx, "link.shared") { PendingShared.args(text) }) return@collect
+            android.widget.Toast.makeText(ctx, noTripLink(), android.widget.Toast.LENGTH_LONG).show()
         }
     }
 
