@@ -501,12 +501,38 @@ private fun Code(content: String, format: String, modifier: Modifier = Modifier)
     }
 }
 
-// A ride's ticket on the trip page, as the old one sat in the ride's paying card: its row. True when there is one.
+// A ride's ticket on the trip page, as the old one sat in the ride's paying card: its row. True when there is one. exit:
+// the card the rider rides the train with (navigation's ride card): a train entrance still open shows its exit ticket there
+// instead, since that's what's left to do on it; the entrance itself stays a tap away in the top bar.
 @Composable
-internal fun RideTicketRow(section: RavPass.Section, line: String?, depMs: Long): Boolean {
+internal fun RideTicketRow(section: RavPass.Section, line: String?, depMs: Long, exit: Boolean = false): Boolean {
     val t = rideTicket(section, line, depMs) ?: return false
+    if (exit && t.kind == TicketScreens.Kind.TRAIN_ENTRANCE) {
+        val ctx = LocalContext.current
+        ExitTicketRow(t, inset = K.gap3) { RavPass.open(ctx, RavPass.Section.TRAIN) }
+        return true
+    }
     TicketRow(t, inset = K.gap3) { openTicket(null, t.key) }
     return true
+}
+
+// A train entrance still open, as a row to make its exit ticket: its badge as the ticket row has it, and what to do.
+@Composable
+private fun ExitTicketRow(t: Ticket, inset: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+    val (net, ride) = rememberRide(t)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .padding(horizontal = inset, vertical = K.gap3),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(K.gap3),
+    ) {
+        TicketBadge(t, net, ride)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(T("Create exit ticket", "יצירת כרטיס יציאה"), style = K.type.body, color = K.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(T("Your train entrance is still open", "הכניסה לרכבת עדיין פתוחה"), style = K.type.subhead, color = K.textSecondary, maxLines = 2,
+                overflow = TextOverflow.Ellipsis)
+        }
+    }
 }
 
 // The ticket Kav has for a ride, the latest read: null where there is none, or none can be read on this phone.

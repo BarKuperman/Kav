@@ -1082,7 +1082,7 @@ internal fun StepCard(
                         style = K.type.subhead, color = K.textSecondary, modifier = Modifier.padding(top = K.gap2))
                 }
                 // Above the stops, so a long ride's paying is in sight without scrolling.
-                if (pay) RidePay(ride, r, payAbout, part = payPart, button = payButton)
+                if (pay) RidePay(ride, r, payAbout, part = payPart, button = payButton, exit = true)
                 if (stops.size > 1) {
                     // The rail draws its first stop 5 dp into its row, hence the 5 dp less above it.
                     if (pay && !(payButton && payPart == null)) {
