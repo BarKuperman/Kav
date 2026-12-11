@@ -166,8 +166,6 @@ internal object TicketRides {
     private var of: Net? = null
     private val found = HashMap<String, TicketRide>()
     private fun key(t: Ticket) = listOf(t.key, t.line, t.from, t.to).joinToString("\u0000")
-    private val spaces = Regex("\\s+")
-    private val slash = Regex(" ?/ ?")
 
     @Synchronized fun cached(net: Net, t: Ticket): TicketRide? = if (of === net) found[key(t)] else null
 
@@ -178,22 +176,56 @@ internal object TicketRides {
         return ride
     }
 
-    // A stop named as Rav-Pass names it: the timetable's name (Hebrew or English), with or without ", its town".
-    fun named(net: Net, text: String): List<Int> {
-        fun norm(s: String) = s.trim().replace(spaces, " ").replace(slash, "/").lowercase()
-        val want = norm(text)
-        val out = ArrayList<Int>()
+    // Every stop by the names Rav-Pass may write for it, made once for each timetable: its name and its name with ", its
+    // town", in Hebrew and English, as norm writes them, each to its stops in the timetable's order. Looking a name up is
+    // then one map read, where going through every stop's names again for each ticket card cost a few hundred thousand
+    // regular-expression matches (each with native memory of its own) and, with several cards at once, ran out of it.
+    private var namesOf: Net? = null
+    private var names: Map<String, IntArray> = emptyMap()
+
+    @Synchronized private fun names(net: Net): Map<String, IntArray> {
+        if (namesOf === net) return names
+        val all = HashMap<String, MutableList<Int>>(net.nStops * 4)
+        fun add(key: String, s: Int) {
+            val list = all.getOrPut(key) { ArrayList(1) }
+            if (list.lastOrNull() != s) list += s
+        }
         for (s in 0 until net.nStops) {
             val town = net.cityOf[s]
             for ((name, city) in listOf(net.name[s] to net.city.getOrElse(town) { "" },
                 net.nameEn.getOrElse(s) { "" } to net.cityEn.getOrElse(town) { "" })) {
                 if (name.isEmpty()) continue
                 val n = norm(name)
-                if (want == n || city.isNotEmpty() && want == "$n, ${norm(city)}") { out += s; break }
+                add(n, s)
+                if (city.isNotEmpty()) add("$n, ${norm(city)}", s)
             }
         }
-        return out
+        names = all.mapValues { it.value.toIntArray() }
+        namesOf = net
+        return names
     }
+
+    // As Rav-Pass's words are compared: no spaces at the ends, each run of spaces one space, no space around a slash, and in
+    // lower case. Written out rather than with regular expressions, which allocate native memory on every call.
+    internal fun norm(s: String): String {
+        val b = StringBuilder(s.length)
+        var space = false
+        for (ch in s.trim()) {
+            if (ch.isWhitespace()) { space = true; continue }
+            if (ch == '/') {
+                space = false
+                b.append('/')
+                continue
+            }
+            if (space && b.isNotEmpty() && b[b.length - 1] != '/') b.append(' ')
+            space = false
+            b.append(ch)
+        }
+        return b.toString().lowercase()
+    }
+
+    // A stop named as Rav-Pass names it: the timetable's name (Hebrew or English), with or without ", its town".
+    fun named(net: Net, text: String): List<Int> = names(net)[norm(text)]?.toList().orEmpty()
 
     // The trip that leaves the stop it was boarded at and reaches the stop it goes to, of the ticket's line when it has
     // one: the stops and the route are that trip's. Short of one, a trip of the line from the boarding stop; a stop only
