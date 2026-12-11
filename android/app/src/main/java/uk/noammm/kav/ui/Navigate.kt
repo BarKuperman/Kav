@@ -217,18 +217,35 @@ internal fun Transit.Leg.cutAt(stop: Int, r: Transit.Resolved, now: Long): Trans
     return if (alternatives.isEmpty()) own else own.copy(alternatives = alternatives.map(::shorter))
 }
 
+// The shortened trip and its steps, built once per journey: with a destination changed on the way, the trip's
+// service, notice and alerts each ask for them on every location fix, and the cut ride's times move only when the
+// journey itself does (a refresh or a change replaces the ActiveJourney), so they are built again then. rideTimes
+// with no rider fix ignores "now", so nothing here goes stale within a journey's life; KavLive.origin re-keys the
+// cache the way Resolved's own live data is invalidated.
+private class CutCache(val journey: ActiveJourney, val origin: String, val trip: Transit.Itinerary, val steps: List<Step>)
+@Volatile private var cutCache: CutCache? = null
+
+private fun ActiveJourney.cacheCut(): CutCache {
+    cutCache?.takeIf { it.journey === this && it.origin == KavLive.origin }?.let { return it }
+    val c = cut!!
+    val out = run {
+        val leg = trip.legs.getOrNull(c.leg)?.takeIf { it.kind == Transit.LegKind.RIDE } ?: return@run trip
+        val ride = leg.cutAt(c.stop, resolved, System.currentTimeMillis() / 1000)
+        if (ride.toStop != c.stop) return@run trip
+        Transit.Itinerary(
+            trip.guid, trip.group, trip.legs.subList(0, c.leg) + ride, trip.dep, resolved.alightAt(ride),
+            trip.fare, trip.currency, trip.co2g, trip.accessible, trip.tags, trip.section, trip.sectionId,
+            trip.singleFares, trip.provider, trip.policy,
+        )
+    }
+    return CutCache(this, KavLive.origin, out, buildSteps(out, fromLabel, endLabel())).also { cutCache = it }
+}
+
 // The trip as it is with its destination changed on the way, or as it was when there's no change (or the stop isn't
 // on the ride any more, after the plan was refreshed: the change is left behind rather than cutting another leg).
 internal fun ActiveJourney.cutTrip(): Transit.Itinerary {
-    val c = cut ?: return trip
-    val leg = trip.legs.getOrNull(c.leg)?.takeIf { it.kind == Transit.LegKind.RIDE } ?: return trip
-    val ride = leg.cutAt(c.stop, resolved, System.currentTimeMillis() / 1000)
-    if (ride.toStop != c.stop) return trip
-    return Transit.Itinerary(
-        trip.guid, trip.group, trip.legs.subList(0, c.leg) + ride, trip.dep, resolved.alightAt(ride),
-        trip.fare, trip.currency, trip.co2g, trip.accessible, trip.tags, trip.section, trip.sectionId,
-        trip.singleFares, trip.provider, trip.policy,
-    )
+    if (cut == null) return trip
+    return cacheCut().trip
 }
 
 // Where the trip ends as the rider changed it: that stop's name, else the place it was planned to.
@@ -236,7 +253,10 @@ internal fun ActiveJourney.endLabel(): String = cut?.let { resolved.stop(it.stop
 
 // The trip's steps with a destination change on the way applied. Everywhere the trip is followed (the navigation
 // screen, its service and notification, alerts, paying, what extensions are told) sees the same shortened route.
-internal fun ActiveJourney.steps(): List<Step> = buildSteps(cutTrip(), fromLabel, endLabel())
+internal fun ActiveJourney.steps(): List<Step> {
+    if (cut == null) return buildSteps(trip, fromLabel, toLabel)
+    return cacheCut().steps
+}
 
 // The destination the rider changed to is gone from the plan as it was refreshed (the stop isn't on the ride any
 // more), so the trip goes on to where it was planned: said once, rather than the change quietly doing nothing.
