@@ -298,6 +298,8 @@ fun DirectionsOnline(model: KavModel) {
     val every = remember { EveryPlanner(everyScope) }
     // Routes a tab already had when it was picked: their live times are from when they were planned.
     var kept by remember { mutableStateOf(false) }
+    // Each tab's routes as they were shown for the search on screen, so picking a tab again shows them as they were.
+    val shownTabs = remember { TabsShown() }
 
     LaunchedEffect(model.returnHome) {
         if (model.returnHome) {
@@ -456,6 +458,22 @@ fun DirectionsOnline(model: KavModel) {
             departAt = 0L; timeType = Transit.TIME_DEPARTURE
             return@LaunchedEffect
         }
+        val search = listOf(fromLL, toLL, departAt, timeType, filters, stopovers, planAgain, settings)
+        // A recent trip an extension planned is planned again by that extension only: if it's gone, it says so.
+        val pinned = recent?.takeIf { it.to === toPlace && recentStart(it) === fromPlace && it.planner.isNotEmpty() }
+            ?.let { uk.noammm.kav.ext.Extensions.address(it.planner) }
+        // A tab picked again shows the routes it showed, while its planner's routes are kept (EveryPlanner): picking a tab
+        // asks nothing again. A pull, another search, or a search leaving now that's older than it keeps does.
+        if (!refresh && linkTrip == null && againTrip == null && pinned == null && tabs.size > 1 &&
+            every.keeps(search, if (departAt == 0L) LEAVE_NOW_KEPT_MS else Long.MAX_VALUE)) {
+            shownTabs.get(search, planner)?.let { s ->
+                plan = s.plan; raw = s.raw; resolved = s.resolved
+                ruleNote = s.note; hiddenRoutes = s.hidden; ruleFailure = s.failure; unchecked = s.unchecked
+                error = null; refreshFailed = null; popKey = null; checking = false; showHidden = false
+                kept = true; planning = false; plannedFor = planKey
+                return@LaunchedEffect
+            }
+        }
         if (!refresh) {
             raw = emptyList(); resolved = Transit.Resolved(); error = null; refreshFailed = null; popKey = null
             ruleNote = null; ruleFailure = null; unchecked = emptyList(); checking = false; hiddenRoutes = emptyList(); showHidden = false
@@ -480,12 +498,10 @@ fun DirectionsOnline(model: KavModel) {
             val link = linkTrip
             val types = routeTypesFor(filters)
             val taxi = ResultFilter.TAXI in filters
-            // A recent trip an extension planned is planned again by that extension only: if it's gone, it says so.
-            val pinned = recent?.takeIf { it.to === toPlace && recentStart(it) === fromPlace && it.planner.isNotEmpty() }
-                ?.let { uk.noammm.kav.ext.Extensions.address(it.planner) }
-            val kav = if (link == null && tabs.size > 1 && pinned == null) {
+            val byTab = link == null && tabs.size > 1 && pinned == null
+            val kav = if (byTab) {
                 val others = if (KavPlan.askOnOpen) emptyList() else tabs
-                every.routes(listOf(fromLL, toLL, departAt, timeType, filters, stopovers, planAgain, settings), planner, others,
+                every.routes(search, planner, others,
                     if (departAt == 0L) LEAVE_NOW_KEPT_MS else Long.MAX_VALUE) { by ->
                     val at = KavPlan.plannerOf(by) ?: throw java.io.IOException("no planner answering")
                     KavPlan.plan(fromLL, toLL, departAt, timeType, types, taxi, stopovers, at, settings)
@@ -560,6 +576,7 @@ fun DirectionsOnline(model: KavModel) {
                 refreshFailed = null
                 show()
             }
+            if (byTab) shownTabs.put(search, planner, TabRoutes(plan, raw, resolved, ruleNote, hiddenRoutes, ruleFailure, unchecked))
             model.activeJourney?.takeIf { active -> raw.any { it === active.trip } }?.let {
                 model.activeJourney = it.copy(resolved = Transit.Resolved(
                     it.resolved.lines + resolved.lines, it.resolved.stops + resolved.stops,

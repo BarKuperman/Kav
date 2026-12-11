@@ -29,9 +29,11 @@ import kotlinx.coroutines.withContext
 import uk.noammm.kav.Prefs
 import uk.noammm.kav.data.KavPlan
 import uk.noammm.kav.data.Source
+import uk.noammm.kav.data.Transit
 import uk.noammm.kav.ext.Capabilities
 import uk.noammm.kav.ext.Extensions
 import uk.noammm.kav.ext.Hooks
+import uk.noammm.kav.ext.Pipeline
 import uk.noammm.kav.ext.Selections
 
 // Every planner's routes for one search (KavPlan.everyPlanner): asked all at once, so a tab opens on its routes as soon
@@ -58,6 +60,33 @@ internal class EveryPlanner(private val scope: CoroutineScope, private val clock
         val wanted = start(planner)
         tabs.forEach(::start)
         return wanted
+    }
+
+    // Whether the routes asked for search are still kept, as routes() would keep them.
+    fun keeps(search: List<Any?>, keepMs: Long = Long.MAX_VALUE) = search == this.search && clock() - askedAt <= keepMs
+}
+
+// A tab's routes as its results showed them: the routes, what the rider's route rules did to them, and their live times.
+internal class TabRoutes(
+    val plan: Transit.Plan,
+    val raw: List<Transit.Itinerary>,
+    val resolved: Transit.Resolved,
+    val note: (() -> String?)?,
+    val hidden: List<Pipeline.Hidden>,
+    val failure: Pipeline.Failure?,
+    val unchecked: List<Transit.Itinerary>,
+)
+
+// Each tab's routes as shown for one search, by its tab's key. Another search forgets them all.
+internal class TabsShown {
+    private var search: List<Any?>? = null
+    private val routes = HashMap<String, TabRoutes>()
+
+    fun get(search: List<Any?>, tab: String): TabRoutes? = if (search == this.search) routes[tab] else null
+
+    fun put(search: List<Any?>, tab: String, shown: TabRoutes) {
+        if (search != this.search) { routes.clear(); this.search = search }
+        routes[tab] = shown
     }
 }
 
