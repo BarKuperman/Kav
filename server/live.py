@@ -4209,6 +4209,8 @@ LAST_DAY_WINDOW, LAST_DAY_BY = "PT14H", 9
 # How far back from the time arriving by a time looks: the planner's own window can find no way at all where there are
 # three (Haifa to Nazareth by 18:30).
 ARRIVE_WINDOW = "PT2H"
+# The same as seconds, and LAST_DAY_WINDOW's (plan_answer()'s further()).
+ARRIVE_SPAN, LAST_DAY_SPAN = 2 * 3600, 14 * 3600
 # Leaving at a time with nothing to ride in the planner's own window (it took 50 minutes there), the same question over
 # three hours, in what is left of LAST_DAY_BY, to find a later bus. At night only up to the morning
 # (morning_after()), whose own question finds its routes.
@@ -7083,7 +7085,7 @@ def on_kavs_times(found, when, lines, ask, stops=None):
 
 def plan_answer(doc, when, arrive, ask=None, more=None, frm=None, to=None, again=None, last=None, morning=None,
                 earlier=None, reluctant=None, wider=None, official=None, direct=None, weighed=None, rested=None, off=None,
-                now=None, until=None, soonest=None):
+                now=None, until=None, soonest=None, further=None):
     """Kav's answer: the routes list from doc, OpenTripPlanner's answer for it; and from more, its answers for the
     other kinds of question (plan_kinds, and "taxi" for leaving now), the sections shown besides, each route
     marked with its section's id. again(routes) asks the routes list's question again without those routes. last: for
@@ -7097,14 +7099,15 @@ def plan_answer(doc, when, arrive, ask=None, more=None, frm=None, to=None, again
     off: rest_end() for the time asked, the days off the routes are tagged after. until: when the other lines' questions
     are given up (alternatives()). soonest() asks the routes list's question leaving from now (arriving by a time still
     ahead that no route leaving from now gets there by), each route then tagged how many minutes late it gets there.
+    further() asks the routes list's question over the whole time from now to then, up to LAST_DAY_WINDOW, asked first.
     A rider's walking and changes are weighed last (answer_for()): the list is built as the usual's, from the same answers."""
     own = rider()
     return as_rider(own[0] + "nn" + own[3], answer_for, own, doc, when, arrive, ask, more, frm, to, again, last, morning,
-                    earlier, reluctant, wider, official, direct, weighed, rested, off, now, until, soonest)
+                    earlier, reluctant, wider, official, direct, weighed, rested, off, now, until, soonest, further)
 
 
 def answer_for(own, doc, when, arrive, ask, more, frm, to, again, last, morning, earlier, reluctant, wider, official,
-               direct, weighed, rested, off, now, until, soonest):
+               direct, weighed, rested, off, now, until, soonest, further=None):
     """plan_answer() for a rider whose walking and changes are own's, rider() having their pace and time at the stop and
     the usual's walking and changes: the list is the usual's for the same planner answers, their own route joins it
     (rider_route()), it is in their order, and its lead is one kept() lets lead where the usual leads."""
@@ -7177,6 +7180,17 @@ def answer_for(own, doc, when, arrive, ask, more, frm, to, again, last, morning,
     # now instead, leaving at a time, each tagged how late it gets there (late_by); none at all rather than one gone.
     upcoming, asked_by = arrive and last is None and now is not None and when > now, when
     late_by = None
+    # Before that, the time to be there further ahead than the planner's own window reaches back (ARRIVE_WINDOW), with
+    # no route in it: the same question back over the whole time from now to then, for the last routes that still get
+    # there by it (by 05:30 on a Friday from Herzliya to Rishon LeZion Moshe Dayan, Thursday night's last; by 18:00 on a
+    # Friday, Friday afternoon's), not the routes leaving now, which got there half a day early.
+    if upcoming and further is not None and not any(i["rides"] for i in picks):
+        try:
+            got = [i for i in itineraries(further(), stops, lines, agencies) if i["rides"]]
+            if got:
+                picks = choose(got, when, arrive, lines, stops, last=last, now=now)
+        except Exception as e:
+            log("planner failed further back:", repr(e))
     if upcoming and soonest is not None and not any(i["rides"] for i in picks):
         try:
             got = [i for i in itineraries(soonest(), stops, lines, agencies) if i["rides"]]
@@ -9172,6 +9186,15 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 asking.shutdown(wait=False)
 
+        def further():
+            """Arriving by a time: the routes list's question back over the whole time from when the trip was asked for to
+            then, up to LAST_DAY_WINDOW, in what is left of LAST_DAY_BY."""
+            left = LAST_DAY_BY - (time.time() - started)
+            span = min(int(when - started), LAST_DAY_SPAN)
+            if left < 1 or span <= ARRIVE_SPAN:
+                raise TimeoutError("no time left" if left < 1 else "no further back")
+            return ask_planner(plan_variables(frm, to, when, True, allowed, "main", via, "PT%dS" % span, (), at), left)
+
         def found_too():
             """The extra questions' answers that came in time: the weighed ones, then the next morning's."""
             got = []
@@ -9191,7 +9214,8 @@ class Handler(BaseHTTPRequestHandler):
                                      (lambda: ask_planner(plan_variables(frm, to, when, arrive, allowed, "main", via, DIRECT_WINDOW, (),
                                                                          at, transfers=0))) if way in "nd" and not via else None,
                                      found_too if like or dawning else None, rested=rested if rest else None, off=off,
-                                     now=started if arrive else None, until=until, soonest=soonest if way == "a" else None))
+                                     now=started if arrive else None, until=until, soonest=soonest if way == "a" else None,
+                                     further=further if way == "a" else None))
 
     def line(self, number, fresh, now):
         """Every bus on the routes that carry this number, and those routes."""
