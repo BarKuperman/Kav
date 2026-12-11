@@ -28,8 +28,9 @@ internal object TicketTimes {
     fun minutesLeft(until: Long, now: Long) = ((until - now + Ticket.MINUTE - 1) / Ticket.MINUTE).coerceAtLeast(1)
 
     // A ticket time as Kav shows it: in Israel's time, as Rav-Pass writes its own and the ride history counts, whatever
-    // zone the phone is set to.
-    fun clock(ms: Long): String = israel("HH:mm").format(java.util.Date(ms))
+    // zone the phone is set to, and in the rider's clock ("14:05", or "2:05 PM" for anyone who asked for AM/PM), as every
+    // other time in Kav.
+    fun clock(ms: Long): String = uk.noammm.kav.ui.clockFormat().format(java.util.Date(ms))
 
     // Its day ("19.11") when it isn't today's by Israel's calendar, else null.
     fun day(ms: Long, now: Long): String? {
