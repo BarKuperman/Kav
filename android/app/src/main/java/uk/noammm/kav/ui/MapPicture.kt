@@ -290,7 +290,7 @@ private fun HomeBusesMap(model: KavModel, here: Pair<Double, Double>, heading: F
     TileMap(listOf(here), Modifier.fillMaxSize(), follow = Follow(here.first, here.second, 0f, HOME_Z, centered = true),
         contentPadding = padding, geometry = geometry, live = live, rider = me.markers.firstOrNull(), riderHeading = heading,
         recenterControl = false, attribution = false, onDrawn = onDrawn, onFailing = onFailing, firstFrame = instant, touch = false, name = "home",
-        carryStill = true)
+        carryStill = true, fixedMapFps60 = true)
 }
 
 // One still picture of a map, w x h dp at scale pixels to a dp, drawn off screen (MapSnapshotter), with where the points

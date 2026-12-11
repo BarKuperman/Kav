@@ -3,6 +3,8 @@ package uk.noammm.kav.data
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import org.maplibre.android.MapLibre
+import org.maplibre.android.RenderingEngine
+import org.maplibre.android.WellKnownTileServer
 import org.maplibre.android.module.http.HttpRequestUtil
 
 // GovMap's tile server answers only its own site: a request has to come from www.govmap.gov.il and call itself a browser,
@@ -22,7 +24,7 @@ object GovMapTiles {
 
     // MapLibre, set up the first time a map is made, with this client: MapLibre's own takes as many requests a host.
     @Synchronized fun mapLibre(ctx: android.content.Context) {
-        MapLibre.getInstance(ctx.applicationContext)
+        MapLibre.getInstance(ctx.applicationContext, null, WellKnownTileServer.MapLibre, RenderingEngine.Type.OPENGL)
         if (installed) return
         installed = true
         HttpRequestUtil.setOkHttpClient(
