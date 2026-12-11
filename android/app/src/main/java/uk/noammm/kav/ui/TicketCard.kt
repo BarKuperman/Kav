@@ -536,7 +536,7 @@ private fun ExitTicketRow(t: Ticket, inset: androidx.compose.ui.unit.Dp, onClick
     ) {
         TicketBadge(t, net, ride)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(T("Create exit ticket", "יצירת כרטיס יציאה"), style = K.type.body, color = K.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(T("Make the exit ticket", "יצירת כרטיס יציאה"), style = K.type.body, color = K.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(T("Your train entrance is still open", "הכניסה לרכבת עדיין פתוחה"), style = K.type.subhead, color = K.textSecondary, maxLines = 2,
                 overflow = TextOverflow.Ellipsis)
         }
