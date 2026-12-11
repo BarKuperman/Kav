@@ -252,7 +252,18 @@ internal object TicketRides {
 private fun rememberRide(t: Ticket): Pair<Net?, TicketRide?> {
     val net = uk.noammm.kav.Loaded.net
     val ride by produceState(net?.let { TicketRides.cached(it, t) }, net, t) {
-        if (net != null && value == null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { TicketRides.find(net, t) }
+        // A ride that can't be found (a name it can't read, the phone short of memory) leaves the ticket's stops as words,
+        // never closes Kav: the ticket may come from an extension, and its row only shows what Kav found.
+        if (net != null && value == null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            try {
+                TicketRides.find(net, t)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("KavTickets", "no ride for ticket ${t.key}", e)
+                null
+            }
+        }
     }
     return net to ride
 }
