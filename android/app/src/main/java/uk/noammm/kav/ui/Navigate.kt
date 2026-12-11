@@ -239,11 +239,13 @@ internal fun chosenLegs(trip: Transit.Itinerary, chosen: Map<Int, Int>): List<Tr
 internal fun tripArrival(
     trip: Transit.Itinerary, r: Transit.Resolved, chosen: Map<Int, Int>,
     riding: Transit.Leg? = null, fix: Fix? = null, now: Long = 0, boarding: Pair<Transit.Leg, Transit.Leg?>? = null,
+    // Every line the wait for that bus offers, as its card lists them: boarding's alone when not given.
+    lines: List<Pair<Transit.Leg, Transit.Leg?>> = listOfNotNull(boarding),
 ): Long {
     if (riding != null) return now + secondsToAlight(riding, r, fix, now) + (trip.arr - riding.arr)
     val last = chosenLegs(trip, chosen).lastOrNull { it.kind == Transit.LegKind.RIDE }
     val planned = if (last == null) trip.arr else trip.arr + (r.alightAt(last) - last.arr)
-    return maxOf(planned, trip.arr + (boarding?.let { (ride, wait) -> waitedOn(ride, wait, r, now) } ?: 0L))
+    return maxOf(planned, trip.arr + (boarding?.let { (ride, wait) -> waitedOn(ride, wait, lines, r, now) } ?: 0L))
 }
 
 // When the trip gets there now, as the top bar shows it: from the bus ridden, else from the bus waited for next.
@@ -254,22 +256,27 @@ internal fun liveArrival(
     val riding = (steps.getOrNull(current) as? Step.Ride)
         ?.let { boardingChoice(it.ride, it.wait, chosen[it.legIndex] ?: 0).first }
     // The ride walked to or waited for next, before any ride: its wait card's bus is the one taken.
-    val boarding = if (riding != null) null else steps.drop(current.coerceAtLeast(0))
-        .takeWhile { it !is Step.Ride }.firstOrNull { it is Step.Wait }
-        ?.let { it as Step.Wait; boardingChoice(it.ride, it.wait, chosen[it.legIndex] ?: 0) }
-    return tripArrival(trip, r, chosen, riding, fix, now, boarding)
+    val waiting = if (riding != null) null else steps.drop(current.coerceAtLeast(0))
+        .takeWhile { it !is Step.Ride }.firstOrNull { it is Step.Wait } as? Step.Wait
+    val boarding = waiting?.let { boardingChoice(it.ride, it.wait, chosen[it.legIndex] ?: 0) }
+    return tripArrival(trip, r, chosen, riding, fix, now, boarding,
+        waiting?.let { Transit.boardingOptions(it.ride, it.wait) }.orEmpty())
 }
 
 // Waiting for a bus over a minute past its time with nothing saying it's still coming (its own live time at the stop,
-// as busGone() reads it), the wait card has left it for the next one it shows: how much later that one leaves than the
-// plan's (from now when none is known), else 0.
-private fun waitedOn(ride: Transit.Leg, wait: Transit.Leg?, r: Transit.Resolved, now: Long): Long {
-    val deps = r.departures(ride, wait, now)
+// as busGone() reads it), the wait card has left it for the next one it shows, of any line it offers, as the missed
+// ride's card counts its next one: how much later that one gets off than the plan's bus (leaving now when none is
+// known), else 0.
+private fun waitedOn(
+    ride: Transit.Leg, wait: Transit.Leg?, lines: List<Pair<Transit.Leg, Transit.Leg?>>, r: Transit.Resolved, now: Long,
+): Long {
     val own = r.live[Transit.ArrivalKey(ride.fromStop, ride.tripId)]?.departure()
-        ?: deps.firstOrNull { it.tripId == ride.tripId } ?: Transit.Departure(ride.tripId, ride.dep)
+        ?: r.departures(ride, wait, now).firstOrNull { it.tripId == ride.tripId } ?: Transit.Departure(ride.tripId, ride.dep)
     if (own.timeUtc >= now - 60) return 0L
-    val next = deps.filter { it.timeUtc >= now - 60 && it.state != Transit.TimeState.CANCELED }.minOfOrNull { it.timeUtc } ?: now
-    return next - ride.dep
+    val (line, next) = lines.flatMap { (o, w) -> r.departures(o, w, now).map { o to it } }
+        .filter { (_, d) -> d.timeUtc >= now - 60 && d.state != Transit.TimeState.CANCELED }
+        .minByOrNull { it.second.timeUtc } ?: return now - ride.dep
+    return next.timeUtc + (line.arr - line.dep) - ride.arr
 }
 
 @Composable
