@@ -71,7 +71,9 @@ public interface Kav {
 
     /** API 5. A stop's next departures, as its board in Kav shows them now. query: {"stop": "il.mot/gtfs/stop/<code>",
      *  "limit"} (20 by default, 100 at most). Answers a JSON array of {"line", "to", "mode", "platform", "at", "live",
-     *  "cancelled"}, times in seconds since 1970, live null for one with no live time; null when Kav doesn't know the
+     *  "cancelled", "vehicle"}, times in seconds since 1970, live null for one with no live time; vehicle the live
+     *  vehicle Kav's board shows for it, {"key", "lat", "lon", "bearing", "speed", "at"} (key as vehicles gives it, the
+     *  rest only when it said where it was), or null with none; null when Kav doesn't know the
      *  stop or its timetable hasn't loaded. It asks the network: never on the main thread, where it throws. */
     default String departures(String query) { return null; }
 
