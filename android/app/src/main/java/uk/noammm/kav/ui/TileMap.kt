@@ -350,7 +350,7 @@ private const val REST_AFTER_MS = 700L
 // rest, while nothing on it moves but the halos' pulse. The pulse has thirty steps a second and the map draws on at
 // its limit while they come, so at sixty it drew every step twice, and the whole screen over it with it: a trip's
 // page, navigation standing still and the Live tab each drew sixty frames a second for as long as they were open.
-private class MapPace(private val view: MapView, private val fixed60: Boolean) {
+private class MapPace(private val view: MapView) {
     private var applied = -1
     var busy = 60
         set(rate) { field = rate; apply() }
@@ -360,7 +360,7 @@ private class MapPace(private val view: MapView, private val fixed60: Boolean) {
         set(on) { if (field != on) { field = on; apply() } }
 
     private fun apply() {
-        val rate = if (covered) 10 else if (fixed60) 60 else if (rest && busy <= 60) 30 else busy
+        val rate = if (covered) 10 else if (rest && busy <= 60) 30 else busy
         if (rate != applied) { view.setMaximumFps(rate); applied = rate }
     }
 }
@@ -1867,7 +1867,6 @@ fun TileMap(
     // False for a map that only shows (Home's): no gesture or tap of its own, so its screen's taps and scrolls go on
     // over it as they would.
     touch: Boolean = true,
-    fixedMapFps60: Boolean = false,
 ) {
     val ctx = LocalContext.current
     val density = LocalDensity.current
@@ -2531,7 +2530,7 @@ fun TileMap(
     val liveTaken by rememberUpdatedState(onLiveTaken)
     val mapStarted = lifecycle.currentStateFlow.collectAsState().value.isAtLeast(Lifecycle.State.STARTED) && inViewport
     val liveActive by rememberUpdatedState(mapStarted)
-    val pace = remember(mapView, fixedMapFps60) { MapPace(mapView, fixedMapFps60) }
+    val pace = remember(mapView) { MapPace(mapView) }
     // Under the small trip window's card nobody sees the map.
     LaunchedEffect(pace) { snapshotFlow { Pip.active }.collect { pace.covered = it } }
     // Any source's features changing is something moving (stirredAt): a glide's step, the rider, lines or marks.
@@ -2540,11 +2539,10 @@ fun TileMap(
         mapView.addOnSourceChangedListener(changed)
         onDispose { mapView.removeOnSourceChangedListener(changed) }
     }
-    LaunchedEffect(mapView, lifecycle, warming, fixedMapFps60) {
+    LaunchedEffect(mapView, lifecycle, warming) {
         var boosted = false
         var previousMove = cameraMoves.intValue
         pace.busy = 60
-        if (fixedMapFps60) return@LaunchedEffect
         fun setRate(rate: Int) { pace.busy = rate }
         snapshotFlow { Triple(inViewport && !warming, touching.value || turning.value, cameraMoves.intValue) }
             .combine(lifecycle.currentStateFlow) { motion, state ->

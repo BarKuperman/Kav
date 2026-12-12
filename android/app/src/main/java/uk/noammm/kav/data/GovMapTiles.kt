@@ -24,6 +24,7 @@ object GovMapTiles {
 
     // MapLibre, set up the first time a map is made, with this client: MapLibre's own takes as many requests a host.
     @Synchronized fun mapLibre(ctx: android.content.Context) {
+        // Drawn with OpenGL ES on every phone: left to itself, MapLibre takes Vulkan wherever the phone has it.
         MapLibre.getInstance(ctx.applicationContext, null, WellKnownTileServer.MapLibre, RenderingEngine.Type.OPENGL)
         if (installed) return
         installed = true
