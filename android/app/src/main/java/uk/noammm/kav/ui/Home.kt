@@ -372,7 +372,7 @@ private val RECENT_INSET = K.gap4 + 24.dp + K.gap3
 internal fun RecentTripRow(trip: RecentTrip, onClick: () -> Unit) {
     ListRow(
         trip.to.name,
-        subtitle = trip.from?.name?.takeUnless { it in SAVED_STARTS }?.let { T("from ", "מ־") + it }
+        subtitle = trip.from?.name?.takeUnless { it in SAVED_STARTS }?.let { T("from $it", heJoin("מ", it, "־")) }
             ?: T("from Current location", "מהמיקום הנוכחי"),
         value = tripWhen(trip.at),
         leading = { Icon(Icons.Rounded.Schedule, contentDescription = null, tint = K.textTertiary, modifier = Modifier.size(24.dp)) },

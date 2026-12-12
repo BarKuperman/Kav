@@ -1480,7 +1480,7 @@ private fun LiveVehicleCard(
                     Text(T("to $it", "אל $it"), fontSize = 14.sp, color = K.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 shown.line?.origin?.ifBlank { null }?.let(::shownName)?.let {
-                    Text(T("from $it", "מ-$it"), fontSize = 12.sp, color = K.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(T("from $it", heJoin("מ", it)), fontSize = 12.sp, color = K.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             report?.let { (label, form) -> KavIconButton(Icons.Rounded.OutlinedFlag, label, { onReport(form()) }, size = 36.dp) }

@@ -951,7 +951,7 @@ private fun DepartureLine(it: Transit.Itinerary, r: Transit.Resolved, now: Long,
             }
             if (stop != null) {
                 withStyle(SpanStyle(color = K.dim)) {
-                    append(if (labels.isEmpty()) T("From ", "מ־") else T(" from ", " מ־"))
+                    append(if (labels.isEmpty()) T("From ", "מ" + heMark(stop, "־")) else T(" from ", " מ" + heMark(stop, "־")))
                     // Isolated, so a Hebrew name in an English line doesn't pull the fare's bullet to its other side.
                     append("\u2068$stop\u2069")
                 }

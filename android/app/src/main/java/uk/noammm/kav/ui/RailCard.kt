@@ -193,7 +193,7 @@ internal fun RailCard(net: Net?, pair: RailPair, modifier: Modifier = Modifier, 
                         "הרכבת האחרונה שמגיעה בזמן ב־${clock.format(Date(next.dep * 1000))}")
                     else if (!open && next != null) T("Next train ${clock.format(Date(next.dep * 1000))}",
                         "הרכבת הבאה ב־${clock.format(Date(next.dep * 1000))}")
-                    else T("Trains from $from to $to", "רכבות מ־$from אל $to"),
+                    else T("Trains from $from to $to", "רכבות ${heJoin("מ", from, "־")} אל $to"),
                     transitionSpec = {
                         (fadeIn(tween(220)) togetherWith fadeOut(tween(150)))
                             .using(SizeTransform(clip = false) { _, _ -> spring(dampingRatio = 1f, stiffness = 500f) })

@@ -1232,7 +1232,7 @@ private fun LineLiveNote(
                         Column(verticalArrangement = Arrangement.spacedBy(K.gap1)) {
                             Text(T("Next departures", "היציאות הבאות"), style = K.type.caption)
                             DepartureTimes(n.times.map { Transit.Departure(0, it) }, now)
-                            Text(T("From \u2068${n.from}\u2069", "מ־\u2068${n.from}\u2069"), style = K.type.subhead,
+                            Text(T("From \u2068${n.from}\u2069", "מ${heMark(n.from, "־")}\u2068${n.from}\u2069"), style = K.type.subhead,
                                 color = K.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
@@ -1261,7 +1261,7 @@ private fun LineLiveNote(
                             val at = crowd.second?.let { clockFormat().format(java.util.Date(it * 1000)) }
                             // Kav's own level says which hour it's for itself: no line above it.
                             if (stop.isNotEmpty()) Text(
-                                if (at != null) T("How busy at $stop at $at", "עומס ב-$stop ב-$at") else T("How busy at $stop", "עומס ב-$stop"),
+                                if (at != null) T("How busy at $stop at $at", "עומס ${heJoin("ב", stop)} ב-$at") else T("How busy at $stop", "עומס ${heJoin("ב", stop)}"),
                                 style = K.type.subhead,
                             )
                             CrowdLevel(crowd.first)
@@ -2070,7 +2070,7 @@ private fun LinePage(
                         e.to != null && e.from != null -> {
                             Text(T("To \u2068${e.to}\u2069", "אל \u2068${e.to}\u2069"),
                                 style = K.type.bodyStrong, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(T("From \u2068${e.from}\u2069", "מ־\u2068${e.from}\u2069"),
+                            Text(T("From \u2068${e.from}\u2069", "מ${heMark(e.from, "־")}\u2068${e.from}\u2069"),
                                 fontSize = 12.sp, lineHeight = 17.sp, color = K.dim, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                         route >= 0 -> Text(T("Route stops", "תחנות המסלול"), style = K.type.body, color = K.muted)
@@ -2380,7 +2380,7 @@ internal fun wayLabels(net: Net, ways: List<Schedules.Way>): List<String> {
         val same = ways.indices.filter { ends[it] == ends[i] }
         when {
             same.first() == i -> to
-            same.count { starts[it] == starts[i] } == 1 -> to + T(" · from \u2068${starts[i]}\u2069", " · מ־\u2068${starts[i]}\u2069")
+            same.count { starts[it] == starts[i] } == 1 -> to + T(" · from \u2068${starts[i]}\u2069", " · מ${heMark(starts[i], "־")}\u2068${starts[i]}\u2069")
             else -> to + " · " + T.count(ways[i].stops.size, "1 stop", "תחנה אחת", "stops", "תחנות")
         }
     }
@@ -2486,6 +2486,14 @@ private fun ScheduleAtStop(
 
 // "From" and a source's name in Hebrew: joined straight onto a Latin name ("מKav"), with a maqaf before a Hebrew one.
 internal fun fromHe(name: String): String = if (name.first() in 'A'..'Z' || name.first() in 'a'..'z') "מ$name" else "מ־$name"
+
+// A Hebrew prefix and a name that may be in either language (a stop's, as the stop names are set): straight onto a
+// Latin one ("בIbn Gabirol"), with the mark before a Hebrew one, as before.
+internal fun heJoin(prefix: String, name: String, mark: String = "-"): String = prefix + heMark(name, mark) + name
+
+// The mark between a Hebrew prefix and that name: none before a Latin one.
+internal fun heMark(name: String, mark: String = "-"): String =
+    if (name.firstOrNull()?.let { it in 'A'..'Z' || it in 'a'..'z' } == true) "" else mark
 
 // A line opened from elsewhere (a stop's board or a trip): the provider's when the timetable is a
 // provider's that lists it, else the week's. Opens the Lines tab.
