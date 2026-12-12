@@ -204,7 +204,7 @@ private fun HomeTripMap(model: KavModel, journey: ActiveJourney, heading: Float?
         ?.let { it as Step.Wait }?.let { boardingChoice(it.ride, it.wait, journey.chosen[it.legIndex] ?: 0) }
     val fix = model.fix
     val seen = model.roughFix?.takeIf { rough -> fix == null || rough.at > fix.at + 10 } ?: fix
-    NavigateMap(journey.trip, journey.resolved, step, journey.chosen, waitingFor, model.here ?: HomeMap.place(LocalContext.current), seen, heading, now,
+    NavigateMap(journey.cutTrip(), journey.resolved, step, journey.chosen, waitingFor, model.here ?: HomeMap.place(LocalContext.current), seen, heading, now,
         riding = step is Step.Ride, modifier = Modifier.fillMaxSize(), contentPadding = padding, attribution = false,
         still = true, onDrawn = onDrawn, onFailing = onFailing, firstFrame = true)
 }

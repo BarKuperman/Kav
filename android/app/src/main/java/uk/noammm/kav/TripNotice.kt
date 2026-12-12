@@ -60,6 +60,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import uk.noammm.kav.ui.cutTrip
+import uk.noammm.kav.ui.endLabel
 import uk.noammm.kav.ui.steps
 
 internal data class Glyph(val mode: Mode?, val here: Boolean = false)
@@ -140,7 +141,7 @@ internal fun tripNotice(journey: ActiveJourney, current: Int, fix: Fix?, now: Lo
     val live = fix?.takeIf { it.isFresh(now) }
     fun pick(ride: Transit.Leg, wait: Transit.Leg?, legIndex: Int) =
         boardingChoice(ride, wait, journey.chosen[legIndex] ?: 0)
-    val coloured = chosenLegs(journey.trip, journey.chosen)
+    val coloured = chosenLegs(journey.cutTrip(), journey.chosen)
         .filter { it.shape.size >= 2 && it.kind != Transit.LegKind.WALK }
     val tints = routeTints(coloured, r)
     fun colourOf(leg: Transit.Leg) = coloured.indexOfFirst { it === leg }.let { if (it < 0) accent else tints[it].toArgb() }
@@ -205,7 +206,7 @@ internal fun tripNotice(journey: ActiveJourney, current: Int, fix: Fix?, now: Lo
     }
     val lastRide = steps.indexOfLast { it is Step.Ride }
     fun place(stop: Int) = r.stopName(stop)?.takeIf { it.isNotBlank() }
-        ?: if (index > lastRide) journey.toLabel else T("your stop", "התחנה שלכם")
+        ?: if (index > lastRide) journey.endLabel() else T("your stop", "התחנה שלכם")
     val togo = distanceLabel(left)
 
     val say = when (val step = steps[index]) {
@@ -488,7 +489,7 @@ internal fun tripAlert(journey: ActiveJourney, current: Int, fix: Fix?, now: Lon
                 located -> left <= stretch && progress >= total - 1f
                 else -> left <= min(stretch, pathLength(ride.shape) / (total - 1))
             }
-            val stop = r.stopName(ride.toStop) ?: journey.toLabel
+            val stop = r.stopName(ride.toStop) ?: journey.endLabel()
             val jammed = (r.live[Transit.ArrivalKey(ride.toStop, ride.tripId)]?.traffic ?: 0) >= 2
             // "The next stop" only when Kav counted every stop to the rider's. Without their positions it goes by
             // distance or time, and a city's last kilometre can hold two or three stops.

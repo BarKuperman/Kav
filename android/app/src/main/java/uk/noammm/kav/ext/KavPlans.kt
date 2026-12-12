@@ -6,6 +6,7 @@ import uk.noammm.kav.data.KavPlan
 import uk.noammm.kav.data.PlanSettings
 import uk.noammm.kav.data.Transit
 import uk.noammm.kav.ui.steps
+import uk.noammm.kav.ui.cutTrip
 
 // Kav's own planner for an extension (Kav.plan), and its routes put first in Kav's own results (the hook "results.add").
 //
@@ -179,7 +180,8 @@ object KavPlans {
     internal fun switched(
         journey: uk.noammm.kav.ActiveJourney, step: Int, k: Kept, after: Int, dep: Long, arr: Long,
     ): Pair<uk.noammm.kav.ActiveJourney, Int>? {
-        val trip = journey.trip
+        // The trip as its events tell it, with a destination changed on the way.
+        val trip = journey.cutTrip()
         if (trip.dep != dep || trip.arr != arr) return null
         val ride = trip.legs.getOrNull(after)?.takeIf { it.kind == Transit.LegKind.RIDE } ?: return null
         if (k.route.legs.none { it.kind == Transit.LegKind.RIDE }) return null

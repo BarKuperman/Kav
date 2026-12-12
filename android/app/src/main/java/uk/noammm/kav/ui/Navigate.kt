@@ -197,66 +197,81 @@ internal fun buildSteps(trip: Transit.Itinerary, fromLabel: String, toLabel: Str
 }
 
 // A destination changed on the way (the ride card's stop list, "Change destination to here"): the legs up to that
-// ride, the ride itself ending at the stop picked. Its arrival there is the rider's bus's live time for the stop where
-// Kav has one, else the plan's pace (rideTimes); its route line ends at the stop, so what follows it, the camera's
-// focus and where "arrived" is measured from (stepTarget) all mean the new end. A stop a line of the ride doesn't stop
-// at leaves that line as it was: the rider is on the one they picked the stop on.
-internal fun Transit.Leg.cutAt(stop: Int, r: Transit.Resolved, now: Long): Transit.Leg {
+// ride, the ride itself ending at the stop picked. Its arrival there is the plan's, at the plan's pace (the ride card's
+// times with nothing live), so the live times and delays that move a ride's plan move this one as they move any other;
+// its route line ends at the stop, so what follows it, the camera's focus and where "arrived" is measured from
+// (stepTarget) all mean the new end. A stop a line of the ride doesn't stop at leaves that line as it was.
+internal fun Transit.Leg.cutAt(stop: Int, r: Transit.Resolved): Transit.Leg {
+    val plan = Transit.Resolved(stops = r.stops)
     fun shorter(l: Transit.Leg): Transit.Leg {
         val i = l.stops.indexOf(stop)
         if (i < 1 || i == l.stops.lastIndex) return l
-        val at = rideTimes(l, r, l.tripId, r.stops, null, now).getOrNull(i)?.utc ?: l.arr
+        val at = rideTimes(l, plan, null, r.stops, null, 0).getOrNull(i)?.utc ?: l.arr
         val point = r.stops[stop]?.point
-        val line = if (point != null && l.shape.size >= 2) {
-            val k = l.shape.indices.minByOrNull { metres(l.shape[it].first, l.shape[it].second, point.first, point.second) } ?: 0
-            l.shape.subList(0, k + 1) + point
-        } else l.shape
+        // The road up to the stop as the ride goes: a road that passes near it twice, round a loop, ends at its own pass.
+        val along = if (point != null && l.shape.size >= 2) stopAlongs(l) { r.stops[it]?.point }.getOrNull(i) else null
+        val line = if (point != null && along != null) roadTo(l.shape, along) + point else l.shape
         return l.copy(toStop = stop, stops = l.stops.subList(0, i + 1), arr = at, shape = line, alternatives = emptyList())
     }
     val own = shorter(this)
     return if (alternatives.isEmpty()) own else own.copy(alternatives = alternatives.map(::shorter))
 }
 
-// The shortened trip and its steps, built once per journey: with a destination changed on the way, the trip's
-// service, notice and alerts each ask for them on every location fix, and the cut ride's times move only when the
-// journey itself does (a refresh or a change replaces the ActiveJourney), so they are built again then. rideTimes
-// with no rider fix ignores "now", so nothing here goes stale within a journey's life; KavLive.origin re-keys the
-// cache the way Resolved's own live data is invalidated.
-private class CutCache(val journey: ActiveJourney, val origin: String, val trip: Transit.Itinerary, val steps: List<Step>)
+// A road from its start to metres along it.
+private fun roadTo(path: List<Pair<Double, Double>>, metresAlong: Double): List<Pair<Double, Double>> {
+    val out = arrayListOf(path.first())
+    var walked = 0.0
+    for (i in 0 until path.lastIndex) {
+        walked += metres(path[i].first, path[i].second, path[i + 1].first, path[i + 1].second)
+        if (walked >= metresAlong) break
+        out += path[i + 1]
+    }
+    pointAlong(path, metresAlong)?.let { out += it }
+    return out
+}
+
+// The shortened trip, its end's name and its steps, made once for a trip, its change and the line the rider is on: the
+// trip's service, notice and alerts each ask for them on every location fix. Nothing in them is live, so a journey
+// refreshed with new live times keeps them, and the same trip object, as an unchanged trip keeps its own.
+private class CutCache(
+    val trip: Transit.Itinerary, val cut: uk.noammm.kav.DestCut, val pick: Int,
+    val out: Transit.Itinerary, val label: String, val steps: List<Step>,
+)
 @Volatile private var cutCache: CutCache? = null
 
-private fun ActiveJourney.cacheCut(): CutCache {
-    cutCache?.takeIf { it.journey === this && it.origin == KavLive.origin }?.let { return it }
-    val c = cut!!
+private fun ActiveJourney.cacheCut(c: uk.noammm.kav.DestCut): CutCache {
+    val pick = chosen[c.leg] ?: 0
+    cutCache?.takeIf { it.trip === trip && it.cut == c && it.pick == pick }?.let { return it }
     val out = run {
         val leg = trip.legs.getOrNull(c.leg)?.takeIf { it.kind == Transit.LegKind.RIDE } ?: return@run trip
-        val ride = leg.cutAt(c.stop, resolved, System.currentTimeMillis() / 1000)
-        if (ride.toStop != c.stop) return@run trip
+        val ride = leg.cutAt(c.stop, resolved)
+        // The line the rider is on, the one whose stops the stop was picked from, ends there; another line of the ride
+        // may not stop there at all.
+        val on = boardingChoice(ride, null, pick).first
+        if (on.toStop != c.stop) return@run trip
+        // When only that line stops there, it stands for the ride, its other lines kept in their places: where the trip
+        // ends (Step.Arrive) is its road's end.
+        val kept = if (ride.toStop == c.stop) ride else on.copy(alternatives = ride.alternatives)
         Transit.Itinerary(
-            trip.guid, trip.group, trip.legs.subList(0, c.leg) + ride, trip.dep, resolved.alightAt(ride),
+            trip.guid, trip.group, trip.legs.subList(0, c.leg) + kept, trip.dep, on.arr,
             trip.fare, trip.currency, trip.co2g, trip.accessible, trip.tags, trip.section, trip.sectionId,
             trip.singleFares, trip.provider, trip.policy,
         )
     }
-    return CutCache(this, KavLive.origin, out, buildSteps(out, fromLabel, endLabel())).also { cutCache = it }
+    val label = if (out === trip) toLabel else resolved.stop(c.stop)?.shown() ?: toLabel
+    return CutCache(trip, c, pick, out, label, buildSteps(out, fromLabel, label)).also { cutCache = it }
 }
 
 // The trip as it is with its destination changed on the way, or as it was when there's no change (or the stop isn't
 // on the ride any more, after the plan was refreshed: the change is left behind rather than cutting another leg).
-internal fun ActiveJourney.cutTrip(): Transit.Itinerary {
-    if (cut == null) return trip
-    return cacheCut().trip
-}
+internal fun ActiveJourney.cutTrip(): Transit.Itinerary = cut?.let { cacheCut(it).out } ?: trip
 
 // Where the trip ends as the rider changed it: that stop's name, else the place it was planned to.
-internal fun ActiveJourney.endLabel(): String = cut?.let { resolved.stop(it.stop)?.shown() } ?: toLabel
+internal fun ActiveJourney.endLabel(): String = cut?.let { cacheCut(it).label } ?: toLabel
 
 // The trip's steps with a destination change on the way applied. Everywhere the trip is followed (the navigation
 // screen, its service and notification, alerts, paying, what extensions are told) sees the same shortened route.
-internal fun ActiveJourney.steps(): List<Step> {
-    if (cut == null) return buildSteps(trip, fromLabel, toLabel)
-    return cacheCut().steps
-}
+internal fun ActiveJourney.steps(): List<Step> = cut?.let { cacheCut(it).steps } ?: buildSteps(trip, fromLabel, toLabel)
 
 // The destination the rider changed to is gone from the plan as it was refreshed (the stop isn't on the ride any
 // more), so the trip goes on to where it was planned: said once, rather than the change quietly doing nothing.
@@ -530,7 +545,7 @@ fun NavigateScreen(
     // The rider's taps here by name (ext/Actions.kt), and Kav's own of each for Kav.kavAction, set again as the screen
     // changes so they act on the step and the problem shown now.
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    fun tripArgs() = org.json.JSONObject().put("trip", uk.noammm.kav.ext.Slots.trip(trip, r))
+    fun tripArgs() = org.json.JSONObject().put("trip", uk.noammm.kav.ext.Slots.trip(shown, r))
     // A problem's times as Kav's warning says them (null when not known): when the rider gets to the change, when the
     // bus they can't take leaves and the next one they can; and that bus, the one the rider chose there.
     fun failureArgs(f: Failure) = tripArgs().put("reason", f.kind.name.lowercase()).put("key", f.key)

@@ -1214,7 +1214,7 @@ private fun Shell(model: KavModel) {
             val now = journey?.let { j ->
                 val s = steps?.takeIf { it.first === j.trip && it.second == j.cut }?.third
                     ?: j.steps().also { steps = Triple(j.trip, j.cut, it) }
-                uk.noammm.kav.ext.TripEvents.Seen(j.trip, step, s.lastIndex, shown)
+                uk.noammm.kav.ext.TripEvents.Seen(j.trip, step, s.lastIndex, shown, j.cut)
             }
             val events = uk.noammm.kav.ext.TripEvents.changes(was, now)
             val before = was; val ended = wasJourney

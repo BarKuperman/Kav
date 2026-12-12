@@ -240,7 +240,7 @@ internal fun HomeScreen(
                         // Each card comes, goes and moves with a fade and a glide: a trip starting or ending, the first recent trip.
                         HomeOrder.TRIP -> {
                             model.activeJourney?.let { journey -> item(key = "journey") {
-                                KavPart("home.journey", journey, { JSONObject().put("trip", Slots.trip(journey.trip, journey.resolved)) }, ownGap = true) {
+                                KavPart("home.journey", journey, { JSONObject().put("trip", Slots.trip(journey.cutTrip(), journey.resolved)) }, ownGap = true) {
                                     Box(listMotion().padding(top = K.gap4)) { JourneyCard(model, journey, onResume) }
                                 }
                             } }
@@ -439,7 +439,7 @@ private fun JourneyCard(model: KavModel, journey: ActiveJourney, onResume: () ->
         Row(Modifier.fillMaxWidth().padding(horizontal = K.gap4), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(T("Current trip", "הנסיעה הנוכחית"), style = K.type.caption)
-                Text(T("To ${journey.toLabel}", "אל ${journey.toLabel}"), style = K.type.headline,
+                Text(T("To ${journey.endLabel()}", "אל ${journey.endLabel()}"), style = K.type.headline,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             // Just the play mark, no circle around it; still a full 48 to the touch.
@@ -468,7 +468,7 @@ private fun JourneyCard(model: KavModel, journey: ActiveJourney, onResume: () ->
                     report = { model.openReport(it) },
                     // Paying for the ride as the trip's own page has it, an extension's ride.pay part too.
                     pay = Shown.payments,
-                    tripArgs = { JSONObject().put("trip", uk.noammm.kav.ext.Slots.trip(journey.trip, journey.resolved)) },
+                    tripArgs = { JSONObject().put("trip", uk.noammm.kav.ext.Slots.trip(journey.cutTrip(), journey.resolved)) },
                     navParts = false,
                     arrive = liveArrival(journey.cutTrip(), steps, current, journey.resolved, journey.chosen, model.fix, now))
             }

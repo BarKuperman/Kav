@@ -282,7 +282,7 @@ private fun BlockView(b: Blocks.Block, model: KavModel, links: ExtTripLinks, act
             Blocks.TripSource.JOURNEY -> {
                 val j = model.activeJourney
                 if (j == null) NoteCard(T("No trip under way.", "אין נסיעה בדרך."))
-                else ListGroup { row { ListRow(T("Your trip to ", "הנסיעה שלכם אל ") + j.toLabel, subtitle = T("Under way", "בדרך"), onClick = links.onResume) } }
+                else ListGroup { row { ListRow(T("Your trip to ", "הנסיעה שלכם אל ") + j.endLabel(), subtitle = T("Under way", "בדרך"), onClick = links.onResume) } }
             }
         }
         is Blocks.Row -> BlockRow(b, act)

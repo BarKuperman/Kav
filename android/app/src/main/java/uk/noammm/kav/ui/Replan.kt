@@ -511,6 +511,8 @@ internal fun switched(
             a.shapes + b.shapes, a.pollSecs, a.patterns + b.patterns, a.delays + b.delays),
         chosen = journey.chosen.filterKeys { it < from.keep },
         stopovers = stopovers,
+        // The route goes where the trip ends now: a destination changed on the way names it.
+        toLabel = journey.endLabel(),
         // The trip as it was kept opens the journey it became (DirectionsOnline), so its own self, not the shortened
         // copy the new route was planned from.
         before = journey.before + journey.trip,

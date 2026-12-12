@@ -11,6 +11,8 @@ import uk.noammm.kav.ui.Step
 import uk.noammm.kav.ui.isFresh
 import java.io.File
 import uk.noammm.kav.ui.steps
+import uk.noammm.kav.ui.cutTrip
+import uk.noammm.kav.ui.endLabel
 
 // The rider's trips, for an extension only once the rider allows it, each on the extension's page and off until then:
 // "trips.history", the trips Kav's Recent trips list has (Kav.trips), and "trips.follow", the trip the rider follows as
@@ -77,15 +79,16 @@ object TripAccess {
 object TripEvents {
     // A followed trip as far as its events go: the trip itself (a new one on the way is a replan), its step, the
     // index of its last step (Arrive), so an end there is an arrival, and the step card navigation shows (-1 while
-    // navigation isn't open). The rider can swipe to another card than the trip's step to look at it.
-    class Seen(val trip: Transit.Itinerary, val step: Int, val last: Int, val shown: Int = -1)
+    // navigation isn't open). The rider can swipe to another card than the trip's step to look at it. Its destination
+    // changed on the way (cut) is a new trip on the way too.
+    class Seen(val trip: Transit.Itinerary, val step: Int, val last: Int, val shown: Int = -1, val cut: uk.noammm.kav.DestCut? = null)
 
     // The events between what was seen and what is now, in order.
     internal fun changes(was: Seen?, now: Seen?): List<String> = when {
         was == null && now == null -> emptyList()
         was == null -> listOf("start")
         now == null -> listOf("end")
-        was.trip !== now.trip -> listOf("replan")
+        was.trip !== now.trip || was.cut != now.cut -> listOf("replan")
         was.step != now.step -> listOf("step")
         was.shown != now.shown -> listOf("shown")
         else -> emptyList()
@@ -108,7 +111,7 @@ object TripEvents {
         val stepJson = JSONObject().put("index", step).put("count", steps.size).put("kind", kind(s))
             .put("leg", leg?.let { Pipeline.legJson(it, r) } ?: JSONObject.NULL).put("legIndex", legIndex(s, j.trip))
             .put("alightAt", alightAt(s, j, fix, now) ?: JSONObject.NULL).put("shown", shown)
-        return JSONObject().put("event", event).put("trip", Slots.trip(j.trip, r)).put("from", j.fromLabel).put("to", j.toLabel)
+        return JSONObject().put("event", event).put("trip", Slots.trip(j.cutTrip(), r)).put("from", j.fromLabel).put("to", j.endLabel())
             .put("step", stepJson).put("steps", stepList(j, steps)).put("eta", journeyArrival(j, steps, step, fix, now))
             .apply { if (reason != null) put("reason", reason) }
     }
