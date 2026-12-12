@@ -280,11 +280,9 @@ internal fun cutLostAlert(journey: ActiveJourney): TripAlert? {
     if (journey.cutTrip() !== journey.trip) return null
     val stop = journey.resolved.stop(c.stop)?.shown()
     return TripAlert("cut-lost",
-        T("Destination change doesn't apply", "שינוי היעד לא חל"),
-        if (stop != null) T("The updated route no longer stops at $stop; the trip ends where it was planned",
-            "המסלול המעודכן לא עוצר יותר ב$stop; הנסיעה מסתיימת ביעד המתוכנן")
-        else T("The updated route no longer stops there; the trip ends where it was planned",
-            "המסלול המעודכן לא עוצר יותר שם; הנסיעה מסתיימת ביעד המתוכנן"))
+        T("Back to the planned destination", "חזרה ליעד המתוכנן"),
+        if (stop != null) T("The updated route doesn't stop at $stop.", "המסלול המעודכן לא עוצר ב$stop.")
+        else T("The updated route doesn't stop there.", "המסלול המעודכן לא עוצר שם."))
 }
 
 // Waiting for a train: paid at the station's gates, unless the rider is already inside, off another train.
@@ -743,7 +741,7 @@ fun NavigateScreen(
             if (confirmEnd) StartDialog(onDismissRequest = { confirmEnd = false }) { Column(Modifier.fillMaxWidth().panel(K.rCard, solid = true).padding(K.gap5), verticalArrangement = Arrangement.spacedBy(K.gap4)) { Text(T("End the trip?", "לסיים את הנסיעה?"), style = K.type.title); Text(T("The route won't be kept.", "המסלול לא יישמר."), style = K.type.subhead); Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(K.gap2)) { KavButton(T("Keep going", "להמשיך"), { confirmEnd = false }, Modifier.weight(1f).heightIn(min = 52.dp), style = ButtonStyle.Secondary); KavButton(T("End trip", "סיום נסיעה"), { confirmEnd = false; stopNow() }, Modifier.weight(1f).heightIn(min = 52.dp)) } } }
             // "Change destination to here" (the ride's stop list): confirming ends the trip at the stop picked; keeping
             // the route (dismiss, Cancel) leaves the trip exactly as it was.
-            cutAsk?.let { asked -> StartDialog(onDismissRequest = { cutAsk = null }) { Column(Modifier.fillMaxWidth().panel(K.rCard, solid = true).padding(K.gap5), verticalArrangement = Arrangement.spacedBy(K.gap4)) { Text(T("Change destination to here?", "שינוי יעד לכאן?"), style = K.type.title); Text(T("Stay on this ride until ", "נשארים באותה נסיעה עד ") + (r.stop(asked.stop)?.shown() ?: "") + T(". The rest of the route is dropped.", ". המשך המסלול מבוטל."), style = K.type.subhead); Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(K.gap2)) { KavButton(T("Cancel", "ביטול"), { cutAsk = null }, Modifier.weight(1f).heightIn(min = 52.dp), style = ButtonStyle.Secondary); KavButton(T("Change", "שינוי"), { cutAsk = null; model.activeJourney?.takeIf { it.trip === trip }?.let { model.activeJourney = it.copy(cut = asked) } }, Modifier.weight(1f).heightIn(min = 52.dp)) } } } }
+            cutAsk?.let { asked -> StartDialog(onDismissRequest = { cutAsk = null }) { Column(Modifier.fillMaxWidth().panel(K.rCard, solid = true).padding(K.gap5), verticalArrangement = Arrangement.spacedBy(K.gap4)) { val stop = r.stop(asked.stop)?.shown().orEmpty(); Text(T("End the trip at $stop?", "לסיים את הנסיעה ב$stop?"), style = K.type.title); Text(T("The rest of the route won't be kept.", "שאר המסלול לא יישמר."), style = K.type.subhead); Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(K.gap2)) { KavButton(T("Cancel", "ביטול"), { cutAsk = null }, Modifier.weight(1f).heightIn(min = 52.dp), style = ButtonStyle.Secondary); KavButton(T("End there", "לסיים שם"), { cutAsk = null; model.activeJourney?.takeIf { it.trip === trip }?.let { model.activeJourney = it.copy(cut = asked) } }, Modifier.weight(1f).heightIn(min = 52.dp)) } } } }
             if (tripSettings) BottomSheet({ tripSettings = false }, scrolls = true) { close ->
                 SheetHeader(T("Voice", "הקראה"), { close { tripSettings = false } })
                 OnTheWayChoices { voiceChanged++ }
@@ -1312,8 +1310,8 @@ internal fun StopRail(
     follow: (suspend (Int) -> Unit)? = null,
     // Its stops made a few a frame, for a rail in a card that's opening: all of them in its first frame take 36 to 50 ms.
     byFew: Boolean = false,
-    // "Change destination to here" on the ride being ridden: the stops still ahead, but the ride's own end, are marked
-    // with a flag and tappable; one's tap asks to end the trip there (the active ride card's confirm).
+    // "Change destination to here" on the ride being ridden: the stops still ahead, but where it's boarded and its own
+    // end, are marked with a flag and tappable; one's tap asks to end the trip there (the active ride card's confirm).
     pickStop: ((Int) -> Unit)? = null,
 ) {
     var made by remember(stops) { mutableIntStateOf(if (byFew) minOf(stops.size, RAIL_FEW) else stops.size) }
@@ -1376,10 +1374,10 @@ internal fun StopRail(
                 if (i >= made) return@forEachIndexed
                 val last = i == stops.lastIndex
                 val done = progress >= i + 1
-                val pick = if (pickStop != null && !done && !last) id else null
+                val pick = if (pickStop != null && !done && !last && i > 0) id else null
                 Row(
                     Modifier.fillMaxWidth()
-                        .then(if (pick != null) Modifier.clickable { pickStop?.invoke(pick) } else Modifier)
+                        .then(if (pick != null) Modifier.clickable(onClickLabel = T("End the trip here", "לסיים כאן את הנסיעה")) { pickStop?.invoke(pick) } else Modifier)
                         .onGloballyPositioned {
                             centres[i] = it.positionInParent().y + cap.coerceAtMost(it.size.height * .5f)
                             tops[i] = it.positionInParent().y.toInt()
