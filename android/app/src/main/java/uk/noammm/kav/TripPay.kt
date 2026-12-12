@@ -19,7 +19,8 @@ import uk.noammm.kav.ui.modeOf
 // ride's ticket. The section, line and stop to get off at are Kav's own, for Rav-Pass's section and the button back.
 internal data class TripPay(val section: RavPass.Section, val ride: PayFor, val ticket: String?)
 
-internal fun tripPay(journey: ActiveJourney, current: Int, kept: List<Ticket>, nowMs: Long): TripPay? {
+// fix: where the rider is, so aboard a bus its ticket goes by the bus they're on (ridePlate).
+internal fun tripPay(journey: ActiveJourney, current: Int, kept: List<Ticket>, nowMs: Long, fix: uk.noammm.kav.ui.Fix? = null): TripPay? {
     val steps = buildSteps(journey.trip, journey.fromLabel, journey.toLabel)
     if (steps.isEmpty()) return null
     val r = journey.resolved
@@ -35,7 +36,7 @@ internal fun tripPay(journey: ActiveJourney, current: Int, kept: List<Ticket>, n
     val section = RavPass.section(ride, r)
     val line = r.line(ride.lineId)?.number
     val payFor = PayFor(line, r.stopName(ride.toStop), RavPass.ride(ride, r).toString())
-    val plate = uk.noammm.kav.ui.ridePlate(ride, r)
+    val plate = uk.noammm.kav.ui.ridePlate(ride, r, if (aboard) uk.noammm.kav.ui.riderTrip(ride, r, fix, nowMs / 1000) else ride.tripId)
     val stop = uk.noammm.kav.ui.rideStop(ride, r)
     val ticket = kept.filter { it.overAt > nowMs && TicketView.matches(it, section, line, ride.dep * 1000, plate, stop) }.maxByOrNull { it.readAt }
     if (ticket != null) return TripPay(section, payFor, ticket.key)

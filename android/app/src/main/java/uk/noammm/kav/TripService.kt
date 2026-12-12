@@ -337,7 +337,8 @@ class TripService : Service() {
         if (!PayEntry.chosen(this)) return null
         val (journey, step) = journey() ?: return null
         TicketStore.load(this)
-        return tripPay(journey, step, TicketStore.kept, System.currentTimeMillis())
+        val latest = listOfNotNull(fix, TripBridge.fixNow?.invoke()).maxByOrNull { it.at }
+        return tripPay(journey, step, TicketStore.kept, System.currentTimeMillis(), latest)
     }
 
     private fun notice(): TripNotice? {

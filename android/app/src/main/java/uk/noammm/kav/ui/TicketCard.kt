@@ -544,9 +544,10 @@ private fun ExitTicketRow(t: Ticket, inset: androidx.compose.ui.unit.Dp, onClick
 }
 
 // A ride's own bus as a ticket is matched to it: the number plate of its live vehicle, when Kav has one, and its boarding
-// stop's ministry code.
-internal fun ridePlate(ride: uk.noammm.kav.data.Transit.Leg, r: uk.noammm.kav.data.Transit.Resolved): String? =
-    r.arrival(ride)?.vehicleId?.let(uk.noammm.kav.data.KavLive::plateOf)
+// stop's ministry code. trip: the bus the rider is on (riderTrip), which aboard can be another of the line than the
+// planned one; null, one with no live data.
+internal fun ridePlate(ride: uk.noammm.kav.data.Transit.Leg, r: uk.noammm.kav.data.Transit.Resolved, trip: Long? = ride.tripId): String? =
+    (if (trip == ride.tripId) r.arrival(ride) else trip?.let { busOn(ride, r, it) })?.vehicleId?.let(uk.noammm.kav.data.KavLive::plateOf)
 
 internal fun rideStop(ride: uk.noammm.kav.data.Transit.Leg, r: uk.noammm.kav.data.Transit.Resolved): Int? =
     r.stop(ride.fromStop)?.ministryCode()

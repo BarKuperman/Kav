@@ -338,8 +338,8 @@ fun NavigateScreen(
     // The top bar's pay button, for the ride the trip notification pays for (tripPay): its ticket once Kav has read one for
     // it, else the pay app where the card has no pay control of its own (barPay).
     val liveNow = liveTickets()
-    val payNow = remember(journey, currentStep, liveNow, Shown.payments) {
-        if (journey == null || !Shown.payments) null else barPay(uk.noammm.kav.tripPay(journey, currentStep, liveNow, System.currentTimeMillis()))
+    val payNow = remember(journey, currentStep, liveNow, Shown.payments, fix) {
+        if (journey == null || !Shown.payments) null else barPay(uk.noammm.kav.tripPay(journey, currentStep, liveNow, System.currentTimeMillis(), fix))
     }
     // The ride waited for now, or next before any ride (walking to the stop counts), whichever page is looked at: on the
     // map its bus is the soonest of its line to come.
@@ -1085,7 +1085,9 @@ internal fun StepCard(
                 // extensions' views of ride.pay) stays under the line.
                 val payAbout = tripArgs?.let { args -> { args().put("leg", uk.noammm.kav.ext.Pipeline.legJson(ride, r)).put("index", step.legIndex) } }
                 val payPart = if (pay && payAbout != null) rememberPart("ride.pay", ride, payAbout) else null
-                val payButton = pay && ridePayButton(ride, r, payPart)
+                // Its ticket goes by the bus the rider is on, which can be another of the line than the planned one.
+                val plate = ridePlate(ride, r, trip)
+                val payButton = pay && ridePayButton(ride, r, payPart, plate)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(K.gap2)) {
                     Box(Modifier.weight(1f)) { LineRow(ride, r) }
                     if (payButton) RidePayButton(ride, r)
@@ -1100,7 +1102,7 @@ internal fun StepCard(
                         style = K.type.subhead, color = K.textSecondary, modifier = Modifier.padding(top = K.gap2))
                 }
                 // Above the stops, so a long ride's paying is in sight without scrolling.
-                if (pay) RidePay(ride, r, payAbout, part = payPart, button = payButton, exit = true)
+                if (pay) RidePay(ride, r, payAbout, part = payPart, button = payButton, exit = true, plate = plate)
                 if (stops.size > 1) {
                     // The rail draws its first stop 5 dp into its row, hence the 5 dp less above it.
                     if (pay && !(payButton && payPart == null)) {

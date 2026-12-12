@@ -382,12 +382,13 @@ internal fun paidOnBoard(section: RavPass.Section) = section == RavPass.Section.
 // Kav yet (the ticket shows under the line instead), and no extension replacing its row (ride.pay).
 internal fun payByButton(section: RavPass.Section, ticket: Boolean, replaced: Boolean) = paidOnBoard(section) && !ticket && !replaced
 
-// The same for a ride on a trip's card, with what extensions made for its ride.pay part.
+// The same for a ride on a trip's card, with what extensions made for its ride.pay part. plate: the plate of the bus the
+// rider is on (ridePlate).
 @Composable
-internal fun ridePayButton(ride: Transit.Leg, r: Transit.Resolved, part: PartViews?): Boolean {
+internal fun ridePayButton(ride: Transit.Leg, r: Transit.Resolved, part: PartViews?, plate: String? = ridePlate(ride, r)): Boolean {
     if (!Shown.payments) return false
     val section = RavPass.section(ride, r)
-    return payByButton(section, rideTicket(section, r.line(ride.lineId)?.number, ride.dep * 1000, ridePlate(ride, r), rideStop(ride, r)) != null,
+    return payByButton(section, rideTicket(section, r.line(ride.lineId)?.number, ride.dep * 1000, plate, rideStop(ride, r)) != null,
         part?.replaced != null)
 }
 
@@ -433,13 +434,14 @@ private fun PayRow(ctx: Context, section: RavPass.Section, carmelit: Boolean, bo
 
 // A ride of a trip, by its own section, boarding stop, line and departure, and the stop it gets off at (for the button back
 // to Kav). about: what its pay row's part (ride.pay) is told, the trip, the leg and its index; none, no part. exit: the card
-// the rider rides the train with, where an entrance still open offers its exit ticket (RideTicketRow).
+// the rider rides the train with, where an entrance still open offers its exit ticket (RideTicketRow). plate: the plate of
+// the bus the rider is on (ridePlate).
 @Composable
 internal fun RidePay(ride: Transit.Leg, r: Transit.Resolved, about: (() -> org.json.JSONObject)? = null, first: Boolean = false,
-    part: PartViews? = null, button: Boolean = false, exit: Boolean = false) =
+    part: PartViews? = null, button: Boolean = false, exit: Boolean = false, plate: String? = ridePlate(ride, r)) =
     RidePay(RavPass.section(ride, r), RavPass.carmelit(ride, r), r.stop(ride.fromStop)?.shown(), r.line(ride.lineId)?.number, ride.dep * 1000,
         r.stopName(ride.toStop), remember(ride) { RavPass.ride(ride, r).toString() }, ride, about, first, part, button, exit,
-        ridePlate(ride, r), rideStop(ride, r))
+        plate, rideStop(ride, r))
 
 // "Pay with Rav-Pass": one switch for paying with Rav-Pass and everything it needs, all or nothing:
 // Rav-Pass itself on the phone, Kav payments (KavPay: the ticket reader and the button back to Kav while paying), and Kav
