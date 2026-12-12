@@ -230,9 +230,11 @@ private fun roadTo(path: List<Pair<Double, Double>>, metresAlong: Double): List<
     return out
 }
 
-// The shortened trip, its end's name and its steps, made once for a trip, its change and the line the rider is on: the
-// trip's service, notice and alerts each ask for them on every location fix. Nothing in them is live, so a journey
-// refreshed with new live times keeps them, and the same trip object, as an unchanged trip keeps its own.
+// The shortened trip and its steps, made once for a trip, its change and the line the rider is on: the trip's service,
+// notice and alerts each ask for them on every location fix. Nothing in the trip is live, so a journey refreshed with new
+// live times keeps it, the same trip object, as an unchanged trip keeps its own. The end's name is read each time (the
+// stop's name in Kav's language can come only once the timetable is loaded, after a restart): the steps are made again
+// when it changes.
 private class CutCache(
     val trip: Transit.Itinerary, val cut: uk.noammm.kav.DestCut, val pick: Int,
     val out: Transit.Itinerary, val label: String, val steps: List<Step>,
@@ -241,8 +243,8 @@ private class CutCache(
 
 private fun ActiveJourney.cacheCut(c: uk.noammm.kav.DestCut): CutCache {
     val pick = chosen[c.leg] ?: 0
-    cutCache?.takeIf { it.trip === trip && it.cut == c && it.pick == pick }?.let { return it }
-    val out = run {
+    val kept = cutCache?.takeIf { it.trip === trip && it.cut == c && it.pick == pick }
+    val out = kept?.out ?: run {
         val leg = trip.legs.getOrNull(c.leg)?.takeIf { it.kind == Transit.LegKind.RIDE } ?: return@run trip
         val ride = leg.cutAt(c.stop, resolved)
         // The line the rider is on, the one whose stops the stop was picked from, ends there; another line of the ride
@@ -251,14 +253,15 @@ private fun ActiveJourney.cacheCut(c: uk.noammm.kav.DestCut): CutCache {
         if (on.toStop != c.stop) return@run trip
         // When only that line stops there, it stands for the ride, its other lines kept in their places: where the trip
         // ends (Step.Arrive) is its road's end.
-        val kept = if (ride.toStop == c.stop) ride else on.copy(alternatives = ride.alternatives)
+        val leg2 = if (ride.toStop == c.stop) ride else on.copy(alternatives = ride.alternatives)
         Transit.Itinerary(
-            trip.guid, trip.group, trip.legs.subList(0, c.leg) + kept, trip.dep, on.arr,
+            trip.guid, trip.group, trip.legs.subList(0, c.leg) + leg2, trip.dep, on.arr,
             trip.fare, trip.currency, trip.co2g, trip.accessible, trip.tags, trip.section, trip.sectionId,
             trip.singleFares, trip.provider, trip.policy,
         )
     }
     val label = if (out === trip) toLabel else resolved.stop(c.stop)?.shown() ?: toLabel
+    if (kept != null && kept.label == label) return kept
     return CutCache(trip, c, pick, out, label, buildSteps(out, fromLabel, label)).also { cutCache = it }
 }
 
@@ -1311,7 +1314,7 @@ internal fun StopRail(
     // Its stops made a few a frame, for a rail in a card that's opening: all of them in its first frame take 36 to 50 ms.
     byFew: Boolean = false,
     // "Change destination to here" on the ride being ridden: the stops still ahead, but where it's boarded and its own
-    // end, are marked with a flag and tappable; one's tap asks to end the trip there (the active ride card's confirm).
+    // end, are tappable; one's tap asks to end the trip there (the active ride card's confirm).
     pickStop: ((Int) -> Unit)? = null,
 ) {
     var made by remember(stops) { mutableIntStateOf(if (byFew) minOf(stops.size, RAIL_FEW) else stops.size) }
@@ -1392,10 +1395,6 @@ internal fun StopRail(
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(vertical = 3.dp),
                     )
-                    if (pick != null) {
-                        Icon(Icons.Rounded.OutlinedFlag, contentDescription = null, tint = K.dim, modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(K.gap1))
-                    }
                     val time = times.getOrNull(i)
                     if (time != null) androidx.compose.animation.AnimatedVisibility(
                         !done, enter = androidx.compose.animation.fadeIn(tween(240)), exit = androidx.compose.animation.fadeOut(tween(240)),
