@@ -15,6 +15,11 @@
 </p>
 
 <p align="center">
+  <a href="https://fdroid.link/#https://imnoammm.github.io/kav-fdroid/repo?fingerprint=01A2D98E221F2F0F7AE6211094D65D2E99BE2D7C2254B2264606E6BFD02B0D88"><img alt="Add to F-Droid" src="https://img.shields.io/badge/Add%20to%20F--Droid-1976D2?style=for-the-badge&logo=fdroid&logoColor=white"></a>
+  <a href="https://kavapp.link/download#obtainium"><img alt="Add to Obtainium" src="https://img.shields.io/badge/Add%20to%20Obtainium-D2BCFD?style=for-the-badge&logo=obtainium&logoColor=black"></a>
+</p>
+
+<p align="center">
   <a href="https://www.buymeacoffee.com/Noamm"><img alt="Buy Me A Coffee" src="https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png"></a>
 </p>
 
