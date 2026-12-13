@@ -164,6 +164,15 @@ object LinkAsked {
     }
 }
 
+internal object PendingSavedTrip {
+    var id by mutableStateOf<Long?>(null)
+    fun offer(intent: Intent?): Boolean {
+        if (intent?.action != SavedTripReminders.ACTION_OPEN) return false
+        intent.getLongExtra(SavedTripReminders.EXTRA_SAVED_TRIP, 0L).takeIf { it > 0 }?.let { id = it }
+        return true
+    }
+}
+
 // A line alert's stop, opened on the Stations tab when the alert is tapped.
 object PendingStop {
     var key by mutableStateOf<String?>(null)
@@ -403,7 +412,7 @@ class MainActivity : ComponentActivity() {
         T.lang = Prefs.lang(this)
         // Restored, or reopened from Recents: the link or backup was already handled.
         val fresh = savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0
-        if (fresh && !uk.noammm.kav.ui.PendingExtension.offer(intent) && !PendingBackup.offer(this, intent?.data)) linkOf(intent)?.let { PendingLink.plan = it }
+        if (fresh && !PendingSavedTrip.offer(intent) && !uk.noammm.kav.ui.PendingExtension.offer(intent) && !PendingBackup.offer(this, intent?.data)) linkOf(intent)?.let { PendingLink.plan = it }
         if (fresh) intent?.getStringExtra(LineAlerts.EXTRA_STOP)?.let { PendingStop.key = it }
         if (fresh) intent?.getStringExtra(uk.noammm.kav.data.PayCalls.EXTRA_TICKET)?.let { TicketStore.opened = it }
         if (fresh) PayEntry.take(this, intent)
@@ -459,6 +468,7 @@ class MainActivity : ComponentActivity() {
         PayEntry.resumed(this)
         // Kav is in front again after every location prompt, so it sees each refusal here.
         uk.noammm.kav.ui.LocationTap.note(this)
+        SavedTripReminders.reschedule(this)
     }
 
     override fun onPause() {
@@ -520,6 +530,7 @@ class MainActivity : ComponentActivity() {
         if (uk.noammm.kav.ext.SafeStart.take(this, intent)) return
         if (PayEntry.take(this, intent)) return
         if (ExtWidgets.take(this, intent)) return
+        if (PendingSavedTrip.offer(intent)) return
         intent.getStringExtra(uk.noammm.kav.data.PayCalls.EXTRA_TICKET)?.let { TicketStore.opened = it; return }
         intent.getStringExtra(LineAlerts.EXTRA_STOP)?.let { PendingStop.key = it; return }
         if (uk.noammm.kav.ui.PendingExtension.offer(intent)) return
@@ -696,6 +707,7 @@ class KavModel(net: Net? = null, ctx: Context? = null) : ViewModel() {
     fun removeSavedTrip(ctx: Context, id: Long) {
         val dir = uk.noammm.kav.data.SavedTrips.dir(ctx)
         savedTrips = savedTrips.filter { it.id != id }
+        SavedTripReminders.remove(ctx, id)
         viewModelScope.launch { savedTripsFile { uk.noammm.kav.data.SavedTrips.remove(dir, id) } }
     }
     fun orderSavedTrips(ctx: Context, ids: List<Long>) {
@@ -1262,6 +1274,11 @@ private fun Shell(model: KavModel) {
         }
     }
 
+    LaunchedEffect(model) {
+        snapshotFlow { PendingSavedTrip.id }.collect { id ->
+            if (id != null) model.tab = Tab.Directions
+        }
+    }
     LaunchedEffect(model) {
         snapshotFlow { PendingStop.key }.collect { key ->
             if (key == null) return@collect

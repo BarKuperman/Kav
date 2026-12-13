@@ -1,0 +1,29 @@
+package uk.noammm.kav.data
+
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+
+internal object SavedTripReminderTimes {
+    val zone: ZoneId = ZoneId.of("Asia/Jerusalem")
+    fun date(epoch: Long): LocalDate = Instant.ofEpochSecond(epoch).atZone(zone).toLocalDate()
+    fun time(epoch: Long): LocalTime = Instant.ofEpochSecond(epoch).atZone(zone).toLocalTime().withSecond(0).withNano(0)
+    fun on(date: LocalDate, time: LocalTime): Long = date.atTime(time).atZone(zone).toEpochSecond()
+    fun repeatsOn(date: LocalDate): Boolean = date.dayOfWeek != DayOfWeek.FRIDAY && date.dayOfWeek != DayOfWeek.SATURDAY
+    fun nextWeekday(anchor: Long, after: Long, minutes: Int, now: Long): Long {
+        val first = if (after == 0L) date(anchor) else date(after).plusDays(1)
+        return generateSequence(maxOf(first, date(now))) { it.plusDays(1) }.filter(::repeatsOn).map {
+            on(it, time(anchor))
+        }.first { canSet(it, minutes, now) }
+    }
+    fun matches(planned: Long, anchor: Long): Boolean = planned > 0 && planned / 60 == anchor / 60
+    fun at(departure: Long, minutes: Int): Long = departure - minutes * 60L
+    fun canSet(departure: Long, minutes: Int, now: Long): Boolean = minutes in 1..1440 && at(departure, minutes) > now
+    // The picker's one candidate a reminder can actually be set for becomes the chosen departure on its own;
+    // zero or several settable ones stay the rider's to pick. A listed departure whose reminder time has already
+    // passed for the active offset is not settable and never auto-picked.
+    fun autoPick(choices: List<Long>, minutes: Int, now: Long): Long? = choices.filter { canSet(it, minutes, now) }.singleOrNull()
+    fun due(departure: Long, minutes: Int, now: Long): Boolean = now >= at(departure, minutes) && now < departure
+}

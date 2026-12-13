@@ -343,6 +343,14 @@ fun DirectionsOnline(model: KavModel) {
             showResults = true
         }
     }
+    LaunchedEffect(uk.noammm.kav.PendingSavedTrip.id) {
+        val id = uk.noammm.kav.PendingSavedTrip.id ?: return@LaunchedEffect
+        val entry = withContext(Dispatchers.IO) { uk.noammm.kav.data.SavedTrips.read(uk.noammm.kav.data.SavedTrips.dir(ctx), id) }
+        if (uk.noammm.kav.PendingSavedTrip.id == id) {
+            uk.noammm.kav.PendingSavedTrip.id = null
+            if (entry != null) openKept(entry.journey)
+        }
+    }
     LaunchedEffect(model.pendingRecent) { model.pendingRecent?.let { model.pendingRecent = null; planRecent(it) } }
     LaunchedEffect(model.pendingFrom, model.pendingTo) {
         if (model.pendingFrom != null || model.pendingTo != null) {
