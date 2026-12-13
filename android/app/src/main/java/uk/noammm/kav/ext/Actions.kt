@@ -24,7 +24,7 @@ object Actions {
         "trip.track", "nav.step", "nav.board.select", "nav.replan", "nav.replan.keep", "nav.plan", "nav.exit", "share.send",
         "pay.mode", "pay.offer.hide", "pay.place.open", "pay.history.clear", "ticket.ravpass.open",
         "live.vehicle.open", "live.stop.open", "stop.alerts.open", "line.alerts.save", "line.getoff", "report.send",
-        "place.pick", "link.open", "link.shared", "results.route.open",
+        "place.pick", "link.open", "link.shared", "results.route.pin",
     )
 
     const val CAPABILITY = "action."
@@ -76,7 +76,7 @@ object Actions {
     }
 
     // Actions whose own handling needs to know which extension asked (its namespace, put in the arguments as "caller").
-    private val NEEDS_CALLER = setOf("results.route.open")
+    private val NEEDS_CALLER = setOf("results.route.pin")
 
     // Kav's own handling, asked for by an extension: on the main thread, with no extension asked. caller: the asking
     // extension's namespace, given to the actions that need it (set by Kav, so an extension can't speak for another).
