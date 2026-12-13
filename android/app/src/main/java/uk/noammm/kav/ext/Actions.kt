@@ -24,7 +24,7 @@ object Actions {
         "trip.track", "nav.step", "nav.board.select", "nav.replan", "nav.replan.keep", "nav.plan", "nav.exit", "share.send",
         "pay.mode", "pay.offer.hide", "pay.place.open", "pay.history.clear", "ticket.ravpass.open",
         "live.vehicle.open", "live.stop.open", "stop.alerts.open", "line.alerts.save", "line.getoff", "report.send",
-        "place.pick", "link.open", "link.shared",
+        "place.pick", "link.open", "link.shared", "results.route.pin",
     )
 
     const val CAPABILITY = "action."
@@ -75,10 +75,15 @@ object Actions {
         return chain(holders) { h -> NativeGuard.call(h.identity, "action $name") { h.action.run(activity, text) } }
     }
 
-    // Kav's own handling, asked for by an extension: on the main thread, with no extension asked.
-    fun kav(name: String, ctx: Context, args: String) {
+    // Actions whose own handling needs to know which extension asked (its namespace, put in the arguments as "caller").
+    private val NEEDS_CALLER = setOf("results.route.pin")
+
+    // Kav's own handling, asked for by an extension: on the main thread, with no extension asked. caller: the asking
+    // extension's namespace, given to the actions that need it (set by Kav, so an extension can't speak for another).
+    fun kav(name: String, ctx: Context, args: String, caller: Namespace? = null) {
         val handle = own[name] ?: throw IllegalArgumentException("$name isn't an action Kav has, or its screen hasn't opened yet")
         val a = JSONObject(args.ifBlank { "{}" })
+        if (name in NEEDS_CALLER) { a.remove("caller"); if (caller != null) a.put("caller", caller.key) }
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) handle(ctx, a)
         else android.os.Handler(android.os.Looper.getMainLooper()).post { handle(ctx, a) }
     }

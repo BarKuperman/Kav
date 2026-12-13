@@ -47,6 +47,9 @@ import org.json.JSONObject
 import uk.noammm.kav.Tab
 import uk.noammm.kav.ext.Actions
 
+// A route an extension pinned on top of its tab: its title, and the route as Kav read it.
+private class PinnedRoute(val title: String, val trip: Transit.Itinerary, val resolved: Transit.Resolved)
+
 private data class OpenTrip(
     val trip: Transit.Itinerary,
     val resolved: Transit.Resolved,
@@ -183,6 +186,8 @@ fun DirectionsOnline(model: KavModel) {
     var resolved by remember { mutableStateOf(Transit.Resolved()) }
 
     var open by remember { mutableStateOf<OpenTrip?>(null) }
+    // Routes extensions pinned on top of their own tabs (results.route.pin), by tab.
+    var pinned by remember { mutableStateOf<Map<String, PinnedRoute>>(emptyMap()) }
     // A trip page opened by a tap: an extension holding "trip.open" goes first (ext/Actions.kt).
     var asking by remember { mutableStateOf<OpenTrip?>(null) }
     fun openTrip(o: OpenTrip) {
@@ -200,6 +205,20 @@ fun DirectionsOnline(model: KavModel) {
     DisposableEffect(Unit) {
         uk.noammm.kav.ext.Actions.own("trip.open") { _, _ -> asking?.let { open = it } }
         uk.noammm.kav.ext.Actions.own("plan") { _, _ -> planOwn = true; planAgain++; showResults = true }
+        // A route an extension pins on top of its own tab (a route someone shared, say), given as a plan with that one route
+        // and a title: read as its planner's answers are, in its namespace, and drawn as Kav's own route card, which opens
+        // it. No plan takes its pin away.
+        uk.noammm.kav.ext.Actions.own("results.route.pin") { _, a ->
+            val ns = uk.noammm.kav.ext.Namespace.of(a.optString("caller")) ?: return@own
+            val key = "ext:" + ns.key
+            val plan = a.optJSONObject("plan")
+            val parsed = plan?.let { p ->
+                runCatching { uk.noammm.kav.ext.PlanChecks.check(KavPlan.parse(p.toString(), emptyList(), ns)).planned }.getOrNull()
+            }
+            val trip = parsed?.plan?.itineraries?.firstOrNull()
+            pinned = if (parsed == null || trip == null) pinned - key
+                else pinned + (key to PinnedRoute(a.optString("title").trim().take(80), trip, parsed.resolved))
+        }
         onDispose { }
     }
     var sort by remember { mutableStateOf(Sort.RECOMMENDED) }
@@ -953,6 +972,19 @@ fun DirectionsOnline(model: KavModel) {
                         PlannerTabs(tabs, planner, { picked ->
                             resultAction("results.planner.select", { JSONObject().put("source", picked) }) { tab = picked }
                         }, listMotion().padding(horizontal = K.gap4, vertical = K.gap2))
+                    }
+                }
+                // The route the tab's extension pinned, under its title, on top of whatever the tab shows (its routes in any
+                // order, while they're found, or none): Kav's own card, with the lines extensions add, opening as any route.
+                pinned[planner]?.let { p ->
+                    item(key = "pinned") {
+                        Column(listMotion().padding(horizontal = K.gap4)) {
+                            if (p.title.isNotEmpty()) SectionHeader(p.title, top = K.gap2)
+                            ItineraryCard(p.trip, p.resolved, footer = resultFooter(model, null, p.trip, p.resolved)) {
+                                openTrip(OpenTrip(p.trip, p.resolved, fromPlace?.name ?: hereName(), toPlace?.name ?: T("Destination", "יעד")))
+                            }
+                            Spacer(Modifier.height(K.gap3))
+                        }
                     }
                 }
             }

@@ -438,7 +438,7 @@ object Native {
 
         override fun kavAction(name: String, activity: Context, args: String?) {
             needs("kavAction", null)
-            Actions.kav(name, activity, args.orEmpty())
+            Actions.kav(name, activity, args.orEmpty(), i.namespace)
         }
 
         override fun part(name: String, where: String, card: Kav.Card?) {

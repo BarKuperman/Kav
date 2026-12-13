@@ -542,6 +542,7 @@ private fun actionWords(name: String) = when (name) {
     "place.pick" -> T("choosing places", "בחירת מקומות")
     "link.open" -> T("opening trip links", "פתיחת קישורים לנסיעות")
     "link.shared" -> T("opening other apps' links shared to Kav", "פתיחת קישורים של אפליקציות אחרות ששותפו לKav")
+    "results.route.pin" -> T("pinning a route on top of an extension's results", "הצמדת מסלול לראש התוצאות של תוסף")
     else -> T.ltr(name)
 }
 
