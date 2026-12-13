@@ -282,22 +282,22 @@ internal fun NativeScreen(model: KavModel, identity: String, title: String, page
             if (onBack != null) {
                 AndroidView(factory = { c -> Native.view(identity, "screen $page") { screen.create(c, JSONObject(args).toString()) } ?: FrameLayout(c) },
                     modifier = Modifier.fillMaxSize().padding(horizontal = K.gap4))
-                return@key
-            }
-            // The scaffold draws the tab bar over tabs, so reserve its measured area instead of letting it
-            // cover the bottom of the extension's own scroller. With the keyboard up, use the larger cover.
-            val bottom = maxOf(LocalBottomBarInset.current, bottomCover())
-            AndroidView(factory = { c ->
-                FrameLayout(c).apply {
-                    // AndroidView does not clip its native content by default.
-                    outlineProvider = ViewOutlineProvider.BOUNDS
-                    clipToOutline = true
-                    Native.view(identity, "screen $page") { screen.create(c, JSONObject(args).toString()) }?.let { content ->
-                        addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            } else {
+                // The scaffold draws the tab bar over tabs, so reserve its measured area instead of letting it
+                // cover the bottom of the extension's own scroller. With the keyboard up, use the larger cover.
+                val bottom = maxOf(LocalBottomBarInset.current, bottomCover())
+                AndroidView(factory = { c ->
+                    FrameLayout(c).apply {
+                        // AndroidView does not clip its native content by default.
+                        outlineProvider = ViewOutlineProvider.BOUNDS
+                        clipToOutline = true
+                        Native.view(identity, "screen $page") { screen.create(c, JSONObject(args).toString()) }?.let { content ->
+                            addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                        }
                     }
-                }
-            }, modifier = Modifier.weight(1f).fillMaxWidth()
-                .padding(start = K.gap4, end = K.gap4, bottom = bottom).clipToBounds())
+                }, modifier = Modifier.weight(1f).fillMaxWidth()
+                    .padding(start = K.gap4, end = K.gap4, bottom = bottom).clipToBounds())
+            }
         }
     }
 }
