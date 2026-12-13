@@ -16,11 +16,11 @@
 
 <p align="center">
   <a href="https://fdroid.link/#https://imnoammm.github.io/kav-fdroid/repo?fingerprint=01A2D98E221F2F0F7AE6211094D65D2E99BE2D7C2254B2264606E6BFD02B0D88"><img alt="Add to F-Droid" src="https://img.shields.io/badge/Add%20to%20F--Droid-1976D2?style=for-the-badge&logo=fdroid&logoColor=white"></a>
-  <a href="https://kavapp.link/download#obtainium"><img alt="Add to Obtainium" src="https://img.shields.io/badge/Add%20to%20Obtainium-D2BCFD?style=for-the-badge&logo=obtainium&logoColor=black"></a>
+  <a href="https://kavapp.link/obtainium.html"><img alt="Add to Obtainium" src="https://img.shields.io/badge/Add%20to%20Obtainium-D2BCFD?style=for-the-badge&logo=obtainium&logoColor=black"></a>
 </p>
 
 <p align="center">
-  <a href="https://www.buymeacoffee.com/Noamm"><img alt="Buy Me A Coffee" src="https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png"></a>
+  <a href="https://www.buymeacoffee.com/Noamm"><img alt="Buy Me A Coffee" src="https://cdn.buymeacoffee.com/buttons/v2/default-orange.png" height="37"></a>
 </p>
 
 https://github.com/user-attachments/assets/e24440ee-d630-4a5f-b054-bbb5be0134e7
@@ -130,7 +130,7 @@ You can also get Kav and its updates from Kav's own F-Droid repository, or with 
 - **F-Droid:** open [this link](https://fdroid.link/#https://imnoammm.github.io/kav-fdroid/repo?fingerprint=01A2D98E221F2F0F7AE6211094D65D2E99BE2D7C2254B2264606E6BFD02B0D88) on your phone and tap Add.
   Or add the address `https://imnoammm.github.io/kav-fdroid/repo` with the fingerprint
   `01A2D98E221F2F0F7AE6211094D65D2E99BE2D7C2254B2264606E6BFD02B0D88`.
-- **Obtainium:** [add Kav to Obtainium](https://kavapp.link/download#obtainium).
+- **Obtainium:** [add Kav to Obtainium](https://kavapp.link/obtainium.html).
 
 GitHub builds every APK there from the code in this repo, and you can check the
 one you downloaded with the [GitHub CLI](https://cli.github.com):
