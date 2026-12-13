@@ -157,7 +157,8 @@ def bundle(key):
     try:
         run(["python3", BUNDLER], os.path.join(BUILD, "bundle.log"), KAV_FROM=today, KAV_BBOX="national", KAV_REGION="il",
             KAV_MANIFEST="1", KAV_GTFS=os.path.join(OFFICIAL, "mot-gtfs.zip"),
-            KAV_NAIM=os.path.join(OFFICIAL, "naim-gtfs.zip"), KAV_OUT=new)
+            KAV_NAIM=os.path.join(OFFICIAL, "naim-gtfs.zip"),
+            KAV_SABABUS=os.path.join(OFFICIAL, "sababus-gtfs.zip"), KAV_OUT=new)
         os.remove(os.path.join(new, "il.kav"))
         signature = subprocess.run(["openssl", "dgst", "-sha256", "-sign", key, os.path.join(new, "manifest.json")],
                                    check=True, capture_output=True).stdout
@@ -228,7 +229,8 @@ def rebuild():
 def publish():
     """What kav-live reads of tonight's timetable: the live updates name trips by their route's direction in it and find
     each trip's stops in it; the weekend lines' timetable goes to its catalog."""
-    for name, folder in (("directions.json", BUILD), ("trip-patterns.json", BUILD), ("naim-gtfs.zip", OFFICIAL)):
+    for name, folder in (("directions.json", BUILD), ("trip-patterns.json", BUILD),
+                         ("naim-gtfs.zip", OFFICIAL), ("sababus-live.zip", OFFICIAL)):
         if os.path.exists(os.path.join(folder, name)):
             with open(os.path.join(folder, name), "rb") as f:
                 put(os.path.join(REALTIME, name), f.read())

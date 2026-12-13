@@ -486,7 +486,9 @@ internal fun weekWays(net: Net, route: Int, ends: Map<Int, Pair<Int, Int>>): Lis
     // enough: lines of different cities can start at one station).
     val base = net.rShort[route].trimEnd { it in '\u05d0'..'\u05ea' }
     val myWays = row.routes.mapNotNull { r -> endsOf(r)?.let { wayKey(net, it) } }
-    val kin = if (base.isEmpty() || net.rType[route] != 3) emptyList() else (0 until net.nRoutes).filter { r ->
+    // Sababus uses the whole color as its number. Its return bus can start at a different stop.
+    val kin = if (net.agencyOf(route) == "סבבוס") (0 until net.nRoutes).filter { sameLine(net, it, route) }
+    else if (base.isEmpty() || net.rType[route] != 3) emptyList() else (0 until net.nRoutes).filter { r ->
         net.rShort[r] != net.rShort[route] && net.rType[r] == net.rType[route] && net.rShort[r].trimEnd { it in '\u05d0'..'\u05ea' } == base &&
             net.rAgency.getOrElse(r) { -1 } == net.rAgency.getOrElse(route) { -1 } &&
             endsOf(r)?.let { sameEnds(myWays, wayKey(net, it)) } == true
@@ -694,6 +696,7 @@ private fun leadSections(
 }
 
 private fun operatorLabel(name: String): String = when (name) {
+    "סבבוס" -> T("Sababus", "סבבוס")
     "רכבת ישראל" -> T("Israel Railways", "רכבת ישראל")
     "כרמלית" -> T("Carmelit", "כרמלית")
     "כבל אקספרס" -> T("Rakavlit (Cable Express)", "רכבלית (כבל אקספרס)")
@@ -2001,7 +2004,7 @@ private fun LinePage(
                 ))
             }
         } else null
-        ScreenHeader(ends ?: (T("Line ", "קו ") + number), back = onBack) {
+        ScreenHeader(ends ?: sababusLabel(number) ?: (T("Line ", "קו ") + number), back = onBack) {
             // Before the star, once the line's stops are in.
             AnimatedVisibility(report != null, enter = fadeIn(tween(200)), exit = fadeOut(tween(120))) {
                 KavIconButton(

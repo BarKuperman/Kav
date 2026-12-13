@@ -1,7 +1,7 @@
 name: Timetable
 
 # Each night, the week Kav keeps on the phone: the seven days from today of the Ministry of Transport's timetable and
-# Tel Aviv's weekend lines, compiled by tools/export_web_bundle.py, its manifest signed with the key whose public half
+# weekend lines from Tel Aviv and Ramat Gan, compiled by tools/export_web_bundle.py, its manifest signed with the key whose public half
 # the app pins (Timetable.KEY), and put on the "timetable" release, where the app downloads it at setup and after.
 on:
   schedule:
@@ -33,6 +33,8 @@ jobs:
           NAIM_WORKER: ${{ secrets.NAIM_WORKER }}
         run: |
           tools/fetch.sh
+          curl -fsSL --retry 3 -o .cache/sababus-gtfs.zip https://hopon-gtfs.s3.eu-central-1.amazonaws.com/hopon_sababus_gtfs.zip
+          unzip -tq .cache/sababus-gtfs.zip
           zipped() { python3 -c 'import sys, zipfile; sys.exit(not zipfile.is_zipfile(sys.argv[1]))' .cache/naim-gtfs.zip; }
           set -- $NAIM_WORKER
           { [ -n "${1:-}" ] && curl -sSfL --retry 3 -A kav-server -H "x-kav-key: ${2:-}" -o .cache/naim-gtfs.zip "$1" && zipped; } ||

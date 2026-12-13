@@ -7,6 +7,8 @@ answers these. A change that breaks them goes to `/live/v2/`.
 The parts you can swap without writing a whole server have guides of their own:
 [a planner](PLANNER.md), [a predictor](PREDICTOR.md) and [a live source](LIVE.md).
 
+Tel Aviv-Yafo Municipality publishes the Na'im weekend lines, and Ramat Gan Municipality and HopOn publish Sababus's timetable and live reports. Na'im routes start at 9,000,000. Sababus routes start at 10,000,000, with operator 9500.
+
 ## Who may use a server
 
 `GET /live/v1/status` answers anyone on a copy, and says how to sign in, as `"access"`:

@@ -47,9 +47,14 @@ prepare() {
   rm -rf $W $B && mkdir -p $W/in $W/build $B
   cp prepare.py stations.tsv $W/
   cp -p data/official/mot-gtfs.zip data/official/naim-gtfs.zip $W/in/
+  sababus=
+  if [ -f data/official/sababus-gtfs.zip ]; then
+    cp -p data/official/sababus-gtfs.zip $W/in/
+    sababus=file:///otp/in/sababus-gtfs.zip
+  fi
   ln data/build/israel.osm.pbf $W/build/
   docker run --rm --user 1000:1000 --memory=4g --cpu-shares=128 -v "$PWD/$W:/otp" -w /otp \
-    -e GTFS_URL=file:///otp/in/mot-gtfs.zip -e NAIM_URL=file:///otp/in/naim-gtfs.zip \
+    -e GTFS_URL=file:///otp/in/mot-gtfs.zip -e SABABUS_URL="$sababus" -e NAIM_URL=file:///otp/in/naim-gtfs.zip \
     python:3.12-slim python3 prepare.py build > $B/prepare.log 2>&1 || { tail -5 $B/prepare.log; return 1; }
   mv $W/build/israel-gtfs.zip $B/
   rm -rf $W

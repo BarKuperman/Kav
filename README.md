@@ -185,12 +185,13 @@ tools/android_build.sh :app:assembleRelease
 ```
 
 The APK contains no timetable. The nightly [workflow](.github/workflows/timetable.yml)
-compiles the Ministry of Transport's feed and Tel Aviv's weekend lines, signs
+compiles the ministry's feed, Tel Aviv's weekend lines and Ramat Gan's Sababus feed from HopOn, signs
 the manifest with `KAV_TIMETABLE_KEY`, and publishes the download to the
 `timetable` release. To compile a local copy:
 
 ```sh
 tools/fetch.sh
+curl -fsSL -o .cache/sababus-gtfs.zip https://hopon-gtfs.s3.eu-central-1.amazonaws.com/hopon_sababus_gtfs.zip
 KAV_FROM=today KAV_REGION=il KAV_BBOX=national KAV_MANIFEST=1 python3 tools/export_web_bundle.py
 ```
 

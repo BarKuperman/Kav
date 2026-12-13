@@ -14,7 +14,7 @@ today=$(TZ=Asia/Jerusalem date +%F)
 if rm -rf realtime/bundle-new realtime/bundle-old && mkdir -p realtime/bundle-new &&
    docker run --rm --user 1000:1000 --memory=4g -v "$PWD:/otp" -w /otp -e KAV_FROM="$today" -e KAV_BBOX=national \
      -e KAV_REGION=il -e KAV_MANIFEST=1 -e KAV_GTFS=data/official/mot-gtfs.zip -e KAV_NAIM=data/official/naim-gtfs.zip \
-     -e KAV_OUT=realtime/bundle-new python:3.12-slim python3 export_web_bundle.py > data/build/bundle.log 2>&1 &&
+     -e KAV_SABABUS=data/official/sababus-gtfs.zip -e KAV_OUT=realtime/bundle-new python:3.12-slim python3 export_web_bundle.py > data/build/bundle.log 2>&1 &&
    rm -f realtime/bundle-new/il.kav &&
    openssl dgst -sha256 -sign .signing/bundle.key realtime/bundle-new/manifest.json | base64 -w0 > realtime/bundle-new/manifest.json.sig &&
    [ -s realtime/bundle-new/manifest.json.sig ] &&
@@ -72,5 +72,6 @@ mv data/build/graph.obj data/serve/graph.obj
 mkdir -p realtime && cp data/build/directions.json data/build/trip-patterns.json realtime/
 # The weekend lines' timetable too, for kav-live's catalog: the city's site turns a server abroad away.
 if [ -f data/official/naim-gtfs.zip ]; then cp data/official/naim-gtfs.zip realtime/; fi
+if [ -f data/official/sababus-live.zip ]; then cp data/official/sababus-live.zip realtime/; fi
 docker restart kav-otp >/dev/null
 echo "$(date -Is) planner rebuilt"

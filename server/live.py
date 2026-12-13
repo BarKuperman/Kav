@@ -355,6 +355,21 @@ NAIM_OFFSET = 9_000_000
 RAIL_OFFSET = 8_000_000
 RAIL_ONLY_EVERY = 3600  # the planner asked for those routes again after this
 naim_held = {"lines": {}}
+sababus_held = {"lines": {}}
+SABABUS_KEY_FILE = os.environ.get("SABABUS_KEY_FILE", "/private/sababus-key")
+SABABUS_LIVE_URL = "https://api.busnearby.co.il/external/gtfsrt/export"
+
+
+def sababus_catalog(data):
+    """The rebuild leaves a copy with Kav's ids, the original route and stop ids alongside them."""
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        lines = parse_routes(z.read("routes.txt").decode("utf-8-sig"))
+
+        def table(name):
+            return csv.DictReader(io.StringIO(z.read(name).decode("utf-8-sig")))
+        routes = {r["hopon_id"]: int(r["route_id"]) for r in table("routes.txt")}
+        stops = {r["hopon_id"]: r["stop_code"].strip() for r in table("stops.txt")}
+    return dict(naim_trips(data), lines=lines, routes=routes, stops=stops, sababus=True)
 
 
 def naim_name(name):
@@ -402,6 +417,15 @@ def load_lines():
     except Exception as e:
         log("weekend lines failing:", repr(e))
     found.update(naim_held["lines"])
+    if REALTIME:
+        try:
+            with open(os.path.join(REALTIME, "sababus-live.zip"), "rb") as f:
+                sababus_held.update(sababus_catalog(f.read()))
+        except FileNotFoundError:
+            pass
+        except Exception as e:
+            log("Sababus timetable failing:", repr(e))
+        found.update(sababus_held["lines"])
     return found
 
 
@@ -426,7 +450,10 @@ NAIM_ALIKE = 30  # metres within which two stretches of its way are as near a bu
 NAIM_AT_STOP = 60  # metres from its next stop that a bus is at it (NEAR_STOP)
 # "got": (when fetched, its buses as snapshot reports), replaced whole, never changed in place.
 naim_live = {"got": (0.0, ()), "failed": None}
-naim_lookups = threading.BoundedSemaphore(1)  # the city's name being looked up, one at a time (a hung one keeps the slot)
+sababus_live = {"got": (0.0, ()), "failed": None, "updates": (0.0, {})}
+# A stuck lookup can hold only its own city's slot.
+naim_lookups = threading.BoundedSemaphore(1)
+sababus_lookups = threading.BoundedSemaphore(1)
 
 
 def naim_trips(data):
@@ -477,6 +504,12 @@ def naim_running(now, held=None):
     """Whether the weekend lines' timetable has a bus on the road about now."""
     held = naim_held if held is None else held
     days = held.get("days") or {}
+    if held.get("sababus"):
+        for _, service, calls in (held.get("trips") or {}).values():
+            on = naim_day(service, calls[0][4], calls[-1][4], now, days)
+            if on and calls[0][4] <= now - on[1] <= calls[-1][4]:
+                return True
+        return False
     return any(naim_day(service, start, end, now, days) for service, (start, end) in (held.get("spans") or {}).items())
 
 
@@ -536,7 +569,103 @@ def naim_fields(data):
         yield number, value
 
 
-def weekend_buses(data, now, held=None, until=None):
+def sababus_match(descriptor, held, now, position=None, until=None):
+    """An explicit trip must match. With just a route and GPS, take the run nearest its scheduled place now."""
+    raw = descriptor.get(1, b"").decode().removeprefix("8:")
+    route = descriptor.get(5, b"").decode().removeprefix("8:")
+    trips = held["trips"]
+    if raw:
+        key = "sababus_" + raw
+        return key if key in trips else None
+    if not position or route not in held["routes"]:
+        return None
+    best = None
+    for key, (line, service, calls) in trips.items():
+        if line != held["routes"][route]:
+            continue
+        if until is not None and time.monotonic() > until:
+            raise TimeoutError("Sababus match past deadline")
+        on = naim_day(service, calls[0][4], calls[-1][4], now, held["days"])
+        if on and calls[0][4] <= now - on[1] <= calls[-1][4]:
+            place = naim_place(calls, *position, now - on[1])
+            if place:
+                score = (abs(on[1] + calls[place[0]][4] - now), key)
+                if best is None or score < best:
+                    best = score
+    return best and best[1]
+
+
+def sababus_update(data, held, now, stamp, updates, until=None):
+    """Translate a TripUpdate to the planner's trip and stop sequences. A prediction alone has no map position."""
+    fields = list(naim_fields(data))
+    update = dict(fields)
+    descriptor = dict(naim_fields(update[1]))
+    trip = sababus_match(descriptor, held, now)
+    seen = update.get(4, stamp)
+    if not trip or not 0 <= now - seen <= LiveFeed.KEEP:
+        return
+    route, service, calls = held["trips"][trip]
+    on = naim_day(service, calls[0][4], calls[-1][4], now, held["days"])
+    if not on or descriptor.get(3, b"").decode() not in ("", on[0].strftime("%Y%m%d")):
+        return
+    first = int(on[1]) + calls[0][4]
+    desc = pb_field(1, trip) + pb_field(3, on[0].strftime("%Y%m%d")) + pb_field(5, str(route))
+    canceled = descriptor.get(4) == 3
+    if canceled:
+        desc += pb_field(4, 3)
+    times = {}
+    delay = update.get(5)
+    if delay is not None:
+        delay = (delay + 2**31) % 2**32 - 2**31
+    for n, value in fields:
+        if n != 2:
+            continue
+        if until is not None and time.monotonic() > until:
+            raise TimeoutError("Sababus update past deadline")
+        stop = dict(naim_fields(value))
+        code = held["stops"].get(stop.get(4, b"").decode().removeprefix("8:"))
+        matches = [c for c in calls if (c[0] == stop[1] if 1 in stop else code and c[1] == code)]
+        if len(matches) != 1 or stop.get(5, 0) != 0:
+            continue
+        seq, _, _, _, at, _ = matches[0]
+        event = dict(naim_fields(stop.get(3) or stop.get(2, b"")))
+        if 1 in event:
+            delay = (event[1] + 2**31) % 2**32 - 2**31
+        due = event.get(2, int(on[1]) + at + (delay or 0))
+        if (2 in event or delay is not None) and abs(due - on[1] - at) <= NAIM_LATE:
+            times[seq] = due
+    if not times and delay is not None and abs(delay) <= NAIM_LATE:
+        times[calls[0][0]] = first + delay
+    if not times and not canceled:
+        return
+    body = pb_field(1, desc) + pb_field(4, seen)
+    if not canceled:
+        for seq, due in sorted(times.items()):
+            event = pb_field(2, due)
+            body += pb_field(2, pb_field(1, seq) + pb_field(2, event) + pb_field(3, event))
+    entity = pb_field(2, pb_field(1, trip) + pb_field(3, body))
+    updates[route, first] = (seen, None if canceled else times, entity)
+
+
+def sababus_board(rows, now):
+    """Zero aimed time marks a live prediction without a position. A canceled trip leaves the board."""
+    at, updates = sababus_live["updates"]
+    if not updates or not 0 <= now - at <= NAIM_LIVE_FRESH:
+        return rows
+    out = []
+    for row in rows:
+        update = updates.get((row[1], row[4]))
+        if update:
+            times = update[1]
+            if times is None:
+                continue
+            if row[12] in times:
+                row = row[:5] + [0 if row[7] is None else row[5], times[row[12]]] + row[7:]
+        out.append(row)
+    return out
+
+
+def weekend_buses(data, now, held=None, until=None, updates=None):
     """The city's feed of the weekend lines' buses (bytes) as the ministry's snapshot reports buses: [MonitoredStopVisit],
     ids NAIM_OFFSET up, each naming the stop its bus is at or has just passed (naim_place()) and reported then, on the day
     its trip is on the road (naim_day()). Its entries are counted before any is read (NAIM_LIVE_BUSES at most), and the
@@ -544,7 +673,16 @@ def weekend_buses(data, now, held=None, until=None):
     no trip of their timetable, on one not on the road about now, or off its trip's way is left out alone."""
     held = naim_held if held is None else held
     trips, days = held.get("trips") or {}, held.get("days") or {}
-    entries = [entity for number, entity in naim_fields(data) if number == 2]
+    if len(data) > NAIM_LIVE_MOST:
+        raise ValueError("weekend buses: feed too large")
+    sababus = held.get("sababus")
+    updates = {} if updates is None else updates
+    entries, stamp = [], int(now)
+    for number, value in naim_fields(data):
+        if number == 1 and sababus:
+            stamp = dict(naim_fields(value)).get(3, stamp)
+        if number == 2:
+            entries.append(value)
     if len(entries) > NAIM_LIVE_BUSES:
         raise ValueError("weekend buses: %d entries, over %d" % (len(entries), NAIM_LIVE_BUSES))
     out = []
@@ -554,42 +692,59 @@ def weekend_buses(data, now, held=None, until=None):
         # All of an entry's reading inside: one that fails, however, takes no other bus with it.
         try:
             e = dict(naim_fields(entity))
-            vehicle = dict(naim_fields(e.get(4, b"")))
-            trip = dict(naim_fields(vehicle.get(1, b""))).get(1, b"").decode()
+            if sababus and 3 in e:
+                sababus_update(e[3], held, now, stamp, updates, until)
+                continue
+            vehicle = dict(naim_fields(e[4]))
+            descriptor = dict(naim_fields(vehicle.get(1, b"")))
             where, seen = dict(naim_fields(vehicle.get(2, b""))), vehicle.get(5)
             lat, lon = struct.unpack("<f", where[1])[0], struct.unpack("<f", where[2])[0]
+            if sababus:
+                seen = stamp if seen is None else seen
+                if not inside(lat, lon) or not reporting(seen, now):
+                    continue
+                trip = sababus_match(descriptor, held, now, (lat, lon), until)
+            else:
+                trip = descriptor.get(1, b"").decode()
             label = dict(naim_fields(vehicle.get(8, b""))).get(1, b"").decode() or e.get(1, b"").decode()
             if trip not in trips or not isinstance(seen, int):
                 continue
             route, service, calls = trips[trip]
             on = naim_day(service, calls[0][4], calls[-1][4], now, days) if inside(lat, lon) else None
+            if sababus and on and descriptor.get(3, b"").decode() not in ("", on[0].strftime("%Y%m%d")):
+                continue
             place = on and naim_place(calls, lat, lon, now - on[1])
             if not place:
                 continue
             (day, midnight), (k, metres) = on, place
             first, sep, rest = trip.partition("_")
+            planner_trip = trip if sababus else (str(NAIM_OFFSET + int(first)) + sep + rest if first.isdigit()
+                                                 else "%d_%s" % (NAIM_OFFSET, trip))
             call = {"StopPointRef": calls[k][1], "Order": str(calls[k][0])}
             if metres is not None:
                 call["DistanceFromStop"] = str(metres)
             out.append({"RecordedAtTime": datetime.datetime.fromtimestamp(seen, ISRAEL).isoformat(), "MonitoringRef": calls[k][1],
                         "MonitoredVehicleJourney": {
-                            "LineRef": str(NAIM_OFFSET + route),
-                            # The trip as the planner has it (otp/prepare.py's naim_feed()).
-                            "FramedVehicleJourneyRef": {"DataFrameRef": day.isoformat(), "DatedVehicleJourneyRef": (
-                                str(NAIM_OFFSET + int(first)) + sep + rest if first.isdigit() else "%d_%s" % (NAIM_OFFSET, trip))},
+                            "LineRef": str(route if sababus else NAIM_OFFSET + route),
+                            "FramedVehicleJourneyRef": {"DataFrameRef": day.isoformat(), "DatedVehicleJourneyRef": planner_trip},
                             "OriginAimedDepartureTime": datetime.datetime.fromtimestamp(midnight + calls[0][4], ISRAEL).isoformat(),
                             "VehicleRef": label,
                             "VehicleLocation": {"Latitude": str(round(lat, 6)), "Longitude": str(round(lon, 6))},
                             "MonitoredCall": call}})
+        except TimeoutError:
+            raise
         except (KeyError, TypeError, ValueError, IndexError, AttributeError, OverflowError, OSError, struct.error):
             continue
+    if sababus and entries and not out and not updates:
+        raise ValueError("no matching Sababus trip")
     return out
 
 
 def naim_lookup(host, until):
     """host's addresses (getaddrinfo's), looked up on a thread of its own and given up at until; one lookup at a time, so
     a resolver that hangs holds one thread and nothing piles up behind it."""
-    if not naim_lookups.acquire(blocking=False):
+    slot = sababus_lookups if host == urllib.parse.urlsplit(SABABUS_LIVE_URL).hostname else naim_lookups
+    if not slot.acquire(blocking=False):
         raise OSError("the city's name: a lookup still under way")
     got, done = {}, threading.Event()
 
@@ -599,7 +754,7 @@ def naim_lookup(host, until):
         except OSError as e:
             got["error"] = e
         finally:
-            naim_lookups.release()
+            slot.release()
             done.set()
     threading.Thread(target=look, daemon=True).start()
     if not done.wait(max(0.0, until - time.monotonic())):
@@ -616,7 +771,7 @@ def naim_public(address):
         return False
 
 
-def naim_fetch(until, url=None, lookup=naim_lookup, public=naim_public, context=None):
+def naim_fetch(until, url=None, lookup=naim_lookup, public=naim_public, context=None, authorization=None):
     """The city's feed by until (time.monotonic()) at the latest, else an OSError: https on port 443, its host's every
     address public, the connection made to an address so checked, no redirect, NAIM_LIVE_MOST bytes at most. Every wait
     is no longer than what is left, and a watchdog cuts the connection at until, whatever is being read then (the
@@ -678,8 +833,9 @@ def naim_fetch(until, url=None, lookup=naim_lookup, public=naim_public, context=
         sock.settimeout(left())
         sock = (context or ssl.create_default_context()).wrap_socket(sock, server_hostname=u.hostname)
         sock.settimeout(left())
+        auth = "" if authorization is None else "Authorization: %s\r\n" % authorization
         sock.sendall(("GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: kav-server\r\nAccept-Encoding: identity\r\n"
-                      "Connection: close\r\n\r\n" % (path, u.hostname)).encode())
+                      "%sConnection: close\r\n\r\n" % (path, u.hostname, auth)).encode())
         sock.settimeout(left())
         r = http.client.HTTPResponse(sock, method="GET")
         r.begin()
@@ -707,37 +863,53 @@ def naim_fetch(until, url=None, lookup=naim_lookup, public=naim_public, context=
             sock.close()
 
 
-def naim_refresh(now=None, fetch=None):
-    """One fetch of the city's feed and the reading of it, within NAIM_LIVE_DEADLINE in all: the buses found are kept
-    whole for snapshots (naim_live["got"]); or an exception, and what was kept stays as it was."""
+def naim_refresh(now=None, fetch=None, held=naim_held, state=naim_live):
+    """Publish a complete read only, keeping the previous snapshot on failure."""
     now = time.time() if now is None else now
     until = time.monotonic() + NAIM_LIVE_DEADLINE
-    found = weekend_buses((fetch or naim_fetch)(until), now, until=until)
-    naim_live["got"] = (now, tuple(found))
+    updates = {}
+    found = weekend_buses((fetch or naim_fetch)(until), now, held, until, updates)
+    if time.monotonic() > until:
+        raise TimeoutError("weekend buses: read past the deadline")
+    state.update(got=(now, tuple(found)), updates=(now, updates))
 
 
-def keep_weekend_buses(sleep=time.sleep, rounds=None):
-    """The city's feed every NAIM_LIVE_EVERY while their timetable has a bus on the road (naim_refresh()), on this thread
-    alone: a slow or failing city holds no snapshot up. rounds: how many, for tests; for ever otherwise."""
+def keep_weekend_buses(sleep=time.sleep, rounds=None, held=naim_held, state=naim_live, fetch=None):
+    """One thread per city. A slow feed never holds up another city or a snapshot."""
     while rounds is None or rounds > 0:
         try:
-            if naim_running(time.time()):
-                naim_refresh()
-                naim_live["failed"] = None
+            if naim_running(time.time(), held):
+                naim_refresh(fetch=fetch, held=held, state=state)
+                state["failed"] = None
         except Exception as e:
-            if naim_live["failed"] != repr(e):
-                log("weekend buses failing:", repr(e))
-                naim_live["failed"] = repr(e)
+            # Never log a response or exception that might echo the authorization header.
+            failure = repr(e) if state is not sababus_live else "Sababus: " + type(e).__name__
+            if state["failed"] != failure:
+                log("weekend buses failing:", failure)
+                state["failed"] = failure
         rounds = None if rounds is None else rounds - 1
         sleep(NAIM_LIVE_EVERY)
+
+
+def keep_sababus():
+    try:
+        with open(SABABUS_KEY_FILE, encoding="ascii") as f:
+            key = f.read().strip()
+    except (OSError, UnicodeError):
+        key = ""
+    if not key or not key.isprintable():
+        log("Sababus live off: no usable key file")
+        return
+    keep_weekend_buses(held=sababus_held, state=sababus_live,
+                       fetch=lambda until: naim_fetch(until, SABABUS_LIVE_URL, authorization=key))
 
 
 def with_weekend_buses(doc, now=None):
     """The ministry's snapshot (doc) with the weekend lines' buses the last fetch found (keep_weekend_buses()), when it was
     within NAIM_LIVE_FRESH; as it was otherwise. It never fetches nor waits."""
     now = time.time() if now is None else now
-    at, found = naim_live["got"]
-    if not found or not 0 <= now - at <= NAIM_LIVE_FRESH:
+    found = [v for at, rows in (naim_live["got"], sababus_live["got"]) if 0 <= now - at <= NAIM_LIVE_FRESH for v in rows]
+    if not found:
         return doc
     try:
         delivery = doc["Siri"]["ServiceDelivery"]
@@ -881,6 +1053,14 @@ def load_shapes():
         found.update(naim_shapes(naim_gtfs()))
     except Exception as e:
         log("weekend lines' roads failing:", repr(e))
+    if REALTIME:
+        try:
+            with zipfile.ZipFile(os.path.join(REALTIME, "sababus-live.zip")) as z:
+                found.update(shapes_from(z))
+        except FileNotFoundError:
+            pass
+        except Exception as e:
+            log("Sababus roads failing:", repr(e))
     return found
 
 
@@ -3624,6 +3804,12 @@ class LiveFeed:
                 if (line, start) not in best or (seen, order) > best[(line, start)][:2]:
                     best[(line, start)] = (seen, order, entity)
         best.update(self.train_updates(trains, directions, now))
+        at, updates = sababus_live["updates"]
+        if 0 <= now - at <= NAIM_LIVE_FRESH:
+            for (route, first), (seen, _, entity) in updates.items():
+                if str(route) in directions:
+                    start = datetime.datetime.fromtimestamp(first, ISRAEL).isoformat()
+                    best[str(route), start] = (seen, 0, entity)
         header = pb_field(1, pb_field(1, "2.0") + pb_field(2, 0) + pb_field(3, int(now)))
         # The trips no bus is running, called off (schedule relationship CANCELED) until one is.
         off = []
@@ -7392,7 +7578,8 @@ def answer_for(own, doc, when, arrive, ask, more, frm, to, again, last, morning,
 
 AREA = re.compile(r"^/live/v1/area/(\d{1,2}\.\d{1,4}),(\d{1,2}\.\d{1,4}),(\d{1,2}\.\d{1,4}),(\d{1,2}\.\d{1,4})$")
 STOPS = re.compile(r"^/live/v1/stops/([0-9]{1,6}(?:,[0-9]{1,6}){0,%d})$" % (MAX_STOPS - 1))
-LINE = re.compile(r"^/live/v1/line/([^/]{1,40})$")
+# A Hebrew letter takes six characters in a URL. Sababus line names also include a space.
+LINE = re.compile(r"^/live/v1/line/([^/]{1,96})$")
 LATE_MOST = 16  # routes asked about at once: a line's page asks for the few with its number and name
 LATE = re.compile(r"^/live/v1/late/([0-9]{1,9}(?:,[0-9]{1,9}){0,%d})$" % (LATE_MOST - 1))
 BUSY_PATH = re.compile(r"^/live/v1/busy/([0-9]{1,9}(?:,[0-9]{1,9}){0,%d})$" % (LATE_MOST - 1))
@@ -9028,6 +9215,7 @@ class Handler(BaseHTTPRequestHandler):
             rows = placed([kav_times(r, now, i < len(ministry)) for i, r in enumerate(rows)], now, buses=buses)
             rows = standing(gone_by(running(timetabled(rows, codes, now)), now, buses=buses), now)
             rows = one_run_a_bus(trains_on_board(with_later(named_trains(quiet(rows, now)), codes, now, buses=buses), now))
+            rows = sababus_board(rows, now)
         except Exception:
             return self.answer(503, {"error": "the ministry didn't answer"})
         self.answer(200, {
@@ -9222,7 +9410,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def line(self, number, fresh, now):
         """Every bus on the routes that carry this number, and those routes."""
-        if not NUMBER.match(number):
+        if not NUMBER.match(number) and not (number.startswith("סבבוס ") and number in catalog["numbers"]):
             return self.answer(400, {"error": "not a line number"})
         woke = noticed()
         if fresh is None:
@@ -9325,6 +9513,7 @@ if __name__ == "__main__":
     if URL:
         threading.Thread(target=poll, daemon=True).start()
         threading.Thread(target=keep_weekend_buses, daemon=True).start()
+        threading.Thread(target=keep_sababus, daemon=True).start()
     else:
         log("no MOT_KEY: no live buses, the planner and the timetable only")
     threading.Thread(target=keep_lines, daemon=True).start()

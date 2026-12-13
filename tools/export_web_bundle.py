@@ -13,13 +13,14 @@ import zipfile, io
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(HERE, "server", "otp"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # on the server it sits beside prepare.py (rebuild.sh)
-from prepare import carmelit, day_masks, naim_feed, once, records, untangle  # the timetable fixes the server's planner makes too
+from prepare import add_tables, carmelit, day_masks, naim_feed, sababus_feed, once, records, untangle  # the timetable fixes the server's planner makes too
 ZIP  = os.environ.get("KAV_GTFS", os.path.join(HERE, ".cache", "israel-gtfs.zip"))
 # Tel Aviv's weekend lines (Na'im BeSofash), in no ministry feed: the city's own GTFS
 # (server/otp/prepare.py NAIM_URL) joins the ministry's when it's there, its stops the
 # ministry's of the same code, its operator named as riders know it, the name the Lines
 # tab uses for these lines (ui/Lines.kt NAIM_NAME).
 NAIM = os.environ.get("KAV_NAIM", os.path.join(HERE, ".cache", "naim-gtfs.zip"))
+SABABUS = os.environ.get("KAV_SABABUS", os.path.join(HERE, ".cache", "sababus-gtfs.zip"))
 NAIM_NAME = "נעים בסופ״ש"
 OUT  = os.environ.get("KAV_OUT",  os.path.join(HERE, ".cache", "timetable"))
 os.makedirs(OUT, exist_ok=True)
@@ -52,17 +53,20 @@ def openf(n):
 
 with openf("stops.txt") as f:
     listed = records(f)
-naim = {}
+weekend = {}
 if os.path.exists(NAIM):
-    naim = naim_feed(NAIM, listed[0], listed[1:])
-    for a in naim["agency.txt"]:
+    weekend = naim_feed(NAIM, listed[0], listed[1:])
+    for a in weekend["agency.txt"]:
         a["agency_name"] = NAIM_NAME
-    print(f"weekend lines: {len(naim['routes.txt'])} routes, {len(naim['trips.txt'])} trips from {NAIM}")
+    print(f"weekend lines: {len(weekend['routes.txt'])} routes, {len(weekend['trips.txt'])} trips from {NAIM}")
+
+if os.path.exists(SABABUS):
+    add_tables(weekend, sababus_feed(SABABUS, listed[0], listed[1:]))
 
 def table(n):
     """A table's rows, the weekend lines' after the ministry's."""
     yield from (dict(zip(listed[0], r)) for r in listed[1:]) if n == "stops.txt" else csv.DictReader(openf(n))
-    yield from naim.get(n, [])
+    yield from weekend.get(n, [])
 
 def vint(buf, n):                             # zigzag varint
     n = ((-n << 1) - 1) if n < 0 else (n << 1)   # zigzag: -1->1, 1->2
@@ -81,7 +85,7 @@ def exceptions():
         yield from csv.DictReader(openf("calendar_dates.txt"))
     except KeyError:
         pass
-    yield from naim.get("calendar_dates.txt", [])
+    yield from weekend.get("calendar_dates.txt", [])
 
 active = day_masks(table("calendar.txt"), exceptions(), DAYS)
 print(f"services running {DAYS[0]} to {DAYS[-1]}: {len(active):,}")
@@ -227,7 +231,7 @@ with openf("stop_times.txt") as f:
             except Exception: pass
         rows += 1
         if rows % 5_000_000 == 0: print(f"  {rows:,} rows", flush=True)
-for s in sorted(naim.get("stop_times.txt", []), key=lambda s: (s["trip_id"], int(s["stop_sequence"]))):
+for s in sorted(weekend.get("stop_times.txt", []), key=lambda s: (s["trip_id"], int(s["stop_sequence"]))):
     if s["trip_id"] != cur:
         flush(cur, seq); cur, seq = s["trip_id"], []
     if cur in trip_route:

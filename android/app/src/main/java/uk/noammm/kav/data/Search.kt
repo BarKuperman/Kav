@@ -81,6 +81,10 @@ fun Net.stopsMatching(q: String, at: Pair<Double, Double>?, modeName: (Int) -> S
 const val NAIM_NAME = "נעים בסופ״ש"
 const val NAIM_WORDS = "na'im naim basofash נעים בסופ״ש בסופ\"ש בסופש"
 
+internal val sababusColors = mapOf(
+    "סבבוס לבן" to "White", "סבבוס כחול" to "Blue", "סבבוס אדום" to "Red", "סבבוס ירוק" to "Green",
+)
+
 fun Net.searchRoutes(q: String, types: IntArray = intArrayOf()): IntArray {
     val need = q.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
     val out = ArrayList<Int>(256)
@@ -89,7 +93,12 @@ fun Net.searchRoutes(q: String, types: IntArray = intArrayOf()): IntArray {
         if (types.isNotEmpty() && rType[r] !in types) continue
         if (need.isNotEmpty()) {
             // A number is a line number: the long names carry codes like "-10" that would match half the country.
-            val h = (rShort[r] + " " + rLong[r] + if (agencyOf(r) == NAIM_NAME) " $NAIM_WORDS" else "").lowercase()
+            val aliases = when (agencyOf(r)) {
+                NAIM_NAME -> NAIM_WORDS
+                "סבבוס" -> "sababus " + sababusColors[rShort[r]].orEmpty()
+                else -> ""
+            }
+            val h = (rShort[r] + " " + rLong[r] + " " + aliases).lowercase()
             val number = rShort[r].lowercase()
             if (!need.all { if (it.all(Char::isDigit)) number.startsWith(it) else h.contains(it) }) continue
         }

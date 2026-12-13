@@ -14,6 +14,7 @@ Kav, גם האפליקציה וגם השרת, היא תוכנה חופשית ב�
 
 - נתוני המפה © תורמי [OpenStreetMap](https://www.openstreetmap.org/copyright), מהבנייה של
   [Protomaps](https://protomaps.com), והמפה מוצגת עם [MapLibre](https://maplibre.org). תמונות הלוויין מEsri.
+- עיריית תל אביב מספקת את נתוני נעים בסופ״ש. עיריית רמת גן וHopOn מספקות את לוח הזמנים ואת הדיווחים בזמן אמת של סבבוס.
 - לוחות הזמנים והאוטובוסים בזמן אמת מגיעים ממשרד התחבורה. [OpenTripPlanner](https://github.com/opentripplanner/OpenTripPlanner)
   מתכנן מסלולים על בסיס לוח הזמנים הזה וOpenStreetMap.
 - העומס של Kav סופר את תיקופי הרב-קו של משרד התחבורה לפי קו ושעה, מ-[data.gov.il](https://data.gov.il/dataset/tikufim-2021).

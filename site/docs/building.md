@@ -57,12 +57,13 @@ The app signs its requests to Kav's server with a key that isn't in the reposito
 
 ## The timetable
 
-The APK carries no timetable. A nightly GitHub Actions run compiles the Ministry of Transport's GTFS feed and Tel Aviv's
-weekend lines into the file Kav downloads (about 6 MB), signs its manifest, and publishes it to the `timetable` release.
+The APK carries no timetable. A nightly GitHub Actions run compiles the ministry's GTFS feed, Tel Aviv's weekend lines
+and Ramat Gan's Sababus feed from HopOn into the file Kav downloads (about 6 MB), signs its manifest, and publishes it to the `timetable` release.
 To compile one yourself:
 
 ```sh
 tools/fetch.sh
+curl -fsSL -o .cache/sababus-gtfs.zip https://hopon-gtfs.s3.eu-central-1.amazonaws.com/hopon_sababus_gtfs.zip
 KAV_FROM=today KAV_REGION=il KAV_BBOX=national KAV_MANIFEST=1 python3 tools/export_web_bundle.py
 ```
 

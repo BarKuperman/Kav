@@ -633,14 +633,16 @@ fun LinePlateBadge(
     glyph: (@Composable (ink: Color, size: Dp) -> Unit)? = null,
     look: LineBadgeAppearance = K.lineBadgeAppearance,
 ) {
+    val color = if (mode == Mode.BUS) sababusColor(number) else null
+    val shown = color?.let { operatorPlate(it) } ?: plate
     val shape = RoundedCornerShape(K.rBadge)
     val mark = if (dense) 12.dp else 14.dp
     val strip by animateFloatAsState(
         if (look == LineBadgeAppearance.STRIP && mode == Mode.BUS) 1f else 0f, tween(300), label = "badgeLook",
     )
     val text = Ink.text
-    val ink = lerp(plate?.ink ?: text, text, strip)
-    val glyphInk = lerp(plate?.ink ?: Ink.textSecondary, Ink.textSecondary, strip)
+    val ink = lerp(shown?.ink ?: text, text, strip)
+    val glyphInk = lerp(shown?.ink ?: Ink.textSecondary, Ink.textSecondary, strip)
     val badgePlate = Ink.badgePlate
     Column(
         modifier
@@ -648,8 +650,8 @@ fun LinePlateBadge(
             .width(IntrinsicSize.Max)
             .height(if (dense) 24.dp else 28.dp)
             .clip(shape)
-            .background(plate?.fill ?: Ink.fill)
-            .border(1.dp, lerp(plate?.edge ?: Color.Transparent, Ink.borderStrong, strip), shape),
+            .background(shown?.fill ?: Ink.fill)
+            .border(1.dp, lerp(shown?.edge ?: Color.Transparent, Ink.borderStrong, strip), shape),
     ) {
         Row(
             Modifier.fillMaxWidth().weight(1f).background(badgePlate.copy(alpha = badgePlate.alpha * strip))
@@ -660,7 +662,8 @@ fun LinePlateBadge(
             if (glyph != null) glyph(glyphInk, mark) else ModeGlyph(mode, glyphInk, mark)
             if (!number.isNullOrBlank()) {
                 Text(
-                    number, style = (if (dense) K.type.subhead else K.type.bodyStrong).tabular, color = ink,
+                    sababusLabel(number) ?: number,
+                    style = (if (dense) K.type.subhead else K.type.bodyStrong).tabular, color = ink,
                     fontWeight = FontWeight.Medium, maxLines = 1,
                 )
             }

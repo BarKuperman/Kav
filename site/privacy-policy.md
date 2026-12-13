@@ -41,6 +41,8 @@ If you set up [a server of your own](/docs/self-hosting), each choice you point 
 timetable, share links) asks that one instead. Settings says what, if anything, still goes to Kav's server, and a Kav link
 made there is always read from there.
 
+Tel Aviv-Yafo Municipality publishes the Na'im weekend lines, and Ramat Gan Municipality and HopOn publish Sababus's timetable and live reports. Kav's server fetches the feeds directly. It sends neither your location nor your searches to those providers.
+
 ## Shared trips
 
 Kav makes a trip's link only when you tap Share on it. A Kav link stores the trip you picked and the look you chose for

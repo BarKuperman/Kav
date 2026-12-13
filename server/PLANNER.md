@@ -5,6 +5,8 @@ Kav's server plans trips with OpenTripPlanner, built every night from the minist
 Parts, Trip planner, My own planner. By hand, in `.env`, with `PLANNER=own` so the nightly build doesn't make a planner
 you won't use.
 
+Tel Aviv-Yafo Municipality publishes the Na'im weekend lines, and Ramat Gan Municipality and HopOn publish Sababus's timetable and live reports. The nightly build matches stops by code and fills missing times between timed stops.
+
 ## Your own OpenTripPlanner
 
 ```

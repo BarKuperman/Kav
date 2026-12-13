@@ -16,6 +16,8 @@ LIVE_URL=http://my-source:8100/siri
 
 A key is optional. When `MOT_KEY` is set, it's sent as `Key=` on every question.
 
+Tel Aviv-Yafo Municipality publishes the Na'im weekend lines, and Ramat Gan Municipality and HopOn publish Sababus's timetable and live reports. Alongside the live source, Kav reads Sababus GTFS-Realtime every ten seconds during service only. Set `SABABUS_KEY_FILE` to a file containing your own HopOn key (default `/private/sababus-key`). Without it the timetable still works.
+
 ## The two questions
 
 Kav's server asks your source exactly two things, as GET requests with these query parameters:

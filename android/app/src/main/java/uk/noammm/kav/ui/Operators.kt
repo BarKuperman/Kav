@@ -72,6 +72,17 @@ internal object Operators {
     fun of(net: Net, route: Int): Color? = if (route < 0) null else ofName(net.agencyOf(route))
 }
 
+// HopOn gives the white and blue lines the same blue. Keep the name on both plates.
+internal fun sababusLabel(number: String): String? =
+    uk.noammm.kav.data.sababusColors[number]?.let { T("Sababus $it", number) }
+
+internal fun sababusColor(number: String?): Color? = when (number) {
+    "סבבוס לבן", "סבבוס כחול" -> Color(0xFF22C0F4)
+    "סבבוס אדום" -> Color(0xFFE93323)
+    "סבבוס ירוק" -> Color(0xFF1FAE07)
+    else -> null
+}
+
 // Bus lines only: trains, light rail and the rest keep their mode's plate.
 internal fun busOperator(routeType: Int, agencyId: Int, colour: () -> Color?): Color? =
     if (plateFor(routeType, agencyId) != null) null else colour()

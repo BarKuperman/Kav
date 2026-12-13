@@ -56,11 +56,12 @@ Kav לא יפתחו אותה ישר מהדפדפן, כי הם מאומתים מ�
 
 ## לבנות את לוח הזמנים {#the-timetable}
 
-אין לוח זמנים בתוך הAPK. בכל לילה GitHub Actions בונה קובץ מהGTFS של משרד התחבורה ומקווי סוף השבוע של תל אביב,
+אין לוח זמנים בתוך הAPK. בכל לילה GitHub Actions בונה קובץ מהGTFS של משרד התחבורה ומקווי סוף השבוע של תל אביב ורמת גן (סבבוס של HopOn),
 חותם על המניפסט שלו ומפרסם אותו בגרסת `timetable`. זה הקובץ שהאפליקציה מורידה, בערך 6 MB. כדי לבנות אותו בעצמכם:
 
 ```sh
 tools/fetch.sh
+curl -fsSL -o .cache/sababus-gtfs.zip https://hopon-gtfs.s3.eu-central-1.amazonaws.com/hopon_sababus_gtfs.zip
 KAV_FROM=today KAV_REGION=il KAV_BBOX=national KAV_MANIFEST=1 python3 tools/export_web_bundle.py
 ```
 

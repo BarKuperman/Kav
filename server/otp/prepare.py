@@ -6,8 +6,8 @@ records used as stops in trips, and trips whose times go back along their stops.
 they become buses here; the stations become stops, and those trips' times are put in order (see
 untangle). Trains and light rail take bikes. The Carmelit gets its real ride time (see
 CARMELIT), a train passing Tel Aviv Savidor Center its stop there (see DWELL_AT), and the next days' trains Israel
-Railways' own timetable runs otherwise go its way (see RAILWAY_URL). Tel Aviv's weekend lines, in no
-ministry feed, come from the city's own timetable (see NAIM_URL). Everything else streams through untouched.
+Railways' own timetable runs otherwise go its way (see RAILWAY_URL). Tel Aviv and Ramat Gan publish their own
+weekend timetables (NAIM_URL and SABABUS_URL). Everything else streams through untouched.
 
 A walk into a train or light rail station goes through its entrances and then spends a fixed time inside
 (stations.tsv). That goes in as GTFS pathways, so trips here start and end at a station that way.
@@ -90,6 +90,8 @@ ISRAEL = ZoneInfo("Asia/Jerusalem")
 # copy fetched is kept with the ministry's own timetable, outside the planner's folder: it takes in every timetable there.
 NAIM_URL = os.environ.get("NAIM_URL", "https://opendatasource.tel-aviv.gov.il/OpenData_Ducaments/gtfs.zip")
 NAIM_OFFSET = 9_000_000
+SABABUS_URL = os.environ.get("SABABUS_URL", "https://hopon-gtfs.s3.eu-central-1.amazonaws.com/hopon_sababus_gtfs.zip")
+SABABUS_OFFSET = 10_000_000
 NAIM_WAITS = (60, 300)
 # The city's site answers addresses abroad with a maintenance page, so a Cloudflare Worker run near Tel Aviv fetches
 # the file for Kav's server, and the city's address is tried after.
@@ -203,11 +205,62 @@ def naim_name(name):
 def naim_feed(path, head, stops):
     """The weekend lines' tables to add to the ministry's, {file: [{column: value}]}: ids NAIM_OFFSET up, its services
     named naim_..., each stop the ministry's stop of the same code (the nearest, if several), else a stop of its own."""
-    up = lambda x: str(NAIM_OFFSET + int(x))
+    return weekend_feed(path, head, stops, sababus=False)
 
-    def trip(t):
-        first, sep, rest = t.partition("_")
-        return up(first) + sep + rest if first.isdigit() else up(0) + "_" + t
+
+def sababus_id(raw):
+    # Leave room for the app to add 2 billion to a line or stop. Check for repeated suffixes before merging.
+    return str(SABABUS_OFFSET + int(raw) % 100_000_000)
+
+
+def sababus_feed(path, head, stops):
+    return weekend_feed(path, head, stops, sababus=True)
+
+
+def fill_times(times):
+    """Space untimed stops evenly between the preceding departure and the next arrival, even past midnight."""
+    trips = {}
+    for row in times:
+        trips.setdefault(row["trip_id"], []).append(row)
+    for calls in trips.values():
+        calls.sort(key=lambda r: int(r["stop_sequence"]))
+        last = None
+        for i, row in enumerate(calls):
+            at = row["arrival_time"] or row["departure_time"]
+            if not at:
+                continue
+            row["arrival_time"] = row["arrival_time"] or at
+            row["departure_time"] = row["departure_time"] or at
+            if last is not None and i > last + 1:
+                start = seconds(calls[last]["departure_time"])
+                span = seconds(at) - start
+                for j in range(last + 1, i):
+                    t = start + round(span * (j - last) / (i - last))
+                    calls[j]["arrival_time"] = calls[j]["departure_time"] = "%02d:%02d:%02d" % (t // 3600, t // 60 % 60, t % 60)
+            last = i
+        if not calls[0]["arrival_time"] or not calls[-1]["departure_time"]:
+            raise ValueError("missing time at a terminus")
+
+
+def weekend_feed(path, head, stops, *, sababus):
+    prefix = "sababus_" if sababus else "naim_"
+
+    def up(raw):
+        return sababus_id(raw) if sababus else str(NAIM_OFFSET + int(raw))
+
+    def agency(raw):
+        # The app packs the operator and mode into one integer (agency * 1000 + mode).
+        return "9500" if sababus else up(raw)
+
+    def shape(raw):
+        return prefix + raw if sababus else up(raw)
+
+    def trip(raw):
+        if sababus:
+            return prefix + raw
+        first, sep, rest = raw.partition("_")
+        return up(first) + sep + rest if first.isdigit() else up(0) + "_" + raw
+
     with zipfile.ZipFile(path) as z:
         def table(name):
             if name not in z.namelist():
@@ -226,16 +279,37 @@ def naim_feed(path, head, stops):
                 y, x = float(s["stop_lat"]), float(s["stop_lon"])
                 stop_of[s["stop_id"]] = min(same, key=lambda n: (n[0] - y) ** 2 + (n[1] - x) ** 2)[2]
             else:
+                if sababus:
+                    s["hopon_id"] = s["stop_id"]
                 stop_of[s["stop_id"]] = up(s["stop_id"])
                 out["stops.txt"].append(dict(s, stop_id=up(s["stop_id"]), location_type="0", parent_station=""))
-        out["agency.txt"] = [dict(a, agency_id=up(a["agency_id"])) for a in table("agency.txt")]
-        out["routes.txt"] = [dict(r, route_id=up(r["route_id"]), agency_id=up(r["agency_id"]),
-                                  route_long_name=naim_name(r["route_long_name"])) for r in table("routes.txt")]
-        out["trips.txt"] = [dict(t, route_id=up(t["route_id"]), service_id="naim_" + t["service_id"], trip_id=trip(t["trip_id"]),
-                                 shape_id=up(t["shape_id"]) if t.get("shape_id") else "") for t in table("trips.txt")]
+        out["agency.txt"] = [dict(a, agency_id=agency(a["agency_id"])) for a in table("agency.txt")]
+        routes = table("routes.txt")
+        if sababus:
+            if len(out["agency.txt"]) != 1:
+                raise ValueError("expected one Sababus operator")
+            out["agency.txt"][0]["agency_name"] = "סבבוס"
+            destinations = {r["route_id"]: r["route_long_name"].removeprefix("ל") for r in routes}
+            for r in routes:
+                r["hopon_id"] = r["route_id"]
+                origin = next((destinations[o["route_id"]] for o in routes if o["route_short_name"] == r["route_short_name"]
+                               and o["route_id"] != r["route_id"]), "")
+                r["route_long_name"] = "-%s<->-%s" % (origin, destinations[r["route_id"]])
+        else:
+            for r in routes:
+                r["route_long_name"] = naim_name(r["route_long_name"])
+        out["routes.txt"] = [dict(r, route_id=up(r["route_id"]), agency_id=agency(r["agency_id"])) for r in routes]
+        if sababus:
+            for name, key in (("routes.txt", "route_id"), ("stops.txt", "stop_id")):
+                if len({r[key] for r in out[name]}) != len(out[name]):
+                    raise ValueError("duplicate " + key)
+        out["trips.txt"] = [dict(t, route_id=up(t["route_id"]), service_id=prefix + t["service_id"], trip_id=trip(t["trip_id"]),
+                                 shape_id=shape(t["shape_id"]) if t.get("shape_id") else "") for t in table("trips.txt")]
         # No one gets off at a trip's first stop nor on at its last, as the ministry's trips have it and Ryde's don't,
         # so a bus ending at a stop isn't on its board as leaving it.
         times, ends = table("stop_times.txt"), {}
+        if sababus:
+            fill_times(times)
         for s in times:
             n = int(s["stop_sequence"])
             a, b = ends.get(s["trip_id"], (n, n))
@@ -245,10 +319,28 @@ def naim_feed(path, head, stops):
             n, (a, b) = int(s["stop_sequence"]), ends[s["trip_id"]]
             return {"drop_off_type": "1"} if n == a else {"pickup_type": "1"} if n == b else {}
         out["stop_times.txt"] = [dict(s, trip_id=trip(s["trip_id"]), stop_id=stop_of[s["stop_id"]], **end(s)) for s in times]
-        out["shapes.txt"] = [dict(s, shape_id=up(s["shape_id"])) for s in table("shapes.txt")]
+        out["shapes.txt"] = [dict(s, shape_id=shape(s["shape_id"])) for s in table("shapes.txt")]
         for name in ("calendar.txt", "calendar_dates.txt"):
-            out[name] = [dict(c, service_id="naim_" + c["service_id"]) for c in table(name)]
+            out[name] = [dict(c, service_id=prefix + c["service_id"]) for c in table(name)]
     return out
+
+
+def add_tables(tables, extra):
+    for name, rows in extra.items():
+        tables.setdefault(name, []).extend(rows)
+
+
+def write_sababus(path, out):
+    """The live reader needs the planner's ids and times but all of the city's own stops, even shared ones."""
+    tables = sababus_feed(path, ["stop_id", "stop_code", "location_type", "stop_lat", "stop_lon"], [])
+    if not all(tables[name] for name in ("routes.txt", "trips.txt", "stops.txt", "stop_times.txt", "calendar.txt")):
+        raise ValueError("incomplete Sababus feed")
+    with zipfile.ZipFile(out + ".part", "w", zipfile.ZIP_DEFLATED) as z:
+        for name, rows in tables.items():
+            if rows:
+                header = list(rows[0])
+                z.writestr(name, text([header] + in_order(header, rows)))
+    os.replace(out + ".part", out)
 
 
 def in_order(header, table):
@@ -280,19 +372,34 @@ def naim_sources(worker=NAIM_WORKER, url=NAIM_URL):
 
 
 def fetch_naim(folder, sources=None, waits=NAIM_WAITS):
-    """The weekend lines' timetable fetched into folder from the first of sources (naim_sources() when None) that gives
-    it, or the last copy there when none does; None when there's neither: the planner is built without them rather
-    than not at all."""
-    path = os.path.join(folder, "naim-gtfs.zip")
-    for url, headers in naim_sources() if sources is None else sources:
+    return fetch_weekend(folder, "naim-gtfs.zip", naim_sources() if sources is None else sources, waits)
+
+
+def fetch_sababus(folder, url=SABABUS_URL, waits=NAIM_WAITS):
+    def usable(path):
         try:
-            fetch(url, path, whole_zip, waits, headers)
-            break
+            write_sababus(path, os.path.join(folder, "sababus-live.zip"))
+            return True
+        except (KeyError, ValueError, OSError, csv.Error, zipfile.BadZipFile) as e:
+            print("Sababus timetable:", str(e), flush=True)
+            return False
+
+    if url:
+        return fetch_weekend(folder, "sababus-gtfs.zip", [(url, {})], waits, usable)
+
+
+def fetch_weekend(folder, filename, sources, waits, check=whole_zip):
+    """Keep the last usable copy outside the planner's build folder."""
+    path = os.path.join(folder, filename)
+    for url, headers in sources:
+        try:
+            fetch(url, path, check, waits, headers)
+            return path
         except OSError as e:
             print("weekend lines: %s" % e, flush=True)
     else:
         print("weekend lines: %s" % ("the last copy goes in" if os.path.exists(path) else "left out"), flush=True)
-    return path if os.path.exists(path) and whole_zip(path) else None
+    return path if os.path.exists(path) and check(path) else None
 
 
 def stations_in_trips(src, stations):
@@ -830,7 +937,7 @@ def rail_plan(src, stops, routes, trips, railway):
     return out, moved
 
 
-def clean(raw, out, entrances=None, extra=None, railway=None):
+def clean(raw, out, entrances=None, extra=None, railway=None, sababus=None):
     """extra: the weekend lines' GTFS (fetch_naim), merged in unless raw has them already. railway: Israel Railways'
     trains (railway_runs), which put right the ministry's where they differ (rail_plan)."""
     entrances = read_stations() if entrances is None else entrances
@@ -856,21 +963,26 @@ def clean(raw, out, entrances=None, extra=None, railway=None):
             if r[parent] in used:
                 r[parent] = ""
         added, ways = pathways(stops, entrances)
-        naim = {}
+        weekend = {}
         listed = rows(src, "routes.txt") if "routes.txt" in src.namelist() else [["route_id"]]
-        ids = [r[listed[0].index("route_id")] for r in listed[1:]]
-        if extra and not any(x.isdigit() and int(x) >= NAIM_OFFSET for x in ids):
-            try:
-                naim = naim_feed(extra, head, stops[1:])
-            except (KeyError, ValueError, OSError, zipfile.BadZipFile) as e:
-                print("weekend lines left out:", repr(e), flush=True)
-        dst.writestr("stops.txt", text(stops + added + in_order(head, naim.get("stops.txt", []))))
+        column = listed[0].index("route_id")
+        ids = {int(r[column]) for r in listed[1:] if r[column].isdigit()}
+        for path, reader, present in (
+            (extra, naim_feed, any(NAIM_OFFSET <= x < SABABUS_OFFSET for x in ids)),
+            (sababus, sababus_feed, any(x >= SABABUS_OFFSET for x in ids)),
+        ):
+            if path and not present:
+                try:
+                    add_tables(weekend, reader(path, head, stops[1:]))
+                except (KeyError, ValueError, OSError, zipfile.BadZipFile) as e:
+                    print(reader.__name__, "left out:", repr(e), flush=True)
+        dst.writestr("stops.txt", text(stops + added + in_order(head, weekend.get("stops.txt", []))))
         if len(ways) > 1:
             dst.writestr("pathways.txt", text(ways))
 
         agency = rows(src, "agency.txt")
         url = agency[0].index("agency_url")
-        agency += in_order(agency[0], naim.get("agency.txt", []))
+        agency += in_order(agency[0], weekend.get("agency.txt", []))
         for r in agency[1:]:
             if not r[url].strip():
                 r[url] = NO_URL
@@ -889,8 +1001,8 @@ def clean(raw, out, entrances=None, extra=None, railway=None):
             fixed, moved = rail_plan(src, stops, routes, rows(src, "trips.txt"), None)
         for name in ("calendar.txt", "calendar_dates.txt", "stop_times.txt"):
             if fixed[name]:
-                naim[name] = naim.get(name, []) + fixed[name]
-        routes += in_order(routes[0], fixed["routes.txt"] + naim.get("routes.txt", []))
+                weekend[name] = weekend.get(name, []) + fixed[name]
+        routes += in_order(routes[0], fixed["routes.txt"] + weekend.get("routes.txt", []))
         dst.writestr("routes.txt", text(routes))
 
         # A bike goes along on trains and light rail, so their trips carry one here.
@@ -915,7 +1027,7 @@ def clean(raw, out, entrances=None, extra=None, railway=None):
         for r in trips[1:]:
             if r[route] in carry:
                 r[bikes] = "1"
-        trips += in_order(trips[0], naim.get("trips.txt", []))
+        trips += in_order(trips[0], weekend.get("trips.txt", []))
         dst.writestr("trips.txt", text(trips))
 
         funicular = {r[routes[0].index("route_id")] for r in routes[1:] if r[routes[0].index("agency_id")] == CARMELIT}
@@ -942,15 +1054,15 @@ def clean(raw, out, entrances=None, extra=None, railway=None):
                     unlisted = retime(f, tail, times, {trip for trip, _ in tangled}, {r[t_id] for r in trips[1:]})
                 else:
                     shutil.copyfileobj(f, tail, 1 << 20)
-                if naim.get(info.filename):
+                if weekend.get(info.filename):
                     with io.TextIOWrapper(src.open(info), encoding="utf-8-sig", newline="") as h:
                         header = next(csv.reader(h))
                     if tail.last not in (b"", b"\n"):
                         g.write(b"\n")
-                    g.write(text(in_order(header, naim[info.filename])).encode("utf-8"))
+                    g.write(text(in_order(header, weekend[info.filename])).encode("utf-8"))
             done.add(info.filename)
         # The weekend lines' tables the ministry's feed has none of (calendar_dates.txt, for their holidays).
-        for name, table in naim.items():
+        for name, table in weekend.items():
             if table and name not in done:
                 header = list(table[0])
                 dst.writestr(name, text([header] + in_order(header, table)))
@@ -1080,7 +1192,9 @@ def main(where):
     fetch(GTFS_URL, raw, whole_zip)
     today = datetime.datetime.now(ISRAEL).date()
     railway = railway_runs([today + datetime.timedelta(days=k) for k in range(RAILWAY_DAYS)])
-    print("cleaned:", clean(raw, os.path.join(where, "israel-gtfs.zip"), extra=fetch_naim(official), railway=railway), flush=True)
+    sababus = fetch_sababus(official)
+    print("cleaned:", clean(raw, os.path.join(where, "israel-gtfs.zip"), extra=fetch_naim(official),
+                            railway=railway, sababus=sababus), flush=True)
     print("trip patterns:", write_patterns(raw, where), flush=True)
     os.replace(raw, os.path.join(official, "mot-gtfs.zip"))
     osm = os.path.join(where, "israel.osm.pbf")

@@ -13,6 +13,8 @@ change it and share it. If you share a changed version, it has to stay under the
 
 - Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, from the
   [Protomaps](https://protomaps.com) build, drawn with [MapLibre](https://maplibre.org). Satellite photos from Esri.
+- The Na'im weekend lines from Tel Aviv-Yafo Municipality, and Sababus's timetable and live reports from Ramat Gan
+  Municipality and HopOn.
 - Timetables and live buses from the Israel Ministry of Transport. Trips are planned on that timetable and OpenStreetMap
   by [OpenTripPlanner](https://github.com/opentripplanner/OpenTripPlanner).
 - How busy, Kav's own, counts the Ministry of Transport's Rav-Kav taps by line and hour, from

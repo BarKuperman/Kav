@@ -13,8 +13,8 @@ for what it can't know itself: where the buses are now, and trips planned agains
 - **The map** is a vector map of Israel from OpenStreetMap (the Protomaps build, about 176 MB), downloaded once from
   GitHub if you keep it on the phone, and read from there as you look until then, drawn with MapLibre. Kept, it works
   without signal. The satellite view loads from Esri when you use it.
-- **The timetable** for the coming week, compiled every night from the Ministry of Transport's GTFS feed by GitHub
-  Actions and downloaded in the background. Departure boards, line pages and timetables read it, with or without
+- **The timetable** for the coming week, compiled every night by GitHub Actions from the Ministry of Transport, Tel Aviv's
+  Na'im weekend service and Ramat Gan's Sababus service via HopOn and downloaded in the background. Departure boards, line pages and timetables read it, with or without
   signal.
 - **Your places**, favorites, recent trips and settings never leave the phone, except in a `.kav` backup you save
   yourself.

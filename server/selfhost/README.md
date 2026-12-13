@@ -277,10 +277,13 @@ The machine needs to reach these, all over HTTPS (port 443 out):
 | `download.geofabrik.de` | OpenStreetMap's Israel, once a week (`OSM_URL`) | no planner build |
 | `rail-api.rail.co.il` | Israel Railways' own timetable, for the trains in the planner and their platforms | trains as the ministry's timetable has them |
 | `opendatasource.tel-aviv.gov.il` | Tel Aviv's weekend lines (Na'im BeSofash), which no ministry feed has | the planner is built with the last copy it fetched, or without them |
+| `hopon-gtfs.s3.eu-central-1.amazonaws.com` | Ramat Gan's Sababus timetable from HopOn | last copy or no Sababus |
+| `api.busnearby.co.il` | Sababus live reports with your own key | timetable only |
 | Let's Encrypt (`acme-v02.api.letsencrypt.org`) | the certificate, with the `https` profile | no HTTPS at your domain |
 
-Tel Aviv's site answers addresses outside Israel with a maintenance page, so a server abroad goes without the weekend
-lines.
+Tel Aviv's site answers addresses outside Israel with a maintenance page, so a server abroad goes without Tel Aviv lines.
+
+Sababus needs no key for schedules. For live reports alongside your live source, put your own HopOn key in `data/history/sababus-key`, readable only by user 1000. Restart `live`.
 
 The planner and the predictor are on an internal Docker network (`inside`) that reaches nothing but `live`.
 
