@@ -42,6 +42,8 @@ jobs:
           java-version: 21
 
       # Without ANDROID_USER_HOME, Gradle on GitHub's runners signs with a debug key of its own instead of this one.
+      # Maven Central answered GitHub's runners "429 Too Many Requests" for about 40 minutes on 13 Dec 2026, past
+      # Gradle's own three tries a second or two apart: nine tries from 10 s apart, doubling, wait that long.
       - name: Build
         env:
           KAV_SIGNING_KEY: ${{ secrets.KAV_SIGNING_KEY }}
@@ -51,7 +53,8 @@ jobs:
           export ANDROID_USER_HOME="$HOME/.android"
           mkdir -p "$ANDROID_USER_HOME"
           printf '%s' "$KAV_SIGNING_KEY" | base64 -d > "$ANDROID_USER_HOME/debug.keystore"
-          cd android && ./gradlew --no-daemon assembleRelease
+          cd android && ./gradlew --no-daemon -Dorg.gradle.internal.repository.max.tentatives=9 \
+            -Dorg.gradle.internal.repository.initial.backoff=10000 assembleRelease
 
       # Every release so far is signed with this certificate. Any other key and Android refuses the update.
       - name: Check
