@@ -178,6 +178,7 @@ internal object RavPass {
     // about the exit ticket (EntranceAsk).
     fun own(ctx: Context, s: Section, ride: PayFor? = null) {
         if (EntranceAsk.asks(ctx, s, ride)) return
+        if (LocationAsk.asks(ctx, s, ride)) return
         PayHandOff.pending = ride
         go(ctx, s)
     }

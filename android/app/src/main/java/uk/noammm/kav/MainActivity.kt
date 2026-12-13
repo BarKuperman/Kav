@@ -1108,6 +1108,7 @@ private fun Root() {
         uk.noammm.kav.ui.PaySetupHost()
         uk.noammm.kav.ui.PayOffAskHost()
         uk.noammm.kav.ui.EntranceAskHost()
+        uk.noammm.kav.ui.LocationAskHost()
         uk.noammm.kav.ui.PayHistoryHost()
         uk.noammm.kav.ui.TicketOpenHost(model)
         // Kav's place and stop search for an extension's settings or code (ExtPickers.kt).

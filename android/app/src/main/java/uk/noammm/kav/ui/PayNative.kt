@@ -73,6 +73,65 @@ internal fun EntranceAskHost() {
     }
 }
 
+// A Pay tap for a bus while Kav can't get the rider's location (switched off, or not allowed): said before the scan,
+// as Kav needs it after paying, to tell which bus the rider is on, and said nothing until then (Ben, 13 Dec 2026).
+internal object LocationAsk {
+    var pending by mutableStateOf<Pair<RavPass.Section, PayFor?>?>(null)
+
+    // True when it asks instead of the tap going on.
+    fun asks(ctx: Context, s: RavPass.Section, ride: PayFor?): Boolean {
+        if (s != RavPass.Section.BUS || uk.noammm.kav.canLocate(ctx)) return false
+        pending = s to ride
+        return true
+    }
+
+    // On to paying as RavPass.own does past its questions.
+    fun pay(ctx: Context, s: RavPass.Section, ride: PayFor?) { PayHandOff.pending = ride; RavPass.go(ctx, s) }
+}
+
+@Composable
+internal fun LocationAskHost() {
+    val ctx = LocalContext.current
+    val (section, ride) = LocationAsk.pending ?: return
+    // Not allowed: Android's prompt (or Kav's page in the settings, once the prompt is refused for good). Allowed but
+    // switched off: the phone's location settings. Back with it on, the tap goes on to paying.
+    var waiting by remember { mutableStateOf(false) }
+    var opened by remember { mutableStateOf(false) }
+    val allow = rememberLocationTap(onAllowed = { waiting = true })
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(waiting, lifecycle) {
+        if (!waiting) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            when {
+                uk.noammm.kav.canLocate(ctx) -> { LocationAsk.pending = null; LocationAsk.pay(ctx, section, ride) }
+                // Back from the settings with it still off: the question stays.
+                opened -> { opened = false; waiting = false }
+                uk.noammm.kav.hasLocationPermission(ctx) -> {
+                    opened = runCatching {
+                        ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                    }.isSuccess
+                    if (!opened) waiting = false
+                }
+                else -> waiting = false
+            }
+        }
+    }
+    BottomSheet(onDismiss = { LocationAsk.pending = null }) { close ->
+        Text(T("Kav can't get your location", "אין לKav גישה למיקום"), style = K.type.title, color = K.text)
+        Spacer(Modifier.height(K.gap2))
+        Text(T("After you pay, Kav uses it to tell which bus you're on.", "אחרי התשלום Kav צריכה אותו כדי לדעת באיזה אוטובוס אתם."),
+            style = K.type.body, color = K.textSecondary)
+        Spacer(Modifier.height(K.gap4))
+        KavButton(T("Turn on location", "הפעלת מיקום"), onClick = {
+            if (uk.noammm.kav.hasLocationPermission(ctx)) waiting = true else allow()
+        }, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(K.gap2))
+        KavButton(T("Pay anyway", "תשלום בכל זאת"), onClick = {
+            close { LocationAsk.pending = null; LocationAsk.pay(ctx, section, ride) }
+        }, modifier = Modifier.fillMaxWidth(), style = ButtonStyle.Secondary)
+    }
+}
+
 // Rav-Pass updated past the versions the reader was checked against (TicketScreens.VERSIONS): read from Android's package
 // list, as Kav already checks that Rav-Pass is installed; nothing is asked of anyone. A debug build counts Kav's test
 // stand-in (versionName "stub…") as checked.
