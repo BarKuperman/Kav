@@ -1753,6 +1753,14 @@ private fun TabBar(model: KavModel) {
     // A skin's tabBar goes edge to edge and down behind the gesture area, its chosen tab on tabSelected.
     val bar = K.skin?.get("tabBar")
     val chosen = K.skin?.get("tabSelected")
+    Box(contentAlignment = Alignment.BottomCenter) {
+    // Under Kav's own bar, down to the screen's edge, is the background, as under the status bar: what scrolls behind
+    // the bar fades out below it instead of showing under the gesture area (S Y, 13 Dec 2026).
+    if (bar == null) Column(Modifier.fillMaxWidth()) {
+        Spacer(Modifier.fillMaxWidth().height(K.gap2)
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, K.bg))))
+        Spacer(Modifier.fillMaxWidth().windowInsetsBottomHeight(WindowInsets.navigationBars).background(K.bg))
+    }
     BoxWithConstraints(
         if (bar != null) Modifier.skin(bar).navigationBarsPadding().fillMaxWidth().height(56.dp)
         else Modifier.navigationBarsPadding().padding(horizontal = K.gap4, vertical = K.gap2)
@@ -1797,6 +1805,7 @@ private fun TabBar(model: KavModel) {
                 }
             }
         }
+    }
     }
 }
 }
