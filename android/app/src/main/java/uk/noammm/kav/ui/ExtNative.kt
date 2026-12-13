@@ -4,6 +4,7 @@ import android.app.Dialog
 import android.content.Context
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
@@ -12,6 +13,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.Dp
@@ -277,8 +279,25 @@ internal fun NativeScreen(model: KavModel, identity: String, title: String, page
     Column(Modifier.fillMaxSize().background(K.bg)) {
         ScreenHeader(title, back = onBack, large = onBack == null)
         key(screen) {
-            AndroidView(factory = { c -> Native.view(identity, "screen $page") { screen.create(c, JSONObject(args).toString()) } ?: FrameLayout(c) },
-                modifier = Modifier.fillMaxSize().padding(horizontal = K.gap4))
+            if (onBack != null) {
+                AndroidView(factory = { c -> Native.view(identity, "screen $page") { screen.create(c, JSONObject(args).toString()) } ?: FrameLayout(c) },
+                    modifier = Modifier.fillMaxSize().padding(horizontal = K.gap4))
+            } else {
+                // The scaffold draws the tab bar over tabs, so reserve its measured area instead of letting it
+                // cover the bottom of the extension's own scroller. With the keyboard up, use the larger cover.
+                val bottom = maxOf(LocalBottomBarInset.current, bottomCover())
+                AndroidView(factory = { c ->
+                    FrameLayout(c).apply {
+                        // AndroidView does not clip its native content by default.
+                        outlineProvider = ViewOutlineProvider.BOUNDS
+                        clipToOutline = true
+                        Native.view(identity, "screen $page") { screen.create(c, JSONObject(args).toString()) }?.let { content ->
+                            addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                        }
+                    }
+                }, modifier = Modifier.weight(1f).fillMaxWidth()
+                    .padding(start = K.gap4, end = K.gap4, bottom = bottom).clipToBounds())
+            }
         }
     }
 }
