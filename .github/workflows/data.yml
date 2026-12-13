@@ -37,17 +37,33 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # As the timetable's: Tel Aviv's weekend lines through the Worker near Tel Aviv, the city's own address after.
+      - uses: actions/cache/restore@v6
+        with:
+          path: .cache/last
+          key: data-feeds-${{ github.run_id }}
+          restore-keys: data-feeds-
+
+      # As the timetable's: Tel Aviv's weekend lines through the Worker near Tel Aviv, the city's own address after, and
+      # on a night neither answers the last night's copy while that is under a week old.
       - name: Feeds
         env:
           NAIM_WORKER: ${{ secrets.NAIM_WORKER }}
         run: |
+          mkdir -p .cache/last
+          fresh() { cp ".cache/$1" ".cache/last/$1" && date +%s > ".cache/last/$1.at"; }
+          last() {
+            at=$(cat ".cache/last/$1.at" 2> /dev/null || echo 0)
+            [ $(( $(date +%s) - at )) -lt 604800 ] ||
+              { echo "::error::$1 unavailable and no copy from the last week; keeping last night's files"; exit 1; }
+            echo "::warning::$1 unavailable tonight; using the copy from $(date -ud "@$at" +%F)"
+            cp ".cache/last/$1" ".cache/$1"
+          }
           tools/fetch.sh
           zipped() { python3 -c 'import sys, zipfile; sys.exit(not zipfile.is_zipfile(sys.argv[1]))' .cache/naim-gtfs.zip; }
           set -- $NAIM_WORKER
-          { [ -n "${1:-}" ] && curl -sSfL --retry 3 -A kav-server -H "x-kav-key: ${2:-}" -o .cache/naim-gtfs.zip "$1" && zipped; } ||
-            { curl -sSfL --retry 3 -A kav-server -o .cache/naim-gtfs.zip https://opendatasource.tel-aviv.gov.il/OpenData_Ducaments/gtfs.zip && zipped; } ||
-            { echo "::error::Weekend feed unavailable; keeping last night's files"; exit 1; }
+          { { [ -n "${1:-}" ] && curl -sSfL --retry 3 -A kav-server -H "x-kav-key: ${2:-}" -o .cache/naim-gtfs.zip "$1" && zipped; } ||
+            { curl -sSfL --retry 3 -A kav-server -o .cache/naim-gtfs.zip https://opendatasource.tel-aviv.gov.il/OpenData_Ducaments/gtfs.zip && zipped; }; } &&
+            fresh naim-gtfs.zip || last naim-gtfs.zip
 
       # The trains' roads, which the ministry's feed has none of, matched to OpenStreetMap's tracks the way the planner's
       # rebuild does (server/otp/rebuild.sh), on the timetable prepare.py cleans (pfaedle refuses an operator with no
@@ -131,6 +147,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: tools/data_publish.sh out
+
+      - uses: actions/cache/save@v6
+        with:
+          path: .cache/last
+          key: data-feeds-${{ github.run_id }}
 
       # GitHub may disable scheduled workflows after 60 days without repository activity.
       # Monitor the last successful data build; re-enable and dispatch manually after a disable.

@@ -25,21 +25,39 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # The weekend feeds as the last night that had them fetched them (saved at the end of a published night).
+      - uses: actions/cache/restore@v6
+        with:
+          path: .cache/last
+          key: timetable-feeds-${{ github.run_id }}
+          restore-keys: timetable-feeds-
+
       # Tel Aviv's weekend lines are in no ministry feed, and the city's site answers addresses abroad with a maintenance
       # page: the Cloudflare Worker near Tel Aviv that Kav's server uses fetches them (NAIM_WORKER, "<address> <key>", as
-      # in server/otp/prepare.py), the city's own address after. Keep the last complete week if neither works.
+      # in server/otp/prepare.py), the city's own address after. A weekend feed that can't be fetched tonight (Tel Aviv's
+      # didn't answer on 10 Dec 2026) is the last night's copy while that is under a week old; else the last published
+      # week stays.
       - name: Feeds
         env:
           NAIM_WORKER: ${{ secrets.NAIM_WORKER }}
         run: |
+          mkdir -p .cache/last
+          fresh() { cp ".cache/$1" ".cache/last/$1" && date +%s > ".cache/last/$1.at"; }
+          last() {
+            at=$(cat ".cache/last/$1.at" 2> /dev/null || echo 0)
+            [ $(( $(date +%s) - at )) -lt 604800 ] ||
+              { echo "::error::$1 unavailable and no copy from the last week; keeping the last published timetable"; exit 1; }
+            echo "::warning::$1 unavailable tonight; using the copy from $(date -ud "@$at" +%F)"
+            cp ".cache/last/$1" ".cache/$1"
+          }
           tools/fetch.sh
-          curl -fsSL --retry 3 -o .cache/sababus-gtfs.zip https://hopon-gtfs.s3.eu-central-1.amazonaws.com/hopon_sababus_gtfs.zip
-          unzip -tq .cache/sababus-gtfs.zip
+          { curl -fsSL --retry 3 -o .cache/sababus-gtfs.zip https://hopon-gtfs.s3.eu-central-1.amazonaws.com/hopon_sababus_gtfs.zip &&
+            unzip -tq .cache/sababus-gtfs.zip && fresh sababus-gtfs.zip; } || last sababus-gtfs.zip
           zipped() { python3 -c 'import sys, zipfile; sys.exit(not zipfile.is_zipfile(sys.argv[1]))' .cache/naim-gtfs.zip; }
           set -- $NAIM_WORKER
-          { [ -n "${1:-}" ] && curl -sSfL --retry 3 -A kav-server -H "x-kav-key: ${2:-}" -o .cache/naim-gtfs.zip "$1" && zipped; } ||
-            { curl -sSfL --retry 3 -A kav-server -o .cache/naim-gtfs.zip https://opendatasource.tel-aviv.gov.il/OpenData_Ducaments/gtfs.zip && zipped; } ||
-            { echo "::error::Weekend feed unavailable; keeping the last published timetable"; exit 1; }
+          { { [ -n "${1:-}" ] && curl -sSfL --retry 3 -A kav-server -H "x-kav-key: ${2:-}" -o .cache/naim-gtfs.zip "$1" && zipped; } ||
+            { curl -sSfL --retry 3 -A kav-server -o .cache/naim-gtfs.zip https://opendatasource.tel-aviv.gov.il/OpenData_Ducaments/gtfs.zip && zipped; }; } &&
+            fresh naim-gtfs.zip || last naim-gtfs.zip
 
       - name: Compile
         env:
@@ -70,6 +88,11 @@ jobs:
           gh release view timetable > /dev/null 2>&1 || gh release create timetable --latest=false --title "Timetable" \
             --notes "The week of scheduled departures Kav downloads, built each night from the Ministry of Transport's timetable."
           gh release upload timetable out/il.kav.gz out/manifest.json.sig out/manifest.json --clobber
+
+      - uses: actions/cache/save@v6
+        with:
+          path: .cache/last
+          key: timetable-feeds-${{ github.run_id }}
 
       # GitHub turns a schedule off after 60 days without a commit to the repository; turning it on again each night
       # starts that count over, with no commit.
