@@ -200,6 +200,16 @@ fun DirectionsOnline(model: KavModel) {
     DisposableEffect(Unit) {
         uk.noammm.kav.ext.Actions.own("trip.open") { _, _ -> asking?.let { open = it } }
         uk.noammm.kav.ext.Actions.own("plan") { _, _ -> planOwn = true; planAgain++; showResults = true }
+        // A route an extension's own card shows (a part on the results), given as a plan with that one route: read as its
+        // planner's answers are, in its namespace, and opened as a trip, whether or not it's in the list.
+        uk.noammm.kav.ext.Actions.own("results.route.open") { _, a ->
+            val ns = uk.noammm.kav.ext.Namespace.of(a.optString("caller")) ?: return@own
+            val plan = a.optJSONObject("plan") ?: return@own
+            val parsed = runCatching { uk.noammm.kav.ext.PlanChecks.check(KavPlan.parse(plan.toString(), emptyList(), ns)).planned }
+                .getOrNull() ?: return@own
+            val trip = parsed.plan.itineraries.firstOrNull() ?: return@own
+            open = OpenTrip(trip, parsed.resolved, fromPlace?.name ?: hereName(), toPlace?.name ?: T("Destination", "יעד"))
+        }
         onDispose { }
     }
     var sort by remember { mutableStateOf(Sort.RECOMMENDED) }
