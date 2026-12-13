@@ -83,7 +83,8 @@ internal object HomeOrder {
         // As Home shows it on its new look: only with a ticket or a ride in it.
         PAYMENTS -> (TicketStore.kept.isNotEmpty() || TicketStore.history.isNotEmpty()) && (Shown.payments || PayMode.lost.isNotEmpty() ||
             PayMode.offer || TicketStore.kept.any { it.key.startsWith("ext:") } || TicketStore.history.any { it.key.startsWith("ext:") })
-        else -> true
+        // An extension's, as Home shows it (ExtSlots): only while its code runs, so not once it's switched off.
+        else -> !id.startsWith("ext:") || (!uk.noammm.kav.ext.SafeMode.active && uk.noammm.kav.ext.Native.isLoaded(id.removePrefix("ext:")))
     }
 
     // A row's name: the card's as Kav calls it elsewhere, or the extension's own.

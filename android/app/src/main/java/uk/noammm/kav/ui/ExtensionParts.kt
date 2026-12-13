@@ -234,8 +234,9 @@ internal fun CentredHeader(avatar: @Composable () -> Unit, title: String, subtit
         // someone else's). The shield is the line's only colour.
         if (kav == null) subtitle?.let { Text(it, style = K.type.subhead, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis) }
         // Never cut: when the source doesn't fit beside them, the shield and whose it is go to a line of their own under it.
-        else androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(K.gap1, Alignment.CenterHorizontally)) {
-            subtitle?.let { Text(T.iso(it) + "  ·", style = K.type.subhead, textAlign = TextAlign.Center) }
+        // No separator between them: the shield sets them apart on one line, and a dot would be left at a line's end.
+        else androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(K.gap2, Alignment.CenterHorizontally)) {
+            subtitle?.let { Text(T.iso(it), style = K.type.subhead, textAlign = TextAlign.Center) }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(K.gap1)) {
                 Icon(if (kav) Icons.Rounded.VerifiedUser else Icons.Rounded.GppMaybe, null, tint = if (kav) K.accent else K.problem, modifier = Modifier.size(16.dp))
                 Text(if (kav) T("Made by Kav", "נוצר על ידי Kav") else T("Third-party", "צד שלישי"), style = K.type.subhead, maxLines = 1)

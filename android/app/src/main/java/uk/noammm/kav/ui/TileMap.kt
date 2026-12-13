@@ -3319,9 +3319,10 @@ fun TileMap(
                     )
                 }
             }
-            // Moved away: one round button brings the map back, following again or centred as it was.
+            // Moved away: one round button brings the map back, following again or centred as it was. With a card's own
+            // frame open (Live's vehicle) only once a hand has moved it: the screen's own "moved" is from before the card.
             androidx.compose.animation.AnimatedVisibility(
-                recenterControl && !showHeadingControl && (camera.manual || moved),
+                recenterControl && !showHeadingControl && (camera.manual || (moved && away == null)),
                 enter = androidx.compose.animation.fadeIn(tween(160)) + androidx.compose.animation.scaleIn(initialScale = .8f),
                 exit = androidx.compose.animation.fadeOut(tween(120)) + androidx.compose.animation.scaleOut(targetScale = .8f),
             ) {

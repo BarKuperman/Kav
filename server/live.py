@@ -6881,8 +6881,11 @@ def facts(it):
     if rides and rides[0]["next"]:
         times = [rides[0]["dep"]] + [n[0] for n in rides[0]["next"]]
         headway = (times[-1] - times[0]) / (len(times) - 1)
+    # A ride is a line's last only when no later bus takes it there: none of its own route's (next) nor of the other
+    # lines' (alts). A line's other variant is a route of its own (Rosh HaAyin's 255 at 05:15, the other 255 at 06:00).
+    last = any(not l["next"] and not any(a["dep"] > l["dep"] for a in l.get("alts") or []) for l in rides)
     return {"dep": it["dep"], "arr": it["arr"], "rides": len(rides), "walk": it["walk"], "walk_m": walked(it),
-            "slack": slack, "wait": wait, "headway": headway, "last": any(not l["next"] for l in rides),
+            "slack": slack, "wait": wait, "headway": headway, "last": last,
             "choices": bool(rides) and all(l.get("alts") for l in rides)}
 
 
