@@ -14,6 +14,8 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -67,6 +69,8 @@ internal fun HomeScreen(
     // The page of kept trips opened to change them, from the card's Edit.
     var editSaved by remember { mutableStateOf(false) }
     val savedTrips = model.savedTrips
+    var reminderFor by remember { mutableStateOf<SavedTrips.Entry?>(null) }
+    reminderFor?.let { SavedTripReminderSheet(it) { reminderFor = null } }
     androidx.activity.compose.BackHandler(allTrips || allSaved) { allTrips = false; allSaved = false }
     androidx.compose.animation.AnimatedContent(
         targetState = allTrips to allSaved, modifier = Modifier.fillMaxSize(),
@@ -106,7 +110,7 @@ internal fun HomeScreen(
                                     modifier = Modifier.size(48.dp).clip(CircleShape)
                                         .clickable(role = Role.Button) { model.removeSavedTrip(ctx, entry.id) }.padding(12.dp))
                                 if (rows.size > 1) ArrangeHandle(arrange, entry.id, entry.journey.toLabel)
-                            }
+                            } else SavedTripBell(entry) { reminderFor = entry }
                         }
                     }
                 }
@@ -294,7 +298,7 @@ internal fun HomeScreen(
                                 }
                                 savedTrips.take(shown).forEachIndexed { i, entry ->
                                     if (i > 0) Separator(RECENT_INSET)
-                                    SavedTripRow(entry, onClick = { onSavedTrip(entry) })
+                                    SavedTripRow(entry, onClick = { onSavedTrip(entry) }) { SavedTripBell(entry) { reminderFor = entry } }
                                 }
                             }
                         }
@@ -400,6 +404,21 @@ internal fun SavedTripRow(entry: SavedTrips.Entry, modifier: Modifier = Modifier
             Box(Modifier.padding(top = 2.dp)) { RouteLine(journey) }
         }
         trailing?.invoke()
+    }
+}
+
+@Composable
+private fun SavedTripBell(entry: SavedTrips.Entry, onClick: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val revision = uk.noammm.kav.SavedTripReminders.revision.intValue
+    val rule = remember(entry.id, revision) { uk.noammm.kav.SavedTripReminders.rule(ctx, entry.id) }
+    val active = rule != null && uk.noammm.kav.SavedTripReminders.allowed(ctx) && rule.next > 0
+    val label = if (rule == null) T("Set reminder for ${entry.journey.toLabel}", "הגדרת תזכורת ל${entry.journey.toLabel}")
+        else T("Edit reminder for ${entry.journey.toLabel}", "עריכת תזכורת ל${entry.journey.toLabel}")
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        KavIconButton(if (active) Icons.Rounded.Notifications else Icons.Rounded.NotificationsNone, label, onClick,
+            tint = if (active) K.accentInk else K.textTertiary)
+        if (active && rule != null) Text(T("${rule.minutes} min before", "${rule.minutes} דק׳ לפני"), style = K.type.caption, color = K.accentInk)
     }
 }
 

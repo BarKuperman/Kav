@@ -18,6 +18,10 @@ object SavedTrips {
 
     fun dir(ctx: Context) = File(ctx.filesDir, "saved-trips")
 
+    fun read(dir: File, id: Long): Entry? = runCatching {
+        JourneyFile.parse(JSONObject(File(dir, "$id.json").readText()))?.first?.let { Entry(id, it) }
+    }.getOrNull()
+
     // What is on the phone, in the rider's order. A file that can't be read (cut short as it was written) is removed,
     // as a journey's is.
     fun list(dir: File): List<Entry> {
