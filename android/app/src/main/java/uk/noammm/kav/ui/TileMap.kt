@@ -2351,6 +2351,10 @@ fun TileMap(
     // own sources, and only those layers' opacities change as it fades: nothing is sent or laid out again. A change that
     // comes mid-fade (the rider's driven part moves) waits for it to end instead of cutting it short.
     val fadingLines by rememberUpdatedState(geometry?.lines?.takeIf { l -> l.any { it.fades } })
+    // The lines whose fade has begun, or that went in at once. Until a change's lines begin to fade, which waits for the
+    // map to draw them, the stops coming and going with them wait too (below): they were in before their road began to
+    // show (Noam, 14 Dec 2026).
+    val linesBegun = remember(style) { arrayOfNulls<List<MapLine>>(1) }
     LaunchedEffect(style) {
         val s = style?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
         var shown: List<MapLine>? = null
@@ -2398,22 +2402,27 @@ fun TileMap(
             }
             if (!s.isFullyLoaded) return@collect
             s.ensureKavLayers()
-            shown = now
-            if (coming.isEmpty() && going.isEmpty()) { s.setKavGeometry(stay, null); return@collect }
+            if (coming.isEmpty() && going.isEmpty()) { shown = now; s.setKavGeometry(stay, null); linesBegun[0] = now; return@collect }
+            // A line picked comes as two changes a moment apart, its ride and then its grey road (rememberGreyRoad): one
+            // that comes before this one's lines begin to show takes its place, so they fade in as one, with their stops.
+            fun replaced() = fadingLines?.filter { it.fades } != now.filter { it.fades }
             // The fading layers are empty and hidden between fades. The going lines are drawn by theirs only once it has
             // them, over their copy in the main source, and the main one is let go of them after that.
             fade(LINES_IN, 0f); fade(LINES_OUT, 0f)
             s.getSourceAs<GeoJsonSource>(SRC_LINES_OUT)?.setGeoJson(go)
             s.getSourceAs<GeoJsonSource>(SRC_LINES_IN)?.setGeoJson(come)
             landed()
-            if (!s.isFullyLoaded) return@collect
+            if (!s.isFullyLoaded || replaced()) { fade(LINES_IN, 0f); fade(LINES_OUT, 0f); return@collect }
             fade(LINES_OUT, focusNow?.invoke() ?: 1f)
             landed()
+            if (replaced()) { fade(LINES_IN, 0f); fade(LINES_OUT, 0f); return@collect }
+            shown = now
             s.setKavGeometry(stay, null)
             landed()
             // The coming lines fade in over the going ones, which stay until they're in and then fade out: where the two
             // roads are the same, as two lines from one stop, it stays bright all along instead of dimming as both fade
             // at once. A coming line's dark casing comes in slower than its colour, or it would darken the road under it.
+            linesBegun[0] = now
             val inUntil = if (coming.isEmpty()) 0f else 1f
             val end = inUntil + if (going.isEmpty()) 0f else 1f
             var t = 0f
@@ -2468,6 +2477,7 @@ fun TileMap(
             val scale = currentCoroutineContext()[MotionDurationScale]?.scaleFactor ?: 1f
             var before = 0L
             var sent: List<MapDot>? = null
+            var heldFrom = 0L
             do {
                 val at = withFrameMillis { it }
                 // A slow frame, like the one a switch's own work makes, moves a fade on by two frames at most, so the
@@ -2475,11 +2485,16 @@ fun TileMap(
                 // A map not shown yet has its stops there at once, to show with it.
                 val step = if (scale <= 0f || !drawn) 1f else if (before == 0L) 0f else (at - before).coerceAtMost(32L) / (240f * scale)
                 before = at
+                // Held while the lines changed with them land (linesBegun), 2.5 s at most, should their fade never begin.
+                val lines = fadingLines
+                if (lines == null || lines.filter { it.fades } == linesBegun[0]?.filter { it.fades }) heldFrom = 0L
+                else if (heldFrom == 0L) heldFrom = at
+                val move = if (step < 1f && heldFrom != 0L && at - heldFrom < 2500) 0f else step
                 // One that comes or goes with a focus fades by its layer instead (TileMap's focus).
-                for (p in listed) shown[p] = if (!last.getValue(p).fadesHere()) 1f else ((shown[p] ?: 0f) + step).coerceAtMost(1f)
+                for (p in listed) shown[p] = if (!last.getValue(p).fadesHere()) 1f else ((shown[p] ?: 0f) + move).coerceAtMost(1f)
                 val going = shown.keys.filter { it !in listed }
                 for (p in going) {
-                    val a = shown.getValue(p) - step
+                    val a = shown.getValue(p) - move
                     if (a > 0f && last.getValue(p).fadesHere()) shown[p] = a else { shown.remove(p); last.remove(p) }
                 }
                 val drawn = going.mapNotNull { p -> shown[p]?.let { last.getValue(p).faded(it) } } +
