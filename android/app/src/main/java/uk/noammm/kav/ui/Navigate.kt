@@ -1130,7 +1130,7 @@ internal fun StepCard(
                             ),
                     ) {
                         // The ride's stops and minutes right after the line's number, and where it goes under them.
-                        RideDetails(ride, r) { LineBadge(ride, r) }
+                        RideDetails(ride, r, opens = picked || !choice) { LineBadge(ride, r) }
                         Headsign(ride, r, Modifier.padding(top = K.gap1))
                         Spacer(Modifier.height(K.gap2))
                         val platform = r.platform(ride, wait)

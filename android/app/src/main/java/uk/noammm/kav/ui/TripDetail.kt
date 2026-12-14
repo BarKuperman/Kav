@@ -602,11 +602,12 @@ private fun walkLabel(metres: Int, mins: Int): String {
 
 // The ride's step opens to every stop it passes on the way.
 @Composable
-private fun RideStops(l: Transit.Leg, r: Transit.Resolved, label: @Composable () -> Unit) {
+private fun RideStops(l: Transit.Leg, r: Transit.Resolved, opens: Boolean = true, label: @Composable () -> Unit) {
     var open by remember(l) { mutableStateOf(false) }
+    LaunchedEffect(opens) { if (!opens) open = false }
     val between = l.stops.drop(1).dropLast(1)
     Column(Modifier.fillMaxWidth()
-        .then(if (between.isEmpty()) Modifier else Modifier.clickable(role = Role.Button) { open = !open })) {
+        .then(if (between.isEmpty() || !opens) Modifier else Modifier.clickable(role = Role.Button) { open = !open })) {
         label()
         // The stops on the way unfold downwards under the ride and fold back into it.
         androidx.compose.animation.AnimatedVisibility(
@@ -626,9 +627,11 @@ private fun RideStops(l: Transit.Leg, r: Transit.Resolved, label: @Composable ()
 }
 
 @Composable
-internal fun RideDetails(ride: Transit.Leg, r: Transit.Resolved, lead: (@Composable () -> Unit)? = null) {
+// opens: whether a tap on it opens its stops. Where it doesn't, the tap is the card's around it, and stops it showed fold
+// away: navigation's Select a line picks a line by it, and only the line picked opens (Noam, 14 Dec 2026).
+internal fun RideDetails(ride: Transit.Leg, r: Transit.Resolved, opens: Boolean = true, lead: (@Composable () -> Unit)? = null) {
     val own = remember(ride) { ride.copy(alternatives = emptyList()) }
-    RideStops(own, r) { Step(rideLabel(own), null, lead) }
+    RideStops(own, r, opens) { Step(rideLabel(own), null, lead) }
 }
 
 // The ride's stops and time; for a ride several lines can take, from the least to the most of them when they differ.
