@@ -51,7 +51,7 @@ internal object EntranceAsk {
         return true
     }
 
-    fun bus(ctx: Context, s: RavPass.Section, ride: PayFor?) { skip = true; RavPass.own(ctx, s, ride) }
+    fun bus(ctx: Context, s: RavPass.Section, ride: PayFor?) { skip = true; RavPass.paying(ctx, s, ride) }
 }
 
 @Composable
@@ -74,25 +74,24 @@ internal fun EntranceAskHost() {
 }
 
 // A Pay tap for a bus while Kav can't get the rider's location (switched off, or not allowed): said before the scan,
-// as Kav needs it after paying, to tell which bus the rider is on, and said nothing until then (Ben, 13 Dec 2026).
+// Kav's or an extension's, as Kav needs it after paying, to tell which bus the rider is on, and said nothing until then
+// (Ben, 13 Dec 2026).
 internal object LocationAsk {
-    var pending by mutableStateOf<Pair<RavPass.Section, PayFor?>?>(null)
+    // Where the tap goes on once answered.
+    var pending by mutableStateOf<(() -> Unit)?>(null)
 
     // True when it asks instead of the tap going on.
-    fun asks(ctx: Context, s: RavPass.Section, ride: PayFor?): Boolean {
+    fun asks(ctx: Context, s: RavPass.Section, next: () -> Unit): Boolean {
         if (s != RavPass.Section.BUS || uk.noammm.kav.canLocate(ctx)) return false
-        pending = s to ride
+        pending = next
         return true
     }
-
-    // On to paying as RavPass.own does past its questions.
-    fun pay(ctx: Context, s: RavPass.Section, ride: PayFor?) { PayHandOff.pending = ride; RavPass.go(ctx, s) }
 }
 
 @Composable
 internal fun LocationAskHost() {
     val ctx = LocalContext.current
-    val (section, ride) = LocationAsk.pending ?: return
+    val next = LocationAsk.pending ?: return
     // Not allowed: Android's prompt (or Kav's page in the settings, once the prompt is refused for good). Allowed but
     // switched off: the phone's location settings. Back with it on, the tap goes on to paying.
     var waiting by remember { mutableStateOf(false) }
@@ -103,7 +102,7 @@ internal fun LocationAskHost() {
         if (!waiting) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             when {
-                uk.noammm.kav.canLocate(ctx) -> { LocationAsk.pending = null; LocationAsk.pay(ctx, section, ride) }
+                uk.noammm.kav.canLocate(ctx) -> { LocationAsk.pending = null; next() }
                 // Back from the settings with it still off: the question stays.
                 opened -> { opened = false; waiting = false }
                 uk.noammm.kav.hasLocationPermission(ctx) -> {
@@ -127,7 +126,7 @@ internal fun LocationAskHost() {
         }, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(K.gap2))
         KavButton(T("Pay anyway", "תשלום בכל זאת"), onClick = {
-            close { LocationAsk.pending = null; LocationAsk.pay(ctx, section, ride) }
+            close { LocationAsk.pending = null; next() }
         }, modifier = Modifier.fillMaxWidth(), style = ButtonStyle.Secondary)
     }
 }

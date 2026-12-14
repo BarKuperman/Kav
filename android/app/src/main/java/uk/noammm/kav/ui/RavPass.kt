@@ -155,11 +155,17 @@ internal object RavPass {
         return try { ctx.startActivity(i); true } catch (_: ActivityNotFoundException) { false } catch (_: SecurityException) { false }
     }
 
-    // A Pay tap: every one comes here. An extension that takes over paying goes first (the action "pay"), told the ride,
-    // or {} for none ({"section"} for another section than the bus's); then Kav's own.
+    // A Pay tap: every one comes here. A bus's asks first about the location (LocationAsk), which Kav needs after paying
+    // whoever pays. An extension that takes over paying goes first (the action "pay"), told the ride, or {} for none
+    // ({"section"} for another section than the bus's); then Kav's own.
     fun open(ctx: Context, s: Section, ride: PayFor? = null) {
+        if (LocationAsk.asks(ctx, s) { take(ctx, s, ride) }) return
+        take(ctx, s, ride)
+    }
+
+    private fun take(ctx: Context, s: Section, ride: PayFor?) {
         if (uk.noammm.kav.ext.Actions.take(ctx, "pay") { args(s, ride) }) return
-        own(ctx, s, ride)
+        paying(ctx, s, ride)
     }
 
     fun args(s: Section, ride: PayFor?): org.json.JSONObject = ride?.ride?.let { runCatching { org.json.JSONObject(it) }.getOrNull() }
@@ -174,11 +180,15 @@ internal object RavPass {
             .put("from", j.opt("from")).put("to", j.opt("to")).put("dep", l.dep).put("trip", j.opt("trip"))
     }
 
-    // Kav's own paying, also for an extension's kavAction: Rav-Pass. A bus's, with a train entrance still open, asks first
-    // about the exit ticket (EntranceAsk).
+    // Kav's own paying, also for an extension's kavAction: Rav-Pass. A bus's asks first about the location (LocationAsk),
+    // then, with a train entrance still open, about the exit ticket (EntranceAsk).
     fun own(ctx: Context, s: Section, ride: PayFor? = null) {
+        if (LocationAsk.asks(ctx, s) { paying(ctx, s, ride) }) return
+        paying(ctx, s, ride)
+    }
+
+    fun paying(ctx: Context, s: Section, ride: PayFor?) {
         if (EntranceAsk.asks(ctx, s, ride)) return
-        if (LocationAsk.asks(ctx, s, ride)) return
         PayHandOff.pending = ride
         go(ctx, s)
     }
