@@ -984,7 +984,7 @@ internal fun StepCard(
             // When the time comes, the same line says so, in the card's own ink and heavier, at the same size.
             val leaveNow = T("Leave now", "יציאה עכשיו")
             val leaveLine = if (leave != null && leaveNowDue(leave, r, chosen, now)) leaveNow else {
-                val at = if (leave != null) leaveAt(leave, r, chosen) else step.time
+                val at = if (leave != null) leaveAt(leave, r, chosen, now) else step.time
                 T("Leave at ${hm.format(Date(at * 1000))}", "יציאה בשעה ${hm.format(Date(at * 1000))}")
             }
             // As wide as the card, so the line stays where it starts as its words change length.

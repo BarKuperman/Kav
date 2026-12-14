@@ -4,6 +4,7 @@ import uk.noammm.kav.ui.Fix
 import uk.noammm.kav.ui.LEAVE_MARGIN_S
 import uk.noammm.kav.ui.Step
 import uk.noammm.kav.ui.T
+import uk.noammm.kav.ui.boarding
 import uk.noammm.kav.ui.boardsAt
 import uk.noammm.kav.ui.buildSteps
 import uk.noammm.kav.ui.clockFormat
@@ -28,10 +29,10 @@ internal fun leaveAlert(journey: ActiveJourney, current: Int, fix: Fix?, now: Lo
     val walking = step as? Step.Walk
     if (step !is Step.Start && (walking == null || walking.toLeg != p.legIndex)) return null
     val r = journey.resolved
-    val ride = p.ride
+    // The bus the trip's Leave at is for, which may be another of the card's lines than the plan's (boarding).
+    val (ride, board) = boarding(p, r, journey.chosen, now)
     val line = ride.shortName.ifBlank { r.line(ride.lineId)?.number.orEmpty() }
     if (line.isBlank()) return null
-    val board = boardsAt(p, r, journey.chosen)
     if (board <= now) return null
     val stop = r.stops[ride.fromStop]
     // Along the way, the distance still to the stop (about a second a metre, the street being longer than the line); else the walk's plan.
