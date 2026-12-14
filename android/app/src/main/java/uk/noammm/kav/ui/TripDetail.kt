@@ -831,7 +831,7 @@ private fun BoardCard(
     val depsOf = all.map { (option, boarding) ->
         androidx.compose.runtime.key(option.lineId) { boardingShown(rememberLineDepartures(option, boarding, r, now), ride, now, asked) }
     }
-    val options = boardingOrder(depsOf, null, ARRIVALS_SHOWN).map { all[it] to depsOf[it] }
+    val options = boardingOrder(depsOf).map { all[it] to depsOf[it] }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(K.rTile)).background(K.fill).padding(horizontal = K.gap3, vertical = K.gap1)) {
         if (options.size > 1) Text(T("Take one of these lines", "בחרו אחד מהקווים האלה"), fontSize = 14.sp, color = K.dim)
         options.forEachIndexed { index, (pair, deps) ->
@@ -848,17 +848,11 @@ private fun BoardCard(
 internal fun boardingShown(deps: List<Transit.Departure>, ride: Transit.Leg, now: Long, asked: Long): List<Transit.Departure> =
     deps.filter { it.timeUtc >= now - 60 && (it.tripId == ride.tripId || it.timeUtc >= asked - 60) }
 
-// A leg's lines in the order they're shown: each by its next departure, live where known, again as the times come, the
-// soonest first and one with none left last. most: how many a display shows; the picked one always shows. The line
-// taken isn't changed by the order: the plan's, or the rider's pick.
-internal fun boardingOrder(depsOf: List<List<Transit.Departure>>, picked: Int?, most: Int = Int.MAX_VALUE): List<Int> {
-    val sorted = depsOf.indices.sortedWith(compareBy({ depsOf[it].firstOrNull()?.timeUtc ?: Long.MAX_VALUE }, { it }))
-    val shown = sorted.take(most)
-    return if (picked == null || picked !in depsOf.indices || picked in shown) shown else shown + picked
-}
-
-// The lines a route's card lists with their next arrivals.
-internal const val ARRIVALS_SHOWN = 2
+// A leg's lines in the order they're shown, all of them, as the route's card names them all: each by its next
+// departure, live where known, again as the times come, the soonest first and one with none left last. The line taken
+// isn't changed by the order: the plan's, or the rider's pick.
+internal fun boardingOrder(depsOf: List<List<Transit.Departure>>): List<Int> =
+    depsOf.indices.sortedWith(compareBy({ depsOf[it].firstOrNull()?.timeUtc ?: Long.MAX_VALUE }, { it }))
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

@@ -1069,7 +1069,7 @@ internal fun StepCard(
                 androidx.compose.runtime.key(o.lineId) { rememberLineDepartures(o, b, r, now).filter { it.timeUtc >= now - 60 } }
             }
             val pick = boardingIndex(chosen[step.legIndex] ?: 0, options.size)
-            val order = boardingOrder(depsOf, pick)
+            val order = boardingOrder(depsOf)
             val choice = order.size > 1
             Card(if (choice) T("Select a line", "בחרו קו") else T("Wait for", "המתנה ל-"), active) {
                 // A missed ride the plan goes on without, said first: under the lines it sat below the card's edge when
