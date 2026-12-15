@@ -1117,8 +1117,7 @@ private fun Root() {
     Box(Modifier.fillMaxSize()) {
         Shell(model)
         // Popups as Kav opens go through StartPopups only, one at a time: none of their own here.
-        if (Pip.active) PipOverlay(model)
-        else StartPopups(model)
+        if (!Pip.active) StartPopups(model)
         uk.noammm.kav.ui.PaySetupHost()
         uk.noammm.kav.ui.PayOffAskHost()
         uk.noammm.kav.ui.EntranceAskHost()
@@ -1131,6 +1130,9 @@ private fun Root() {
         uk.noammm.kav.ui.ScreenOverlay.Host(model.tab)
         // Setup's logo taking off as Home comes, over everything, right after setup.
         uk.noammm.kav.ui.SetupLeavingLayer()
+        // The small window shows the trip, over whatever was open (a ticket showed instead of it on 15 Dec 2026), which
+        // stays as it was for when Kav is opened again.
+        if (Pip.active) PipOverlay(model)
     }
 }
 

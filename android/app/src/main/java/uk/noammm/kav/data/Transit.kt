@@ -435,6 +435,12 @@ object Transit {
         }
 
         fun departures(ride: Leg, wait: Leg?, now: Long = System.currentTimeMillis() / 1000, since: Long? = null): List<Departure> {
+            // A bus its own fresh report puts well past the stop, on the ride's road and going its way, has left it,
+            // whatever time the stop still has for it: it isn't listed, nor its trip's planned time. Its report can come
+            // after a silence, the bus having gone by unseen or by another street (a 32א on 15 Dec 2026 showed "now" at
+            // a stop it was already past).
+            val gone = liveFor(ride).filter { passedStop(it, ride, now) }.mapTo(HashSet()) { it.tripId }
+            fun out(list: List<Departure>) = if (gone.isEmpty()) list else list.filter { it.tripId !in gone }
             val boarding = wait?.options?.firstOrNull { it.lineId == ride.lineId }
             // A planner's own live times, the ride's and its line's others, age as a bus's report does (aged()): past
             // that, their times stay, not as live.
@@ -463,7 +469,7 @@ object Transit {
             // it come from the plan, the train's own too once it has left.
             if (isTrain(ride) && current.isNotEmpty()) {
                 val known = current.map { it.tripId }.toSet()
-                return (current + planned.filter { it.tripId !in known && it.timeUtc >= from }).sortedBy { it.timeUtc }
+                return out((current + planned.filter { it.tripId !in known && it.timeUtc >= from }).sortedBy { it.timeUtc })
             }
             if (current.any { mine(it) || it.timeUtc >= selected.timeUtc }) {
                 // Past what the stop's live times cover, the plan's own later ones. Kav's own timetable rows on a stop's
@@ -473,14 +479,14 @@ object Transit {
                 val covered = arrivals.filter { !it.vehicleId.endsWith("_") }.maxOfOrNull { it.departure(alert).timeUtc }
                     ?.let { maxOf(now + LIVE_AHEAD_S, it) }
                 val times = current.map { it.timeUtc }
-                return (current + planned.filter { p ->
+                return out((current + planned.filter { p ->
                     p.tripId !in known && times.none { kotlin.math.abs(it - p.timeUtc) <= 60 } &&
                         (if (covered != null) p.timeUtc > covered else mine(p) || p.timeUtc >= from)
-                }).sortedBy { it.timeUtc }
+                }).sortedBy { it.timeUtc })
             }
             // A line's departures before its ride's stay off for a ride over an hour away: a later route's list starts
             // from its own.
-            return planned.filter { mine(it) || it.timeUtc >= from }.sortedBy { it.timeUtc }
+            return out(planned.filter { mine(it) || it.timeUtc >= from }.sortedBy { it.timeUtc })
         }
 
         fun line(id: Int): LineInfo? = lines[id]
@@ -491,6 +497,22 @@ object Transit {
         fun agencyName(agencyId: Int): String? = uk.noammm.kav.ext.RefTable.label(agencyId) ?: KavPlan.agencyName(agencyId)
 
     }
+
+    // Whether a bus has left the ride's stop behind: a report under a minute and a half old (live, not yet estimated) puts
+    // it on the ride's road, PASSED_M along it from the stop, and going the road's way where its heading is known.
+    internal fun passedStop(a: Arrival, ride: Leg, now: Long): Boolean {
+        val road = ride.shape
+        if (!a.hasLocation || a.vehicleStatus == 3 || road.size < 2 || now - a.sampleUtc >= KavLive.FRESH_S) return false
+        if (uk.noammm.kav.ui.distanceToPath(a.lat, a.lon, road) > 40.0) return false
+        val along = uk.noammm.kav.ui.alongPath(a.lat, a.lon, road)
+        if (along < PASSED_M) return false
+        if (a.bearing < 0) return true
+        val way = uk.noammm.kav.ui.bearingAt(road, along) ?: return true
+        val off = kotlin.math.abs(((a.bearing - way) % 360f + 540f) % 360f - 180f)
+        return off < 90f
+    }
+
+    private const val PASSED_M = 200.0
 
     // How far each ride runs from the plan: the live time at the stop where the rider gets off, else where they
     // board. Against the plan, not the timetable: the plan already counts the delay expected when it was planned.

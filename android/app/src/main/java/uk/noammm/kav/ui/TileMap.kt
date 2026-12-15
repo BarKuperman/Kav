@@ -113,6 +113,7 @@ data class MapLine(
     val casing: Float = 0f,
     val dashed: Boolean = false,
     val fades: Boolean = false,
+    val underRides: Boolean = false,
 )
 
 // id: the same dot wherever it is, for one that moves, like the rider's own location: it's drawn in its new place at
@@ -167,6 +168,7 @@ data class MapGeometry(
     val tracks: Map<String, List<Pair<Double, Double>>> = emptyMap(),
     // Crowded Live maps keep every vehicle in one source, so gliding cannot change their stacking order.
     val together: Boolean = false,
+    val tripStops: List<TripStop> = emptyList(),
     val buses: Map<String, MapBus> = emptyMap(),
 )
 
@@ -206,6 +208,8 @@ private const val SRC_GLIDE_HALOS = "kav-glide-halos"
 private const val SRC_GLIDE_MARKS = "kav-glide-marks"
 private const val SRC_RIDER = "kav-rider"
 private const val SRC_3D_WARM = "kav-3d-warm"
+private const val DRIVEN_CASING = "kav-driven-casing"
+private const val DRIVEN_LAYER = "kav-driven"
 private const val RIDER_LAYER = "kav-rider-mark"
 private const val GLIDE_HALO = "kav-glide-halo"
 private const val GLIDE_HALO_OUT = "kav-glide-halo-out"
@@ -271,6 +275,14 @@ private fun Style.ensureKavLayers() {
             PropertyFactory.lineSortKey(sort), round, join,
         ).withFilter(only(Expression.eq(Expression.get("dashed"), Expression.literal(false)))).apply { lineOpacityTransition = snap })
     }
+    // The driven part shares the arrow's source, but stays under the stops.
+    // Its own casing hides the edge of the full ride where MapLibre simplifies the two paths differently.
+    addLayer(LineLayer(DRIVEN_CASING, SRC_RIDER).withProperties(
+        PropertyFactory.lineColor(Expression.toColor(Expression.get("casingColour"))), PropertyFactory.lineWidth(8f), round, join,
+    ).withFilter(Expression.has("casingColour")))
+    addLayer(LineLayer(DRIVEN_LAYER, SRC_RIDER).withProperties(
+        PropertyFactory.lineColor(colour), PropertyFactory.lineWidth(4f), round, join,
+    ).withFilter(Expression.has("colour")))
     // Each fade (MapDot.fade) in its own layer, so a focus coming in only changes their opacities: nothing is sent or
     // laid out again, and every frame of it is drawn at once.
     fun fading(fade: Int) = Expression.eq(Expression.toNumber(Expression.get("fade")), Expression.literal(fade))
@@ -293,7 +305,7 @@ private fun Style.ensureKavLayers() {
     addLayer(markLayer("kav-mark", SRC_MARKS, turns = false).withProperties(
         PropertyFactory.symbolSortKey(Expression.toNumber(Expression.get("order"))),
     ))
-    // A route's marks that turn with the map, as the chevrons on a bus's way to the rider's stop.
+    // A route's marks that turn with the map.
     addLayer(markLayer("kav-mark-turn", SRC_MARKS, turns = true))
     // Each step of the pulse is drawn at once, as a radius read from the features always is: a plain number would
     // otherwise ease to it over the map's default 300 ms.
@@ -320,7 +332,7 @@ private fun Style.ensureKavLayers() {
         PropertyFactory.circleSortKey(sort),
     ))
     // The rider's arrow under the vehicles and groups, which fade where they're over it (OverArrow).
-    addLayer(markLayer(RIDER_LAYER, SRC_RIDER, turns = true).withFilter(Expression.literal(true)))
+    addLayer(markLayer(RIDER_LAYER, SRC_RIDER, turns = true).withFilter(Expression.has("icon")))
     // The vehicles that go with a focus: their layers' opacity is a plain number times each one's own alpha (a vehicle
     // merging into a group fades out, featureAlpha).
     for ((id, source, turns) in listOf(Triple(MARK_OUT, SRC_LIVE_MARKS, false), Triple(TURN_OUT, SRC_LIVE_MARKS, true),
@@ -440,7 +452,7 @@ private const val OVER_MS = 220f
 
 private class OverArrow(private val map: MapLibreMap, private val alpha: LiveAlpha, private val dp: Float) {
     // Where each vehicle, group and the rider are drawn (the live layer's places), and the rider's own mark's place.
-    var places: Map<String, Pair<Double, Double>> = emptyMap()
+    var places by mutableStateOf<Map<String, Pair<Double, Double>>>(emptyMap(), referentialEqualityPolicy())
     var rider: () -> Pair<Double, Double>? = { null }
     private val goal = HashMap<String, Float>()
     private val shown = HashMap<String, Float>()
@@ -563,6 +575,19 @@ private fun Style.setKavDots(dots: FeatureCollection) {
 }
 
 private val MapDot.place: Any get() = id ?: Triple(lat, lon, radius)
+
+// Keep this map's progress separate from the latest fix. At a loop, continue
+// from the last pass drawn here, even while a newer fix is already ahead.
+internal class DrivenRoad(private val path: List<Pair<Double, Double>>) {
+    private val points = path.map { Point.fromLngLat(it.second, it.first) }
+    private var along = 0.0
+
+    fun through(at: Pair<Double, Double>): List<Point> {
+        along = alongNext(at, path, along - 30.0)
+        val count = splitRoute(path, along).first.size - 1
+        return points.subList(0, count) + Point.fromLngLat(at.second, at.first)
+    }
+}
 
 private const val GLIDE_MS = 800f
 private const val REGROUP_MS = 350f
@@ -1783,7 +1808,7 @@ private fun outsideMaps(map: MapLibreMap?): Boolean =
     map?.projection?.visibleRegion?.latLngBounds?.let { MapArrival.outside(it.latitudeSouth, it.longitudeWest, it.latitudeNorth, it.longitudeEast) } ?: false
 
 private val KAV_LAYERS = listOf(
-    *LINES_OUT.toTypedArray(), *LINES_IN.toTypedArray(), *LINES.toTypedArray(), DOT_OUT, DOT_IN, "kav-dot", "kav-mark", "kav-mark-turn", *HALO_LAYERS.toTypedArray(), "kav-live-dot",
+    *LINES_OUT.toTypedArray(), *LINES_IN.toTypedArray(), *LINES.toTypedArray(), DRIVEN_CASING, DRIVEN_LAYER, DOT_OUT, DOT_IN, "kav-dot", "kav-mark", "kav-mark-turn", *HALO_LAYERS.toTypedArray(), "kav-live-dot",
     MARK_OUT, TURN_OUT, GLIDE_MARK_OUT, GLIDE_TURN_OUT, "kav-live-mark", "kav-live-turn", GLIDE_MARK, GLIDE_TURN, RIDER_LAYER,
 )
 
@@ -1961,7 +1986,7 @@ fun TileMap(
         HashSet<String>().apply {
             if (geometry?.lines?.any { it.points.size >= 2 } == true) add(SRC_LINES)
             if (geometry?.markers?.isNotEmpty() == true) add(SRC_MARKS)
-            if (geometry?.dots?.isNotEmpty() == true) add(SRC_DOTS)
+            if (geometry?.dots?.isNotEmpty() == true || geometry?.tripStops?.isNotEmpty() == true) add(SRC_DOTS)
             if (live?.markers?.isNotEmpty() == true) add(SRC_LIVE_MARKS)
         }
     }
@@ -2209,18 +2234,31 @@ fun TileMap(
         addKavImage(arrow) { arrowBitmap(px, MapInk.icons.bg, MapInk.icons.text) }
     }
     val riderNow by rememberUpdatedState(rider)
-    val placedRider = remember(style) { arrayOfNulls<MapMarker>(1) }
+    var placedRider by remember(style) { mutableStateOf<MapMarker?>(null) }
+    val riderTrack = live?.tracks?.get("me")
+    val driven by rememberUpdatedState(remember(style, riderTrack) { riderTrack?.let { DrivenRoad(it) } })
+    val placedRoad = remember(style) { arrayOfNulls<DrivenRoad>(1) }
     fun Style.placeRider(at: Pair<Double, Double>? = null) {
         val mark = riderNow?.let { m -> at?.let { m.copy(lat = it.first, lon = it.second) } ?: m }
-        if (mark == placedRider[0]) return
-        getSourceAs<GeoJsonSource>(SRC_RIDER)?.setGeoJson(FeatureCollection.fromFeatures(markFeatures(listOfNotNull(mark))))
-        placedRider[0] = mark
+        val road = driven
+        if (mark == placedRider && road === placedRoad[0]) return
+        val features = markFeatures(listOfNotNull(mark)).toMutableList()
+        if (road != null && mark != null) {
+            val line = road.through(mark.lat to mark.lon)
+            if (line.size >= 2) features.add(Feature.fromGeometry(LineString.fromLngLats(line)).apply {
+                addStringProperty("colour", rgba(MapInk.routeIdle))
+                addStringProperty("casingColour", rgba(MapInk.bg))
+            })
+        }
+        getSourceAs<GeoJsonSource>(SRC_RIDER)?.setGeoJson(FeatureCollection.fromFeatures(features))
+        placedRoad[0] = road
+        placedRider = mark
     }
-    LaunchedEffect(style, rider) {
+    LaunchedEffect(style, rider, riderTrack) {
         val s = style?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
         s.ensureKavLayers()
         s.ensureKavIcons()
-        s.placeRider(placedRider[0]?.takeIf { live?.halos?.any { h -> h.id == "me:halo" } == true }?.let { it.lat to it.lon })
+        s.placeRider(placedRider?.takeIf { driven === placedRoad[0] && live?.halos?.any { h -> h.id == "me:halo" } == true }?.let { it.lat to it.lon })
     }
     LaunchedEffect(style, selection) {
         val s = style ?: return@LaunchedEffect
@@ -2279,7 +2317,7 @@ fun TileMap(
     LaunchedEffect(overArrow) {
         val over = overArrow ?: return@LaunchedEffect
         val m = map ?: return@LaunchedEffect
-        over.rider = { placedRider[0]?.let { it.lat to it.lon } }
+        over.rider = { placedRider?.let { it.lat to it.lon } }
         val moved = MapLibreMap.OnCameraMoveListener { over.aim() }
         m.addOnCameraMoveListener(moved)
         try {
@@ -2398,6 +2436,7 @@ fun TileMap(
             // over the grey roads.
             val shows = { l: MapLine -> l.points.size >= 2 }
             fun over(list: List<MapLine>, l: MapLine, stays: (MapLine) -> Boolean): Boolean {
+                if (l.underRides) return false
                 val at = list.indexOf(l)
                 var under = 0; var above = 0
                 list.forEachIndexed { j, o -> if (j != at && shows(o) && stays(o)) { if (j < at) under++ else above++ } }
@@ -2470,7 +2509,8 @@ fun TileMap(
             })
         }
     })
-    val dots by rememberUpdatedState(geometry?.dots)
+    val dotGeometry by rememberUpdatedState(geometry)
+    val tripVehicles by rememberUpdatedState(live?.markers.orEmpty())
     val dotsSentNow by rememberUpdatedState(onDotsSent)
     LaunchedEffect(style) {
         val s = style?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
@@ -2478,7 +2518,23 @@ fun TileMap(
         val last = HashMap<Any, MapDot>()
         // Nearby Live stops also fade when a pan changes the list, independently of the focus layer's fade.
         fun MapDot.fadesHere() = fade == 0 || (liveNow?.together == true && fade == FOCUS_OUT)
-        snapshotFlow { dots }.filterNotNull().collectLatest { now ->
+        snapshotFlow {
+            val g = dotGeometry ?: return@snapshotFlow null
+            if (g.tripStops.isEmpty()) return@snapshotFlow g.dots
+            // The camera and rider move independently of the trip. Only send dots when
+            // the visible set changes, through the same fade as a change of line.
+            if (cameraMoves.intValue == 0) return@snapshotFlow null
+            val projection = map?.projection ?: return@snapshotFlow null
+            val vehicles = tripVehicles.mapNotNull { m ->
+                if (m.turns) return@mapNotNull null
+                val at = m.id?.let { overArrow?.places?.get(it) }
+                if (at == null) m else m.copy(lat = at.first, lon = at.second)
+            }
+            visibleTripDots(g.tripStops, g.markers + vehicles, placedRider) { lat, lon ->
+                val p = projection.toScreenLocation(LatLng(lat, lon))
+                Offset(p.x, p.y) / density.density
+            }
+        }.filterNotNull().collectLatest { now ->
             val listed = now.mapTo(HashSet()) { it.place }
             now.associateByTo(last) { it.place }
             val scale = currentCoroutineContext()[MotionDurationScale]?.scaleFactor ?: 1f

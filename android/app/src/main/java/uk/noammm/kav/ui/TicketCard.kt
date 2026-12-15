@@ -317,8 +317,9 @@ internal fun TicketRow(t: Ticket, inset: androidx.compose.ui.unit.Dp = K.gap4, o
 internal fun TicketScreen(t: Ticket, model: uk.noammm.kav.KavModel?, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val activity = ctx as? android.app.Activity
-    DisposableEffect(activity) {
-        val w = activity?.window
+    // Not in the small window, where the rider is in another app and the ticket isn't shown.
+    DisposableEffect(activity, uk.noammm.kav.Pip.active) {
+        val w = activity?.window?.takeUnless { uk.noammm.kav.Pip.active }
         val before = w?.attributes?.screenBrightness ?: -1f
         if (w != null) w.attributes = w.attributes.apply { screenBrightness = 1f }
         onDispose { if (w != null) w.attributes = w.attributes.apply { screenBrightness = before } }
