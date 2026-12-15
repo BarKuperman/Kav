@@ -573,7 +573,9 @@ everything and never left to stutter.
 - Marks fade in and out together as the zoom crosses their level. They never blink one by one, and old ones leave
   when new ones come.
 - Marks stay upright and stay on their spot while the map turns, tilts and zooms.
-- Vehicles glide between positions. They never jump, including when a group splits or merges.
+- Vehicles glide between positions. They never jump, including when a group splits or merges. The one exception is a
+  bus whose last report is 90 s old or more, or that went farther than a bus could in the time: it is put in its new
+  place at once, since a glide there would show it driving past stops it never passed.
 - A glow has its line's color and is steady.
 - The rider is the same arrow on every map.
 - No tile shows black or blank while the map is on screen (`MapWarmUp`, `MapStills`).
