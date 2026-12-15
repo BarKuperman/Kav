@@ -1938,6 +1938,7 @@ fun TileMap(
             // the camera) would run about 240 times a second on the Live tab, keeping the GPU busy enough to drop the
             // whole screen's frames.
             .apply { setMaximumFps(60) }
+            .apply { resizeOffMain() }
             // Hidden until its first whole picture (drawn, below).
             .apply { if (!MAP_ON_SURFACE) alpha = 0f }
     }

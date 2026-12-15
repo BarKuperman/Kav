@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
+import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
@@ -24,6 +25,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import org.maplibre.android.maps.MapView
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -33,6 +35,30 @@ import kotlin.math.sqrt
 // the window. Its surface sits under the window, seen through a hole the map punches in it, so none of Compose's
 // alpha, glass or pictures of the screen see the map itself: what follows keeps the look the same on top of that.
 internal const val MAP_ON_SURFACE = true
+
+// MapLibre's surface has the main thread wait, with no limit, until the map has drawn at the surface's new size. If
+// Android holds the window's frame for a sync just then (focus coming back, the small window, a first frame), the map's
+// next frame waits for that frame and the two wait on each other: Kav froze until Android closed it (a Pixel 7, 15 Dec
+// 2026). The new size goes to the map from a thread of its own instead, so the main thread never waits for it.
+internal fun MapView.resizeOffMain() {
+    val surface = renderView as? SurfaceView ?: return
+    val own = surface as? SurfaceHolder.Callback2 ?: return
+    surface.holder.removeCallback(own)
+    surface.holder.addCallback(resizingOffMain(own))
+}
+
+internal fun resizingOffMain(own: SurfaceHolder.Callback2, run: (Runnable) -> Unit = resizing::execute): SurfaceHolder.Callback2 =
+    object : SurfaceHolder.Callback2 by own {
+        override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) =
+            run { own.surfaceChanged(holder, format, width, height) }
+
+        // A default method of the interface, which delegation doesn't pass on: MapLibre's own tells the window when the
+        // map has really drawn.
+        override fun surfaceRedrawNeededAsync(holder: SurfaceHolder, drawingFinished: Runnable) =
+            own.surfaceRedrawNeededAsync(holder, drawingFinished)
+    }
+
+private val resizing = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "KavMapResize").apply { isDaemon = true } }
 
 // Whether a page is fading or sliding with a transition (a tab, a page opening or closing), read as it's drawn. A map on
 // its own surface can't fade with its page: its hole goes through a fading page at full strength. So while any of these
