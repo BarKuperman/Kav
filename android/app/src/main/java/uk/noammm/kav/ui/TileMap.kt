@@ -2659,6 +2659,10 @@ fun TileMap(
             val s = style?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
             if (net == null || currentCoroutineContext()[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
             s.ensureKavLayers()
+            // A map kept for the next screen can still have the last screen's ghosts, whose own end comes after this
+            // starts: ending a trip with ghosts on added them a second time and Kav closed (15 Dec 2026).
+            s.getLayer(GHOSTS)?.let { s.removeLayer(it) }
+            s.getSource(GHOSTS)?.let { s.removeSource(it) }
             val source = GeoJsonSource(GHOSTS)
             s.addSource(source)
             s.addLayerBelow(SymbolLayer(GHOSTS, GHOSTS).withProperties(
@@ -2675,7 +2679,8 @@ fun TileMap(
                     liveFade.value * if (fade == FOCUS_OUT) (1f - (focusNow?.invoke() ?: 1f)) * (outVehiclesNow?.invoke() ?: 1f) else 1f
                 })
             } finally {
-                if (s.isFullyLoaded && s.getLayer(GHOSTS) != null) { s.removeLayer(GHOSTS); s.removeSource(GHOSTS) }
+                // Only its own: the next screen's may have taken their place already.
+                if (s.isFullyLoaded && s.getSource(GHOSTS) === source) { s.getLayer(GHOSTS)?.let { s.removeLayer(it) }; s.removeSource(source) }
             }
         }
     }
