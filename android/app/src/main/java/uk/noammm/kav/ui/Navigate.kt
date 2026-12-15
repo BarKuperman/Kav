@@ -1617,7 +1617,7 @@ internal fun NavigateMap(
     // Riding, the rider and the camera keep to the ride's road (RideRoad).
     // Only while the trip is on that ride: a rider looking at a ride's card from home stays where they are.
     val onRoad = (step as? Step.Ride)?.takeIf { riding }?.let { chosenRide }?.let { ride -> fix?.takeIf { it.isFresh(now) }?.let { RideRoad.place(ride, it) } }
-    val shownHere = if (still) here else onRoad?.let { it.lat to it.lon } ?: here
+    val shownHere = onRoad?.let { it.lat to it.lon } ?: here
     // A ride's card follows the rider whenever they are on it, even before the trip has moved on to it.
     val followFix = onRoad ?: fix
     val walkHeading = step is Step.Walk && heading != null
@@ -1628,20 +1628,16 @@ internal fun NavigateMap(
     // Only shown (Home), it stays north up with the rider in the middle: a picture of where they are, not navigation.
     val follow = if (still) shownHere?.let { Follow(it.first, it.second, 0f, HOME_Z, centered = true) } else followed
     SideEffect { heldWalk.value = follow != null && step is Step.Walk }
-    val fresh = fix?.takeIf { it.isFresh(now) }
-
     val ridingLeg = (step as? Step.Ride)?.let { chosenRide }
-    val behind = remember(ridingLeg, fresh?.lat, fresh?.lon, focusedVehicle?.lat, focusedVehicle?.lon, step) {
+    // A bus report can stand in when there is no rider on the map. With an arrow,
+    // TileMap draws the driven part from the same glide as the arrow itself.
+    val track = ridingLeg?.shape?.takeIf { onRoad != null }
+    val behind = remember(ridingLeg, shownHere == null, focusedVehicle) {
         val ride = ridingLeg ?: return@remember emptyList<Pair<Double, Double>>()
-        val shape = ride.shape
-        val at = when {
-            fresh != null && fresh.aboard(shape) -> fresh.lat to fresh.lon
-            focusedVehicle != null && distanceToPath(focusedVehicle.lat, focusedVehicle.lon, shape) < 80 &&
-                focusedVehicle.nextStopIndex > focusedVehicle.stopIndex -> focusedVehicle.lat to focusedVehicle.lon
-            fresh != null && distanceToPath(fresh.lat, fresh.lon, shape) < 80 -> fresh.lat to fresh.lon
-            else -> return@remember emptyList<Pair<Double, Double>>()
-        }
-        splitRoute(shape, RideAlong.of(ride, at)).first
+        val bus = focusedVehicle ?: return@remember emptyList<Pair<Double, Double>>()
+        if (shownHere != null || bus.nextStopIndex <= bus.stopIndex ||
+            distanceToPath(bus.lat, bus.lon, ride.shape) >= 80) return@remember emptyList<Pair<Double, Double>>()
+        splitRoute(ride.shape, RideAlong.of(ride, bus.lat to bus.lon)).first
     }
     // Lighten the gray road from the bus to the boarding stop, under every colored ride.
     // Only while waiting for a bus whose position is fresh and on its route.
@@ -1726,6 +1722,7 @@ internal fun NavigateMap(
             },
         halos = me.halos + vehicles.map { v -> MapDot(v.lat, v.lon, tintOf(v).copy(alpha = 0.20f * vehicleAlpha.value), 20f, id = "${idOf(v)}:halo") },
         images = vehicleMarks.associate { it.second } + headings.associate { it.second } + me.images,
+        tracks = if (track == null) emptyMap() else mapOf("me" to track),
         // All in one source as they glide, so the rider's glow is never in two at once, drawn twice and brighter.
         together = true,
     )
