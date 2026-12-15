@@ -451,7 +451,7 @@ private const val OVER_MS = 220f
 
 private class OverArrow(private val map: MapLibreMap, private val alpha: LiveAlpha, private val dp: Float) {
     // Where each vehicle, group and the rider are drawn (the live layer's places), and the rider's own mark's place.
-    var places: Map<String, Pair<Double, Double>> = emptyMap()
+    var places by mutableStateOf<Map<String, Pair<Double, Double>>>(emptyMap(), referentialEqualityPolicy())
     var rider: () -> Pair<Double, Double>? = { null }
     private val goal = HashMap<String, Float>()
     private val shown = HashMap<String, Float>()
@@ -2518,7 +2518,12 @@ fun TileMap(
             // the visible set changes, through the same fade as a change of line.
             if (cameraMoves.intValue == 0) return@snapshotFlow null
             val projection = map?.projection ?: return@snapshotFlow null
-            visibleTripDots(g.tripStops, g.markers + tripVehicles.filterNot { it.turns }, placedRider) { lat, lon ->
+            val vehicles = tripVehicles.mapNotNull { m ->
+                if (m.turns) return@mapNotNull null
+                val at = m.id?.let { overArrow?.places?.get(it) }
+                if (at == null) m else m.copy(lat = at.first, lon = at.second)
+            }
+            visibleTripDots(g.tripStops, g.markers + vehicles, placedRider) { lat, lon ->
                 val p = projection.toScreenLocation(LatLng(lat, lon))
                 Offset(p.x, p.y) / density.density
             }

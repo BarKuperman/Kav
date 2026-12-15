@@ -155,7 +155,7 @@ internal fun tripStops(
     for ((lat, lon) in starts) add(TripStop(listOf(MapDot(lat, lon, MapInk.bg, 7f),
         MapDot(lat, lon, Color.Transparent, 5f, MapInk.text, 2f)), null))
     for (at in gray.distinct()) ring(greyStopDots(listOf(at)))
-}
+}.distinctBy { it.dots.first().let { d -> d.lat to d.lon } }
 
 // Work in screen dp so two stops separate again when zoomed in. Leave room for the
 // rider, station icons and the body of the destination pin above its tip.
@@ -167,7 +167,11 @@ internal fun visibleTripDots(
     rider?.let { occupied.add(project(it.lat, it.lon) to if (it.turns) 18f else 10f) }
     for (m in marks) {
         val at = project(m.lat, m.lon)
-        occupied.add(if (m.bottom) (at - Offset(0f, 14f)) to 16f else at to 13f)
+        occupied.add(when {
+            m.bottom -> (at - Offset(0f, 14f)) to 16f
+            m.id != null -> at to 20f // Include the pointer beyond the vehicle's ring.
+            else -> at to 13f
+        })
     }
     for (stop in stops) {
         val d = stop.dots.first()
