@@ -436,7 +436,7 @@ internal fun secondsToAlight(ride: Transit.Leg, r: Transit.Resolved, fix: Fix?, 
 // When the rider's bus gets to a stop of the ride, and whether that's its live time.
 internal class StopTime(val utc: Long, val live: Boolean)
 
-private const val NEAR_BUS_M = 400.0
+internal const val NEAR_BUS_M = 400.0
 private const val ELSEWHERE_M = 1_500.0
 
 // The bus the rider is on. Aboard, it's the one of the ride's line reported nearest to them; when that isn't near and

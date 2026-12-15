@@ -17,7 +17,8 @@ internal class ReplanFrom(val at: Pair<Double, Double>, val time: Long, val keep
 
 // missed: the ride that can't be taken; riding, the one the rider is on when it's a change. arrive and leaves: when the
 // rider gets to the change and when its bus leaves. next: the next departure there they can still take, 0 if none known.
-// bus: off the route on a ride, the ride whose bus left its road with the rider on it.
+// bus: off the route on a ride, the ride whose bus left its road with the rider on it; otherBus, the rider is on another
+// bus while that ride's own goes its way.
 internal class Failure(
     val kind: Broken,
     val key: String,
@@ -27,6 +28,7 @@ internal class Failure(
     val leaves: Long = 0,
     val next: Long = 0,
     val bus: Transit.Leg? = null,
+    val otherBus: Boolean = false,
 )
 
 internal fun retainedFailure(held: Pair<Int, Failure>?, step: Int, failing: Failure?): Pair<Int, Failure>? = when {
@@ -379,7 +381,16 @@ internal fun planFailure(
         if (legMode(ride, r) == Mode.BUS && ride.shape.size >= 2 &&
             distanceToPath(live.lat, live.lon, ride.shape) > RIDE_OFF_M + 3 * live.slack &&
             alongPath(live.lat, live.lon, ride.shape) < pathLength(ride.shape) - 1.0) {
-            return Failure(Broken.OFF_ROUTE, "off-$at", ReplanFrom(live.lat to live.lon, 0, keep, done), bus = ride)
+            val from = ReplanFrom(live.lat to live.lon, 0, keep, done)
+            // The ride's own bus reported fresh on its road: the rider is on another bus once it's farther from them than
+            // its report's age at their pace explains (a 608 taken for the 600 at the stop both serve, 15 Dec 2026).
+            // Nearer, its next report decides.
+            val own = busOn(ride, r, ride.tripId)?.takeIf {
+                freshnessOf(it.sampleUtc, now) == Freshness.LIVE && distanceToPath(it.lat, it.lon, ride.shape) <= RIDE_OFF_M
+            } ?: return Failure(Broken.OFF_ROUTE, "off-$at", from, bus = ride)
+            val lag = live.speed * (now - own.sampleUtc).coerceAtLeast(0)
+            return if (metres(live.lat, live.lon, own.lat, own.lon) > lag + NEAR_BUS_M + 3 * live.slack)
+                Failure(Broken.OFF_ROUTE, "off-$at", from, bus = ride, otherBus = true) else null
         }
     }
 
@@ -416,7 +427,9 @@ internal fun failureTitle(f: Failure, r: Transit.Resolved): String {
         Broken.CANCELLED -> T("$line is canceled", "$line מבוטל")
         Broken.GONE -> T("You missed $line", "פספסתם את $line")
         Broken.LATE_CHANGE -> T("This connection won't work", "לא תספיקו להחליף")
-        Broken.OFF_ROUTE -> f.bus?.let { rideName(it, r) }?.let { T("$it left its route", "$it יצא מהמסלול") }
+        Broken.OFF_ROUTE -> f.bus?.let { rideName(it, r) }?.let {
+            if (f.otherBus) T("You're not on $it", "אתם לא ב$it") else T("$it left its route", "$it יצא מהמסלול")
+        }
             ?: T("You're off the route", "יצאתם מהמסלול")
     }
 }
