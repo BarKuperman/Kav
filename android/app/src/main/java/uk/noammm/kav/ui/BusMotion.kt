@@ -63,8 +63,10 @@ internal class BusRoad(val path: List<Pair<Double, Double>>, calls: List<BusCall
     // With a learned profile: from the last report along the route's usual time on each stretch (its stops, lights and
     // traffic at this hour), a little faster or slower as this bus has been against it. Measured on reports held out
     // from learning, this beat the timetable's pace at every distance from the report, so it also covers buses
-    // standing at a stop or a light, which the timetable's pace can't.
-    private fun learnedEstimate(previous: BusFix, fix: BusFix, first: Long, fresh: Int, p: BusProfile): BusGuess? {
+    // standing at a stop or a light, which the timetable's pace can't. Where the server also sent shares, that pace is
+    // scaled by how far buses in this state at this place went by their next report: one long at a light or a timing stop
+    // goes less far, one already rolling through goes further (stood: seconds it has stood at one spot).
+    private fun learnedEstimate(previous: BusFix, fix: BusFix, first: Long, fresh: Int, p: BusProfile, stood: Long): BusGuess? {
         val dt = fix.at - previous.at
         if (first <= 0 || previous.at < first || dt !in 4L until fresh.toLong()) return null
         val m = locate(fix.point) ?: return null
@@ -83,7 +85,8 @@ internal class BusRoad(val path: List<Pair<Double, Double>>, calls: List<BusCall
         }
         val start = timeAt(m)
         val rate = ((start - timeAt(m - moved)) / dt).coerceIn(.5, 2.0).pow(.2)
-        return LearnedEstimate(m, start, rate, t, tau, p.cell, at.last(), fix.at, fresh)
+        val share = busState(fix.speed, stood)?.let { p.share(it, (m / p.cell).toInt()) } ?: 1.0
+        return LearnedEstimate(m, start, rate * share, t, tau, p.cell, at.last(), fix.at, fresh)
     }
 
     // Discard an ambiguous fix where the route passes the same place twice.
@@ -120,8 +123,8 @@ internal class BusRoad(val path: List<Pair<Double, Double>>, calls: List<BusCall
         return (a.first + t * (b.first - a.first)) to (a.second + t * (b.second - a.second))
     }
 
-    fun estimate(previous: BusFix, fix: BusFix, first: Long, fresh: Int): BusGuess? {
-        learned?.let { return learnedEstimate(previous, fix, first, fresh, it) }
+    fun estimate(previous: BusFix, fix: BusFix, first: Long, fresh: Int, stood: Long = 0): BusGuess? {
+        learned?.let { return learnedEstimate(previous, fix, first, fresh, it, stood) }
         val dt = fix.at - previous.at
         if (first <= 0 || previous.at < first || dt !in 4L until fresh.toLong() || fix.speed !in 7..115) return null
         val m = locate(fix.point) ?: return null
@@ -172,12 +175,33 @@ internal class BusEstimate(
 
 // A route's learned pace from Kav's server: the seconds its buses take on each `cell` metres of its road, in quarter
 // seconds (0: too few rides seen), for each day kind (Sunday to Thursday, Friday, Saturday) and each hour band
-// (PROFILE_BANDS), kind by kind and band by band.
-internal class BusProfile(val cell: Double, private val steps: ByteArray) {
+// (PROFILE_BANDS), kind by kind and band by band. With its shares (server/pace.py shares()): for each BUS_STATES state,
+// the median over the route, then state by state and cell by cell, in 64ths (0: too few reports seen).
+internal class BusProfile(val cell: Double, private val steps: ByteArray, private val shares: ByteArray? = null) {
     val cells = steps.size / (3 * PROFILE_BANDS.size)
 
     fun seconds(kind: Int, band: Int, c: Int): Double =
         if (c !in 0 until cells) 0.0 else (steps[(kind * PROFILE_BANDS.size + band) * cells + c].toInt() and 0xff) / 4.0
+
+    // How much of the profile's time a bus in this state covers by its next report against what the estimate assumes, at
+    // cell c: learned there, else over the route, else 1.
+    fun share(state: Int, c: Int): Double {
+        val s = shares?.takeIf { it.size == BUS_STATES * (cells + 1) } ?: return 1.0
+        val here = s[BUS_STATES + state * cells + c.coerceIn(0, cells - 1)].toInt() and 0xff
+        val b = if (here > 0) here else s[state].toInt() and 0xff
+        return if (b > 0) b / 64.0 else 1.0
+    }
+}
+
+// How a bus was going at a report (server/pace.py's state()): standing, standing 80 s or more at one spot, under 20 km/h,
+// faster. Null without a speed.
+internal const val BUS_STATES = 4
+
+internal fun busState(speed: Int, stood: Long): Int? = when {
+    speed !in 0..199 -> null
+    speed == 0 -> if (stood >= 80) 1 else 0
+    speed < 20 -> 2
+    else -> 3
 }
 
 // The hours each band starts at, Israel time.

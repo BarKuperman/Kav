@@ -422,9 +422,9 @@ object KavLive {
 
     fun shapeNow(route: Int): List<Pair<Double, Double>> = source.liveProvider.shapeNow(route)
 
-    fun profileNow(route: Int): Pair<Double, ByteArray>? = source.liveProvider.profileNow(route)
+    fun profileNow(route: Int): Triple<Double, ByteArray, ByteArray?>? = source.liveProvider.profileNow(route)
 
-    private val profiles = HashMap<Pair<String, Int>, Pair<Double, ByteArray>>()
+    private val profiles = HashMap<Pair<String, Int>, Triple<Double, ByteArray, ByteArray?>>()
 
     // Kav's server, or the rider's own copy of it: the one at `server`.
     object Server : LiveProvider {
@@ -454,9 +454,14 @@ object KavLive {
         override fun profileNow(route: Int) = synchronized(shapes) { profiles[server to route] }
     }
 
-    // The ghost's pace in a shape answer, where the server has learned one for the route: {"cell": metres, "steps": base64}.
-    internal fun shapeProfile(answer: JSONObject): Pair<Double, ByteArray>? = answer.optJSONObject("profile")?.let { p ->
-        runCatching { p.getDouble("cell") to java.util.Base64.getDecoder().decode(p.getString("steps")) }.getOrNull()
+    // The ghost's pace in a shape answer, where the server has learned one for the route: {"cell": metres, "steps": base64},
+    // with "share": base64 once it has also learned how far buses go from each place (BusProfile.share).
+    internal fun shapeProfile(answer: JSONObject): Triple<Double, ByteArray, ByteArray?>? = answer.optJSONObject("profile")?.let { p ->
+        val decoder = java.util.Base64.getDecoder()
+        runCatching {
+            Triple(p.getDouble("cell"), decoder.decode(p.getString("steps")),
+                p.optString("share").takeIf { it.isNotEmpty() }?.let { runCatching { decoder.decode(it) }.getOrNull() })
+        }.getOrNull()
     }
 
     // Google's encoded polyline: Kav uses five decimal places.

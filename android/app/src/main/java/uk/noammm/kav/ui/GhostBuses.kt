@@ -42,9 +42,10 @@ private fun Net.road(name: String, first: Long, path: List<Pair<Double, Double>>
     }, profile)
 }
 
+// still: when this bus began standing at one spot (standingSince), null while it isn't.
 internal class GhostTrack(
     val fix: BusFix, val previous: BusFix?, val road: BusRoad?, val estimate: BusGuess?,
-    val since: Long, val correction: Double?,
+    val since: Long, val correction: Double?, val still: Long? = null,
 ) {
     fun progress(now: Long) = ((now - since) / 800f).coerceIn(0f, 1f)
 
@@ -64,10 +65,22 @@ private fun MapBus.track(last: GhostTrack?, net: Net, path: List<Pair<Double, Do
     val first = arrival.firstUtc.takeIf { it > 0 } ?: KavLive.firstOf(arrival.vehicleId) ?: return null
     val road = if (path == null || routeName.isBlank() || previous == null) null
         else last?.road?.takeIf { it.path === path } ?: net.road(routeName, first, path,
-            KavLive.routeOf(arrival.vehicleId)?.let(KavLive::profileNow)?.let { (cell, steps) -> BusProfile(cell, steps) })
-    val estimate = if (previous == null) null else road?.estimate(previous, fix, first, KavLive.FRESH_S)
+            KavLive.routeOf(arrival.vehicleId)?.let(KavLive::profileNow)?.let { (cell, steps, share) -> BusProfile(cell, steps, share) })
+    val still = if (road == null || previous == null) null else standingSince(last, previous, fix, road)
+    val estimate = if (previous == null) null else road?.estimate(previous, fix, first, KavLive.FRESH_S, still?.let { fix.at - it } ?: 0L)
     val from = last?.takeIf { it.road === road }?.position(now)
-    return GhostTrack(fix, previous, road, estimate, now, from)
+    return GhostTrack(fix, previous, road, estimate, now, from, still)
+}
+
+// When this bus began standing at one spot: speed 0 and within 10 m of the report before, report after report (as
+// server/pace.py's shares() counts it).
+internal fun standingSince(last: GhostTrack?, previous: BusFix, fix: BusFix, road: BusRoad): Long? {
+    if (fix.speed != 0) return null
+    if (last?.fix?.at == fix.at) return last.still
+    val here = road.locate(fix.point) ?: return null
+    val before = road.locate(previous.point) ?: return null
+    if (kotlin.math.abs(here - before) >= 10) return null
+    return last?.takeIf { it.fix == previous }?.still ?: previous.at
 }
 
 // One small source under the real marks. Only ungrouped buses in view go to the renderer. A slow map takes
