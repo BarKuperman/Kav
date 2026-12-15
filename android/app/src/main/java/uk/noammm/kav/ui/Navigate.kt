@@ -1193,9 +1193,16 @@ internal fun StepCard(
                 // Its ticket goes by the bus the rider is on, which can be another of the line than the planned one.
                 val plate = ridePlate(ride, r, trip)
                 val payButton = pay && ridePayButton(ride, r, payPart, plate)
+                // A bus paid for: its ticket beside its line where its pay button was, not a card of its own repeating the
+                // line under it (Noam, 15 Dec 2026: the ride's card stacked too much).
+                val section = RavPass.section(ride, r)
+                val ticket = if (pay && Shown.payments && paidOnBoard(section))
+                    rideTicket(section, r.line(ride.lineId)?.number, ride.dep * 1000, plate, rideStop(ride, r)) else null
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(K.gap2)) {
                     Box(Modifier.weight(1f)) { LineRow(ride, r) }
                     if (payButton) RidePayButton(ride, r)
+                    if (ticket != null) KavIconButton(Icons.Rounded.ConfirmationNumber, T("Show ticket", "הצגת הכרטיס"),
+                        { openTicket(null, ticket.key) }, size = 36.dp)
                     if (report != null) rideReport(ride, r, busOn(ride, r, trip), now)?.let { ReportButton { report(it) } }
                 }
                 if (tripArgs != null && navParts) KavPart("nav.ride.details", step.legIndex to ride.tripId, {
@@ -1207,10 +1214,10 @@ internal fun StepCard(
                         style = K.type.subhead, color = K.textSecondary, modifier = Modifier.padding(top = K.gap2))
                 }
                 // Above the stops, so a long ride's paying is in sight without scrolling.
-                if (pay) RidePay(ride, r, payAbout, part = payPart, button = payButton, exit = true, plate = plate)
+                if (pay && ticket == null) RidePay(ride, r, payAbout, part = payPart, button = payButton, exit = true, plate = plate)
                 if (stops.size > 1) {
                     // The rail draws its first stop 5 dp into its row, hence the 5 dp less above it.
-                    if (pay && !(payButton && payPart == null)) {
+                    if (pay && ticket == null && !(payButton && payPart == null)) {
                         // The pay card already parts the line from the stops: the same gap below it as above.
                         Spacer(Modifier.height(K.gap3 - 5.dp))
                     } else {
