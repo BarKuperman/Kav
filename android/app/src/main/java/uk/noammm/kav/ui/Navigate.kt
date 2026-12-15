@@ -438,6 +438,8 @@ fun NavigateScreen(
     val payNow = remember(journey, currentStep, liveNow, Shown.payments, fix) {
         if (journey == null || !Shown.payments) null else barPay(uk.noammm.kav.tripPay(journey, currentStep, liveNow, System.currentTimeMillis(), fix))
     }
+    // The current step's ride card has its own pay or ticket button in sight (StepCard onPayInSight).
+    var cardPay by remember(currentStep) { mutableStateOf(false) }
     // The ride waited for now, or next before any ride (walking to the stop counts), whichever page is looked at: on the
     // map its bus is the soonest of its line to come.
     val waitingFor = steps.drop(currentStep).takeWhile { it !is Step.Ride }.firstOrNull { it is Step.Wait }
@@ -624,8 +626,15 @@ fun NavigateScreen(
                             style = K.type.subhead.tabular, maxLines = 1)
                     }
                     // Paid: the ticket and its code in one tap, for an inspector, by the ticket mark Kav's live tickets have. Not yet: the
-                    // pay app, as Home's pay button.
-                    payNow?.let { pay ->
+                    // pay app, as Home's pay button. Never beside the current ride card's own button in sight: one at a
+                    // time (Noam, 15 Dec 2026).
+                    val barPayNow = payNow?.takeUnless { cardPay && pager.settledPage == currentStep }
+                    val lastBarPay = remember { arrayOfNulls<uk.noammm.kav.TripPay>(1) }
+                    if (barPayNow != null) lastBarPay[0] = barPayNow
+                    androidx.compose.animation.AnimatedVisibility(barPayNow != null,
+                        enter = androidx.compose.animation.fadeIn(tween(150)) + androidx.compose.animation.expandHorizontally(spring(dampingRatio = 1f, stiffness = 500f)),
+                        exit = androidx.compose.animation.fadeOut(tween(120)) + androidx.compose.animation.shrinkHorizontally(spring(dampingRatio = 1f, stiffness = 500f)),
+                    ) { lastBarPay[0]?.let { pay -> Row {
                         val ctx = androidx.compose.ui.platform.LocalContext.current
                         val ticket = pay.ticket
                         if (ticket != null) KavIconButton(Icons.Rounded.ConfirmationNumber, T("Show ticket", "הצגת הכרטיס"), { openTicket(null, ticket) }, tint = K.text)
@@ -635,7 +644,7 @@ fun NavigateScreen(
                             else -> T("Pay for this ride", "תשלום על הנסיעה")
                         }, { RavPass.open(ctx, pay.section, pay.ride) }, tint = K.text)
                         Spacer(Modifier.width(K.gap3))
-                    }
+                    } } }
                     // Whether Kav speaks on this trip, at a glance; it opens the trip's voice. The speaker faces the
                     // same way in Hebrew as the one in that sheet.
                     CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
@@ -724,6 +733,7 @@ fun NavigateScreen(
                                     tripArgs = ::tripArgs,
                                     waitNote = if (failure != null) null else missed?.takeIf { it.step == page }?.line,
                                     arrive = liveArrival(shown, steps, currentStep, r, chosen, fix, now),
+                                    onPayInSight = if (page == currentStep) ({ cardPay = it }) else null,
                                 )
                             }
                         }
@@ -965,6 +975,9 @@ internal fun StepCard(
     arrive: Long = 0,
     // "Change destination to here": a stop on the ride being ridden tapped, to confirm ending the trip at (StopRail).
     pickStop: ((leg: Int, stop: Int) -> Unit)? = null,
+    // Whether the ride card's own pay or ticket button is in sight, as the card scrolls down its stops: the top bar
+    // shows its own only while it isn't.
+    onPayInSight: ((Boolean) -> Unit)? = null,
 ) {
     when (step) {
         // The place is the card's first line: a Hebrew header can't end in "from" with its place on the line under it.
@@ -1198,7 +1211,13 @@ internal fun StepCard(
                 val section = RavPass.section(ride, r)
                 val ticket = if (pay && Shown.payments && paidOnBoard(section))
                     rideTicket(section, r.line(ride.lineId)?.number, ride.dep * 1000, plate, rideStop(ride, r)) else null
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(K.gap2)) {
+                // In sight while at least half the line's row is above the card's scrolled top.
+                var payRowMid by remember { mutableIntStateOf(Int.MAX_VALUE) }
+                val rowInSight by remember { derivedStateOf { scroll.value < payRowMid } }
+                val payInSight = (payButton || ticket != null) && rowInSight
+                if (onPayInSight != null) DisposableEffect(payInSight) { onPayInSight(payInSight); onDispose { onPayInSight(false) } }
+                Row(Modifier.onGloballyPositioned { payRowMid = it.positionInParent().y.toInt() + it.size.height / 2 },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(K.gap2)) {
                     Box(Modifier.weight(1f)) { LineRow(ride, r) }
                     if (payButton) RidePayButton(ride, r)
                     if (ticket != null) KavIconButton(Icons.Rounded.ConfirmationNumber, T("Show ticket", "הצגת הכרטיס"),
