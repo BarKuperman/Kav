@@ -1672,27 +1672,30 @@ internal fun NavigateMap(
         ridingLeg?.let { ride -> ride.stops.take(passedCount).mapNotNull { r.stops[it]?.point }.map { onRoute(it, ride.shape) }.toSet() }.orEmpty()
     }
 
+    val current = when (step) {
+        is Step.Walk -> picked.getOrNull(step.toLeg)
+        is Step.Taxi -> step.leg
+        is Step.Cycle -> step.leg
+        is Step.Arrive -> rideLegsShapes.lastOrNull()
+        else -> chosenRide
+    }
+    val order = rideOrder(rideLegsShapes.size, rideLegsShapes.indexOf(current))
     val walkLegs = legs.filter { it.kind == Transit.LegKind.WALK }
     val marks = remember(picked, tints, r, MapInk.light) { stationMarks(picked, rideLegsShapes, tints, r) }
     val entrance = rememberVectorPainter(Icons.AutoMirrored.Rounded.Login)
     val exit = rememberVectorPainter(Icons.AutoMirrored.Rounded.Logout)
     val density = LocalDensity.current
     val dir = LocalLayoutDirection.current
-    val geometry = remember(lineRoutes, lineStopPoints, legs, behind, approach, approachInk, stopPoints, passedPoints, tints, marks, MapInk.bg, MapInk.text, MapInk.icons, K.accent, dir) {
+    val geometry = remember(lineRoutes, lineStopPoints, legs, order, behind, approach, approachInk, stopPoints, passedPoints, tints, marks, MapInk.bg, MapInk.text, MapInk.icons, K.accent, dir) {
         val station = tripMarks(marks, legs.lastOrNull()?.shape?.lastOrNull(), entrance, exit, density, dir)
         MapGeometry(
             // Another line picked on the card: its road and stops fade in as the last one's fade out.
-            lines = lineRoutes.map { MapLine(it, MapInk.routeIdle, 3f, casing = 6f, fades = true) } +
+            lines = lineRoutes.map { MapLine(it, MapInk.routeIdle, 3f, casing = 6f, fades = true, underRides = true) } +
                 walkLegs.map { MapLine(it.shape, MapInk.muted, 2f, dashed = true, fades = true) } +
-                rideLegsShapes.mapIndexed { i, l -> MapLine(l.shape, tints[i], 4f, casing = 8f, fades = true) } +
+                order.asReversed().map { i -> MapLine(rideLegsShapes[i].shape, tints[i], 4f, casing = 8f, fades = true) } +
                 listOf(MapLine(behind, MapInk.routeIdle, 4f, casing = 8f)),
-            dots = greyStopDots(lineStopPoints) + stopPoints.flatMap { (ride, at) ->
-                val (lat, lon) = at
-                listOf(MapDot(lat, lon, MapInk.bg, 6f), MapDot(lat, lon, Color.Transparent, 3.5f, if (at in passedPoints) MapInk.routeIdle else tints[ride], 2f))
-            } + boardingMarkers(rideLegsShapes, tints, r, r.stops) + listOfNotNull(
-                legs.firstOrNull()?.shape?.firstOrNull()?.let { (lat, lon) -> MapDot(lat, lon, MapInk.bg, 7f) },
-                legs.firstOrNull()?.shape?.firstOrNull()?.let { (lat, lon) -> MapDot(lat, lon, Color.Transparent, 5f, MapInk.text, 2f) },
-            ),
+            tripStops = tripStops(rideLegsShapes, order, tints, r.stops, lineStopPoints,
+                listOfNotNull(legs.firstOrNull()?.shape?.firstOrNull()), stopPoints, passedPoints),
             markers = station.markers + approachChevrons(approach, approachMark(approachInk, density).first),
             images = station.images + if (approach.size >= 2) mapOf(approachMark(approachInk, density)) else emptyMap(),
         )
