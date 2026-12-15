@@ -422,6 +422,10 @@ object KavLive {
 
     fun shapeNow(route: Int): List<Pair<Double, Double>> = source.liveProvider.shapeNow(route)
 
+    fun profileNow(route: Int): Pair<Double, ByteArray>? = source.liveProvider.profileNow(route)
+
+    private val profiles = HashMap<Pair<String, Int>, Pair<Double, ByteArray>>()
+
     // Kav's server, or the rider's own copy of it: the one at `server`.
     object Server : LiveProvider {
         override val nearbyOnly get() = false
@@ -434,12 +438,23 @@ object KavLive {
         override fun shape(route: Int): List<Pair<Double, Double>> {
             val cacheKey = server to route
             synchronized(shapes) { shapes[cacheKey] }?.let { return it }
-            val path = decodePolyline(JSONObject(get("shape/$route")).optString("shape"))
-            if (path.size >= 2) synchronized(shapes) { shapes[cacheKey] = path }
+            val answer = JSONObject(get("shape/$route"))
+            val path = decodePolyline(answer.optString("shape"))
+            // The ghost's pace, where the server has learned one for the route: {"cell": metres, "steps": base64}.
+            val profile = answer.optJSONObject("profile")?.let { p ->
+                runCatching { p.getDouble("cell") to java.util.Base64.getDecoder().decode(p.getString("steps")) }.getOrNull()
+            }
+            if (path.size >= 2) synchronized(shapes) {
+                shapes[cacheKey] = path
+                if (profile != null) profiles[cacheKey] = profile else profiles.remove(cacheKey)
+                profiles.keys.retainAll(shapes.keys)
+            }
             return path
         }
 
         override fun shapeNow(route: Int) = synchronized(shapes) { shapes[server to route] }.orEmpty()
+
+        override fun profileNow(route: Int) = synchronized(shapes) { profiles[server to route] }
     }
 
     // Google's encoded polyline: Kav uses five decimal places.

@@ -28,7 +28,7 @@ internal fun MapBus.fix(): BusFix? = with(arrival) {
 }
 
 // Match the timetable's trip by the ministry's full route name, departure and service day. No network requests.
-private fun Net.road(name: String, first: Long, path: List<Pair<Double, Double>>): BusRoad? {
+private fun Net.road(name: String, first: Long, path: List<Pair<Double, Double>>, profile: BusProfile?): BusRoad? {
     val route = rLong.indices.singleOrNull { rLong[it] == name } ?: return null
     val trip = tripRoute.indices.firstOrNull { t ->
         if (tripRoute[t] != route) false else {
@@ -39,11 +39,11 @@ private fun Net.road(name: String, first: Long, path: List<Pair<Double, Double>>
     return BusRoad(path, (tripStart[trip] until tripStart[trip + 1]).map { k ->
         val s = stStop[k]
         BusCall(lat[s] to lon[s], stDep[k])
-    })
+    }, profile)
 }
 
 internal class GhostTrack(
-    val fix: BusFix, val previous: BusFix?, val road: BusRoad?, val estimate: BusEstimate?,
+    val fix: BusFix, val previous: BusFix?, val road: BusRoad?, val estimate: BusGuess?,
     val since: Long, val correction: Double?,
 ) {
     fun progress(now: Long) = ((now - since) / 800f).coerceIn(0f, 1f)
@@ -63,7 +63,8 @@ private fun MapBus.track(last: GhostTrack?, net: Net, path: List<Pair<Double, Do
     val previous = if (last?.fix?.at == fix.at) last.previous else last?.fix
     val first = arrival.firstUtc.takeIf { it > 0 } ?: KavLive.firstOf(arrival.vehicleId) ?: return null
     val road = if (path == null || routeName.isBlank() || previous == null) null
-        else last?.road?.takeIf { it.path === path } ?: net.road(routeName, first, path)
+        else last?.road?.takeIf { it.path === path } ?: net.road(routeName, first, path,
+            KavLive.routeOf(arrival.vehicleId)?.let(KavLive::profileNow)?.let { (cell, steps) -> BusProfile(cell, steps) })
     val estimate = if (previous == null) null else road?.estimate(previous, fix, first, KavLive.FRESH_S)
     val from = last?.takeIf { it.road === road }?.position(now)
     return GhostTrack(fix, previous, road, estimate, now, from)

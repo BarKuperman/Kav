@@ -4,6 +4,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.hypot
+import kotlin.math.pow
 
 // Allow highway speed and a little error in the two fixes. Use the length around a bend, not the chord.
 internal fun possibleBusMove(seconds: Long, distance: Double) =
@@ -13,7 +14,7 @@ internal data class BusFix(val at: Long, val point: Pair<Double, Double>, val sp
 internal class BusCall(val point: Pair<Double, Double>, val seconds: Int)
 
 // Measured once per trip, off the drawing thread. Only a binary search and interpolation remain per frame.
-internal class BusRoad(val path: List<Pair<Double, Double>>, calls: List<BusCall>) {
+internal class BusRoad(val path: List<Pair<Double, Double>>, calls: List<BusCall>, profile: BusProfile? = null) {
     private val at = DoubleArray(path.size)
     private val east = 111320 * cos(Math.toRadians(path.first().first))
     private val stops: List<Pair<Double, Int>>
@@ -29,6 +30,60 @@ internal class BusRoad(val path: List<Pair<Double, Double>>, calls: List<BusCall
             last = m
             m to call.seconds
         }
+    }
+
+    // A profile learned on a road of another length (another variant of the route) doesn't fit this one.
+    private val learned = profile?.takeIf { abs(it.cells - (at.last() / it.cell).toInt() - 1) <= 1 }
+    private val paced = HashMap<Int, Pair<DoubleArray, DoubleArray>>()
+
+    // Each cell's seconds and the time from the road's start to each cell, for a day kind and hour band: as learned
+    // then, else on a weekday at that hour, else at the nearest hour (the same day kind first), else at the
+    // timetable's pace between the stops either side.
+    private fun paces(p: BusProfile, kind: Int, band: Int) = paced.getOrPut(kind * 8 + band) {
+        val n = (at.last() / p.cell).toInt() + 1
+        val t = DoubleArray(n) { Double.NaN }
+        val order = listOf(kind to band, 0 to band) + (0 until 3).flatMap { k -> PROFILE_BANDS.indices.map { k to it } }
+            .sortedWith(compareBy({ it.first != kind }, { abs(it.second - band) }, { it.first }, { it.second }))
+        for ((k, b) in order) for (c in 0 until n) if (t[c].isNaN()) p.seconds(k, b, c).takeIf { it > 0 }?.let { t[c] = it }
+        for (c in 0 until n) {
+            if (t[c].isNaN()) {
+                val m = (c + .5) * p.cell
+                val i = stops.indexOfFirst { it.first > m }
+                t[c] = p.cell / if (i > 0 && stops[i].second > stops[i - 1].second)
+                    ((stops[i].first - stops[i - 1].first) / (stops[i].second - stops[i - 1].second)).coerceIn(2.0, 28.0)
+                else 6.0
+            }
+            t[c] = maxOf(t[c], .5)
+        }
+        val tau = DoubleArray(n + 1)
+        for (c in 0 until n) tau[c + 1] = tau[c] + t[c]
+        t to tau
+    }
+
+    // With a learned profile: from the last report along the route's usual time on each stretch (its stops, lights and
+    // traffic at this hour), a little faster or slower as this bus has been against it. Measured on reports held out
+    // from learning, this beat the timetable's pace at every distance from the report, so it also covers buses
+    // standing at a stop or a light, which the timetable's pace can't.
+    private fun learnedEstimate(previous: BusFix, fix: BusFix, first: Long, fresh: Int, p: BusProfile): BusGuess? {
+        val dt = fix.at - previous.at
+        if (first <= 0 || previous.at < first || dt !in 4L until fresh.toLong()) return null
+        val m = locate(fix.point) ?: return null
+        val moved = m - (locate(previous.point) ?: return null)
+        if (moved < -30 || !possibleBusMove(dt, maxOf(moved, 0.0)) || at.last() - m < 80) return null
+        if (fix.speed >= 7 && fix.bearing in 0..359) {
+            val a = point(m - 12); val b = point(m + 12)
+            if (abs((fix.bearing - bearing(a.first, a.second, b.first, b.second) + 540) % 360 - 180) > 65) return null
+        }
+        val local = java.time.Instant.ofEpochSecond(fix.at).atZone(ISRAEL.toZoneId())
+        val kind = when (local.dayOfWeek) { java.time.DayOfWeek.FRIDAY -> 1; java.time.DayOfWeek.SATURDAY -> 2; else -> 0 }
+        val (t, tau) = paces(p, kind, PROFILE_BANDS.indexOfLast { it <= local.hour })
+        fun timeAt(x: Double): Double {
+            val c = (x / p.cell).toInt().coerceIn(0, t.size - 1)
+            return tau[c] + (x - c * p.cell) / p.cell * t[c]
+        }
+        val start = timeAt(m)
+        val rate = ((start - timeAt(m - moved)) / dt).coerceIn(.5, 2.0).pow(.2)
+        return LearnedEstimate(m, start, rate, t, tau, p.cell, at.last(), fix.at, fresh)
     }
 
     // Discard an ambiguous fix where the route passes the same place twice.
@@ -65,7 +120,8 @@ internal class BusRoad(val path: List<Pair<Double, Double>>, calls: List<BusCall
         return (a.first + t * (b.first - a.first)) to (a.second + t * (b.second - a.second))
     }
 
-    fun estimate(previous: BusFix, fix: BusFix, first: Long, fresh: Int): BusEstimate? {
+    fun estimate(previous: BusFix, fix: BusFix, first: Long, fresh: Int): BusGuess? {
+        learned?.let { return learnedEstimate(previous, fix, first, fresh, it) }
         val dt = fix.at - previous.at
         if (first <= 0 || previous.at < first || dt !in 4L until fresh.toLong() || fix.speed !in 7..115) return null
         val m = locate(fix.point) ?: return null
@@ -90,22 +146,54 @@ internal class BusRoad(val path: List<Pair<Double, Double>>, calls: List<BusCall
     }
 }
 
+internal interface BusGuess {
+    fun distance(now: Long): Double?
+}
+
 internal class BusEstimate(
     val from: Double, private val stop: Double, private val limit: Double, private val current: Double,
     private val cruise: Double, private val beyond: Double, fast: Boolean, private val terminal: Double,
     val at: Long, private val fresh: Int,
-) {
+) : BusGuess {
     // Speed lasts longer on a fast stretch. Between stops, ease toward the bus's recent pace and this trip's
     // scheduled pace. Allow one stop for boarding, then go no farther than the following stop.
     private val decay = if (fast) 35.0 else 12.0
     private val dwell = if (fast) 25 else 15
 
-    fun distance(now: Long): Double? {
+    override fun distance(now: Long): Double? {
         val age = (now - at * 1000) / 1000.0
         if (age < 0 || age >= fresh) return null
         val m = from + cruise * age + (current - cruise) * decay * (1 - exp(-age / decay))
         val after = ((m - stop) / cruise - dwell).coerceAtLeast(0.0)
         val position = if (m <= stop) m else minOf(stop + after * beyond, limit)
         return position.takeIf { it < terminal - 35 }
+    }
+}
+
+// A route's learned pace from Kav's server: the seconds its buses take on each `cell` metres of its road, in quarter
+// seconds (0: too few rides seen), for each day kind (Sunday to Thursday, Friday, Saturday) and each hour band
+// (PROFILE_BANDS), kind by kind and band by band.
+internal class BusProfile(val cell: Double, private val steps: ByteArray) {
+    val cells = steps.size / (3 * PROFILE_BANDS.size)
+
+    fun seconds(kind: Int, band: Int, c: Int): Double =
+        if (c !in 0 until cells) 0.0 else (steps[(kind * PROFILE_BANDS.size + band) * cells + c].toInt() and 0xff) / 4.0
+}
+
+// The hours each band starts at, Israel time.
+internal val PROFILE_BANDS = intArrayOf(0, 6, 10, 15, 19)
+
+internal class LearnedEstimate(
+    private val from: Double, private val start: Double, private val rate: Double, private val t: DoubleArray,
+    private val tau: DoubleArray, private val cell: Double, private val terminal: Double, val at: Long, private val fresh: Int,
+) : BusGuess {
+    override fun distance(now: Long): Double? {
+        val age = (now - at * 1000) / 1000.0
+        if (age < 0 || age >= fresh) return null
+        val x = start + age * rate
+        val i = tau.binarySearch(x)
+        val c = (if (i >= 0) i else -i - 2).coerceIn(0, t.size - 1)
+        val m = maxOf(c * cell + (x - tau[c]) / t[c] * cell, from)
+        return m.takeIf { it < terminal - 35 }
     }
 }
