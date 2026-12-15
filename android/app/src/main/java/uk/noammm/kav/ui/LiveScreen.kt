@@ -1089,7 +1089,9 @@ private fun LiveMap(
         val ordered = drawnVehicles.sortedWith(compareByDescending<Tracked> { v ->
             distances.getOrPut(v.tripId) { metres(center.first, center.second, v.arrival.lat, v.arrival.lon) }
         }.thenBy { it.tripId })
+        val names = ordered.associate { it.tripId to it.kav?.name.orEmpty() }
         val g = vehicleGeometry(ordered.map { it.arrival to modeOf(it.routeType) }, density,
+            routeName = { names[it.tripId].orEmpty() },
             alpha = { a -> if (a.tripId == leaving) LEAVE_ALPHA else 1f }, fade = { a -> if (a.tripId == kept) 0 else FOCUS_OUT })
         val images = HashMap<String, androidx.compose.ui.graphics.ImageBitmap>()
         // Placement matches by image key and position. Neighbouring buses must not borrow each other's identity. The look

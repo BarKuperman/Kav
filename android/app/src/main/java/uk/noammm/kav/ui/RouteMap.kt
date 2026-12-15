@@ -347,11 +347,13 @@ internal fun vehicleGeometry(
     alpha: (Transit.Arrival) -> Float = { 1f },
     // Whether it comes or goes with what the map looks at (MapDot.fade).
     fade: (Transit.Arrival) -> Int = { 0 },
+    routeName: (Transit.Arrival) -> String = { "" },
 ): MapGeometry {
     val halos = ArrayList<MapDot>()
     val markers = ArrayList<MapMarker>()
     val images = HashMap<String, ImageBitmap>()
     val tracks = HashMap<String, List<Pair<Double, Double>>>()
+    val buses = HashMap<String, MapBus>()
     val now = System.currentTimeMillis() / 1000
     for ((a, mode) in vehicles) {
         val k = alpha(a)
@@ -360,6 +362,7 @@ internal fun vehicleGeometry(
         val tint = if (a.vehicleStatus == 2) MapInk.icons.problem else mapFreshColour(freshnessOf(a.sampleUtc, now))
         // The vehicle, the same as it moves, so the map glides it (TileMap).
         val id = vehicleMarkId(a)
+        if (mode == Mode.BUS) buses[id] = MapBus(a, routeName(a))
         track(a)?.takeIf { it.size >= 2 }?.let { tracks[id] = it }
         halos += MapDot(a.lat, a.lon, tint.copy(alpha = .2f * k), VEHICLE_HALO_R, id = "$id:halo", fade = f)
         val (name, image) = ringedMark(mode, tint, 11f, 9f, density)
@@ -371,7 +374,7 @@ internal fun vehicleGeometry(
             markers += MapMarker(a.lat, a.lon, heading, rotation = a.bearing.toFloat(), alpha = k, turns = true, id = "$id:turn", fade = f)
         }
     }
-    return MapGeometry(markers = markers, halos = halos, images = images, tracks = tracks)
+    return MapGeometry(markers = markers, halos = halos, images = images, tracks = tracks, buses = buses)
 }
 
 private fun between(a: Pair<Double, Double>, b: Pair<Double, Double>) =

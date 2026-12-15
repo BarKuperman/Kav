@@ -1071,7 +1071,7 @@ private const val STOP_FAR = 0.4f
 @Composable
 private fun LineRouteMap(
     calls: List<Pair<Double, Double>>, shape: List<Pair<Double, Double>>, rt: Int,
-    vehicles: List<Transit.Arrival>, modifier: Modifier, selected: Int = -1, onSelect: ((Int) -> Unit)? = null,
+    vehicles: List<Transit.Arrival>, routeName: String, modifier: Modifier, selected: Int = -1, onSelect: ((Int) -> Unit)? = null,
     operator: Color? = null, trains: Boolean = rt == 2, frame: Any? = null,
     // Where the rider is and which way the phone faces, drawn as the trip map draws them; a bus tapped (null: none).
     me: Pair<Double, Double>? = null, heading: Float? = null, onBus: ((Transit.Arrival?) -> Unit)? = null,
@@ -1136,7 +1136,8 @@ private fun LineRouteMap(
     // The open stop with the stops either side of it, so it's seen where it is on the line.
     val framed = if (selected in placed.indices) placed.subList((selected - 1).coerceAtLeast(0), (selected + 2).coerceAtMost(placed.size)) else path
     val density = LocalDensity.current
-    val moving = vehicleGeometry(shown.map { it to mode }, density, track = { path })
+    val moving = vehicleGeometry(shown.map { it to mode }, density, track = { path },
+        routeName = { if (shape.size >= 2 && !between) routeName else "" })
     val rider = remember(me, heading != null, density, MapInk.text, MapInk.icons) { riderArrowGeometry(me, heading?.let { 0f }, density) }
     TileMap(
         // frame: a new one (another way of the line) frames the map again.
@@ -2137,7 +2138,7 @@ private fun LinePage(
                         KavPart("line.live", route to line, lineAbout, inset = K.gap4) { LineLiveNote(live, next, busy, late = late) }
                         val chosen = keys.indexOf(open)
                         if (calls.size >= 2) KavPart("line.map", route to line, lineAbout, inset = K.gap4) { LineRouteMap(
-                            calls, shape, rt, live.vehicles,
+                            calls, shape, rt, live.vehicles, net.rLong.getOrNull(liveRoute).orEmpty(),
                             Modifier.padding(horizontal = K.gap4).padding(top = K.gap3).fillMaxWidth().height(210.dp).panel(K.rCard),
                             placed.indexOf(chosen),
                             { i -> opened[listKey] = keys[placed[i]]; scope.launch { listFor(listKey).glideTo(placed[i]) } },

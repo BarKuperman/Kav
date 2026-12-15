@@ -397,6 +397,7 @@ class MainActivity : ComponentActivity() {
         MapFile.type = Prefs.mapType(this)
         MapFile.labels = Prefs.mapLabels(this)
         MapFile.buildings3d = Prefs.buildings3d(this)
+        MapFile.ghostBuses = Prefs.ghostBuses(this)
         MapFile.keep = Prefs.keepMap(this)
         MapFile.init(this)
         uk.noammm.kav.data.Timetable.init(this)
@@ -853,6 +854,7 @@ class KavModel(net: Net? = null, ctx: Context? = null) : ViewModel() {
         MapFile.type = Prefs.mapType(ctx)
         MapFile.labels = Prefs.mapLabels(ctx)
         MapFile.buildings3d = Prefs.buildings3d(ctx)
+        MapFile.ghostBuses = Prefs.ghostBuses(ctx)
         seen = Prefs.seen(ctx)
         seenPlace = Prefs.seenPlace(ctx)
         T.switchTo(Prefs.lang(ctx))
@@ -2309,6 +2311,8 @@ object Prefs {
     // The language of the map's own names (MapFile.labels), Hebrew until chosen: the map as it was before the choice.
     fun buildings3d(ctx: Context): Boolean = store(ctx).getBoolean("buildings3d", false)
     fun setBuildings3d(ctx: Context, on: Boolean) = store(ctx).edit().putBoolean("buildings3d", on).apply()
+    fun ghostBuses(ctx: Context): Boolean = store(ctx).getBoolean("ghostBuses", false)
+    fun setGhostBuses(ctx: Context, on: Boolean) = store(ctx).edit().putBoolean("ghostBuses", on).apply()
     fun mapLabels(ctx: Context): Lang = if (store(ctx).getString("mapLabels", null) == "en") Lang.EN else Lang.HE
     fun setMapLabels(ctx: Context, lang: Lang) = store(ctx).edit().putString("mapLabels", lang.code).apply()
 
@@ -2748,6 +2752,7 @@ object Prefs {
             .put("kavServerKey", if (kavServerDevice(ctx).isEmpty()) kavServerKey(ctx) else "")
             .put("mapType", mapType(ctx).name.lowercase())
             .put("buildings3d", buildings3d(ctx))
+            .put("ghostBuses", ghostBuses(ctx))
             .put("seen", seen(ctx).name)
             .apply { seenPlace(ctx)?.let { put("seenPlace", json(it)) } }
             .put("filters", org.json.JSONObject().apply { ResultFilter.entries.forEach { put(it.name, it in on) } })
@@ -2813,6 +2818,7 @@ object Prefs {
             ?: run { if (o.has("googleCrowd")) e.putString("crowdSource", crowdFromGoogle(o.optBoolean("googleCrowd"))) }
         o.optString("mapType").takeIf { it in mapTypes }?.let { e.putString("mapType", it) }
         if (o.has("buildings3d")) e.putBoolean("buildings3d", o.optBoolean("buildings3d"))
+        if (o.has("ghostBuses")) e.putBoolean("ghostBuses", o.optBoolean("ghostBuses"))
         o.optString("seen").takeIf { n -> Seen.entries.any { it.name == n } }?.let { e.putString("seen", it) }
         o.optJSONObject("seenPlace")?.let { place(it) }?.takeIf(::inIsrael)?.let { e.putString("seenPlace", json(it).toString()) }
         if (o.has("showCo2")) e.putBoolean("showCo2", o.optBoolean("showCo2"))

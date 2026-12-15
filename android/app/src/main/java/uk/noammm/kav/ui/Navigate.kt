@@ -1724,6 +1724,14 @@ internal fun NavigateMap(
             },
         halos = me.halos + vehicles.map { v -> MapDot(v.lat, v.lon, tintOf(v).copy(alpha = 0.20f * vehicleAlpha.value), 20f, id = "${idOf(v)}:halo") },
         images = vehicleMarks.associate { it.second } + headings.associate { it.second } + me.images,
+        buses = arrivals.mapIndexedNotNull { i, a ->
+            if (still || a == null || !a.hasLocation || vehicleModes[a.tripId] != Mode.BUS) null
+            else idOf(a) to MapBus(a, r.line(rideLegs[i].lineId)?.routeName.orEmpty())
+        }.toMap(),
+        tracks = vehicles.mapNotNull { a ->
+            val path = lineRoute(a, r).ifEmpty { KavLive.routeOf(a.vehicleId)?.let(KavLive::shapeNow).orEmpty() }
+            if (path.size >= 2 && vehicleModes[a.tripId] == Mode.BUS) idOf(a) to path else null
+        }.toMap(),
         // All in one source as they glide, so the rider's glow is never in two at once, drawn twice and brighter.
         together = true,
     )

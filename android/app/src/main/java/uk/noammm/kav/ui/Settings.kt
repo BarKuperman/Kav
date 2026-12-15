@@ -68,6 +68,7 @@ import uk.noammm.kav.data.StopNames
 import uk.noammm.kav.data.TripShare
 import uk.noammm.kav.data.Updates
 import androidx.compose.material.icons.rounded.Apartment
+import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.DownloadForOffline
@@ -597,6 +598,18 @@ internal fun MapChoices() {
         )) row { MapTypeChoice(mapName(t), look, MapFile.type == t) { pick(t) } }
     }
     MapDownload()
+    ListGroup(Modifier.padding(top = K.gap6)) {
+        row {
+            ToggleRow(T("Ghost buses", "אוטובוסי רפאים"), MapFile.ghostBuses, {
+                Icon(Icons.Rounded.DirectionsBus, contentDescription = null, tint = toggleInk(MapFile.ghostBuses), modifier = Modifier.size(20.dp))
+            }, subtitle = T("Experimental", "ניסיוני"), titleMaxLines = Int.MAX_VALUE, info = T(
+                "The solid bus shows the last report. A faint bus estimates where it is now, only while reports are fresh and it's moving.",
+                "האוטובוס הבולט מסמן את המיקום האחרון שדווח. האוטובוס השקוף מראה איפה הוא כנראה עכשיו, רק כשהדיווחים עדכניים והוא בתנועה.",
+            )) { on ->
+                MapFile.ghostBuses = on; Prefs.setGhostBuses(ctx, on)
+            }
+        }
+    }
 }
 
 // Map providers in the order the map's choice lists them, Kav's own first, each with its maps.

@@ -167,6 +167,7 @@ data class MapGeometry(
     val tracks: Map<String, List<Pair<Double, Double>>> = emptyMap(),
     // Crowded Live maps keep every vehicle in one source, so gliding cannot change their stacking order.
     val together: Boolean = false,
+    val buses: Map<String, MapBus> = emptyMap(),
 )
 
 // Every halo on a map at one size, the largest there (the vehicles'): the pulse then sets them all one plain radius. With
@@ -589,10 +590,15 @@ internal class Glide private constructor(private val way: List<Pair<Double, Doub
     companion object {
         // far: glided however far it goes (a vehicle going into or out of a group, LiveGroups: zoomed out, the few
         // pixels to a group's middle are kilometres).
-        fun of(from: Pair<Double, Double>, to: Pair<Double, Double>, track: List<Pair<Double, Double>>?, far: Boolean = false): Glide? {
+        fun of(from: Pair<Double, Double>, to: Pair<Double, Double>, track: List<Pair<Double, Double>>?,
+               far: Boolean = false, busSeconds: Long? = null): Glide? {
             val gap = metres(from.first, from.second, to.first, to.second)
             if (gap < 0.5 || !far && gap > GLIDE_MAX_M) return null
-            return Glide(track?.let { roadBetween(from, to, it) } ?: listOf(from, to))
+            val way = track?.let { roadBetween(from, to, it) }
+            val glide = Glide(way ?: listOf(from, to))
+            if (busSeconds != null && (busSeconds >= uk.noammm.kav.data.KavLive.FRESH_S ||
+                    !possibleBusMove(busSeconds, glide.at.last()) || track != null && way == null)) return null
+            return glide
         }
     }
 }
@@ -1784,6 +1790,7 @@ private val KAV_LAYERS = listOf(
 // Kav's own lines, marks and vehicles off a map, before it's kept for another screen.
 private fun Style.removeKavLayers() {
     if (getLayer(PICKED_ID) != null) { removeLayer(PICKED_ID); removeSource(PICKED_ID) }
+    if (getLayer(GHOSTS) != null) { removeLayer(GHOSTS); removeSource(GHOSTS) }
     for (id in KAV_LAYERS) removeLayer(id)
     for (id in listOf(SRC_LINES_OUT, SRC_LINES, SRC_LINES_IN, SRC_DOTS, SRC_MARKS, SRC_LIVE_HALOS, SRC_LIVE_DOTS, SRC_LIVE_MARKS, SRC_GLIDE_HALOS, SRC_GLIDE_MARKS, SRC_RIDER)) removeSource(id)
 }
@@ -2590,9 +2597,36 @@ fun TileMap(
             if (kotlin.math.hypot(c.worldX - nearBox[0], c.worldY - nearBox[1]) + seen > nearBox[2]) { nearBox[2] = 0.0; nearEpoch.intValue++ }
         }
     }
+    if (mapStarted && MapFile.ghostBuses && live != null) {
+        val net = uk.noammm.kav.Loaded.net
+        LaunchedEffect(style, net, uk.noammm.kav.data.KavLive.origin) {
+            val s = style?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
+            if (net == null || currentCoroutineContext()[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
+            s.ensureKavLayers()
+            val source = GeoJsonSource(GHOSTS)
+            s.addSource(source)
+            s.addLayerBelow(SymbolLayer(GHOSTS, GHOSTS).withProperties(
+                PropertyFactory.iconImage(Expression.get("icon")), PropertyFactory.iconSize(.85f),
+                PropertyFactory.iconOpacity(Expression.toNumber(Expression.get("alpha"))),
+                PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true),
+            ), RIDER_LAYER)
+            try {
+                drawGhosts(mapView, source, net, { liveNow }, visible = { lat, lon ->
+                    val c = camera.value
+                    c != null && kotlin.math.hypot(Geo.x(lon) - c.worldX, Geo.y(lat) - c.worldY) * c.pxPerWorld <=
+                        NEAR_REACH * .5 * kotlin.math.hypot(mapView.width.toDouble(), mapView.height.toDouble())
+                }, alpha = { fade ->
+                    liveFade.value * if (fade == FOCUS_OUT) (1f - (focusNow?.invoke() ?: 1f)) * (outVehiclesNow?.invoke() ?: 1f) else 1f
+                })
+            } finally {
+                if (s.isFullyLoaded && s.getLayer(GHOSTS) != null) { s.removeLayer(GHOSTS); s.removeSource(GHOSTS) }
+            }
+        }
+    }
     LaunchedEffect(style) {
         val s = style?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
         val drawn = HashMap<String, Pair<Double, Double>>()
+        var reported = emptyMap<String, MapBus>()
         // Whether the gliding source holds far vehicles (together updates only), to empty it when none are far.
         var farSent = false
         var previousHaloAlpha = false
@@ -2793,7 +2827,14 @@ fun TileMap(
                     // A crowd (CROWD) moves to where it is now at once: hundreds of vehicles sent again at each step
                     // of a glide had every pan or zoom meanwhile drop frames, where each moves a few pixels.
                     if (fading) for ((id, to) in places) if (id !in farIds) {
-                        drawn[id]?.let { was -> Glide.of(was, to, g.tracks[id], far = id in far || id.startsWith(GROUP_ID)) }?.let { glides[id] = it }
+                        val was = drawn[id] ?: continue
+                        val group = id in far || id.startsWith(GROUP_ID)
+                        val before = reported[id]?.arrival
+                        val bus = g.buses[id]?.arrival
+                        val seconds = if (group || bus == null || before == null) null
+                            else if (System.currentTimeMillis() / 1000 - before.sampleUtc >= uk.noammm.kav.data.KavLive.FRESH_S) continue
+                            else bus.sampleUtc - before.sampleUtc
+                        Glide.of(was, to, g.tracks[id], group, seconds)?.let { glides[id] = it }
                     }
                     drawn.keys.retainAll(places.keys)
                     for ((id, to) in places) if (id !in glides) drawn[id] = to
@@ -2801,6 +2842,7 @@ fun TileMap(
                     times.madeNs = System.nanoTime() - made
                     features to glides
                 }
+                reported = g.buses
                 val now = glides.keys.toSet()
                 if (g.together) {
                     // Headings stay below every bus body; source changes must not put one bus's arrow over another.

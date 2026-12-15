@@ -24,6 +24,7 @@ object MapFile {
 
     // Buildings standing up in 3D on the standard map, close in (Settings, Map).
     var buildings3d by mutableStateOf(false)
+    var ghostBuses by mutableStateOf(false)
 
     // Kav's own map kept on this phone (Prefs.keepMap): only then does its file come by itself. Null while setup hasn't
     // asked.
