@@ -440,10 +440,7 @@ object KavLive {
             synchronized(shapes) { shapes[cacheKey] }?.let { return it }
             val answer = JSONObject(get("shape/$route"))
             val path = decodePolyline(answer.optString("shape"))
-            // The ghost's pace, where the server has learned one for the route: {"cell": metres, "steps": base64}.
-            val profile = answer.optJSONObject("profile")?.let { p ->
-                runCatching { p.getDouble("cell") to java.util.Base64.getDecoder().decode(p.getString("steps")) }.getOrNull()
-            }
+            val profile = shapeProfile(answer)
             if (path.size >= 2) synchronized(shapes) {
                 shapes[cacheKey] = path
                 if (profile != null) profiles[cacheKey] = profile else profiles.remove(cacheKey)
@@ -455,6 +452,11 @@ object KavLive {
         override fun shapeNow(route: Int) = synchronized(shapes) { shapes[server to route] }.orEmpty()
 
         override fun profileNow(route: Int) = synchronized(shapes) { profiles[server to route] }
+    }
+
+    // The ghost's pace in a shape answer, where the server has learned one for the route: {"cell": metres, "steps": base64}.
+    internal fun shapeProfile(answer: JSONObject): Pair<Double, ByteArray>? = answer.optJSONObject("profile")?.let { p ->
+        runCatching { p.getDouble("cell") to java.util.Base64.getDecoder().decode(p.getString("steps")) }.getOrNull()
     }
 
     // Google's encoded polyline: Kav uses five decimal places.

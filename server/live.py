@@ -63,6 +63,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import alerts
+import pace
 
 KEY = os.environ.get("MOT_KEY", "")
 # The live source: the ministry's SIRI service (MOT_URL, with MOT_KEY), or any other that answers SIRI StopMonitoring as
@@ -2043,6 +2044,7 @@ def take_snapshot():
             errors.append(f"{source}: {int(time.time() - at)} s old")
             continue
         recorder.feed(doc)
+        paced.feed(doc)
         live_feed.feed(doc, train_lists(time.time()))
         tram_lists(time.time())
         railway_due(time.time())
@@ -2306,6 +2308,8 @@ class Recorder:
 
 ISRAEL = zoneinfo.ZoneInfo("Asia/Jerusalem")  # a bus's day, whatever the server's clock
 recorder = Recorder(HISTORY)
+# Each route's usual time on each 100 m of its road, from the same snapshots (pace.py).
+paced = pace.Pace(HISTORY, lambda route: catalog["shapes"].get(route))
 
 
 class Stations:
@@ -9158,7 +9162,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.answer(503, {"error": "no shapes yet"})
             if route not in catalog["shapes"]:
                 return self.answer(404, {"error": "no shape for this route"})
-            return self.answer(200, {"route": route, "shape": catalog["shapes"][route]})
+            body = {"route": route, "shape": catalog["shapes"][route]}
+            # The route's usual time on each 100 m (pace.py), once enough of it is known.
+            if (profile := paced.profile(route, body["shape"])) is not None:
+                body["profile"] = profile
+            return self.answer(200, body)
         if (bus := BUS.match(path)) is not None:
             return self.bus(bus.group(1))
         asked = FOLLOW.match(path)
@@ -9502,6 +9510,11 @@ if __name__ == "__main__":
         print("portal", problem or "ok", "routes", len(table["routes"]) if table else "none", "month",
               table["month"] if table else "none", "peak memory %d MB" % (resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024),
               "address space %d MB" % space)
+        sys.exit(0)
+    # A new server's pace tables (pace.py), from the Open Bus archive's days before today: pace-seed DAYS.
+    if sys.argv[1:2] == ["pace-seed"] and len(sys.argv) == 3:
+        catalog["shapes"] = load_shapes()
+        pace.seed(HISTORY, catalog["shapes"].get, int(sys.argv[2]))
         sys.exit(0)
     # Signed with an empty key, every request would pass: a server without its key answers no one rather than anyone.
     if ACCESS in ("key", "accounts") and not APP_KEY:

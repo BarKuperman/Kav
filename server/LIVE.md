@@ -5,6 +5,7 @@ Everything live in Kav comes from one place, the **live source**:
 - stop boards
 - the planner's live updates
 - the recorded passings the predictor learns from
+- each route's usual pace along its road, for the estimated live location
 
 By default that's the Israeli Ministry of Transport's real-time service, with your own key. Any other source works
 too, as long as it answers the same questions the same way: **SIRI StopMonitoring** (CEN/TS 15531, the European
@@ -60,7 +61,7 @@ The answer to both is the same shape:
 | `OriginAimedDepartureTime` | yes | When the trip left its first stop: with `LineRef`, which trip this is |
 | `RecordedAtTime` | yes | When the vehicle reported. A position more than about 2 minutes old isn't shown as live |
 | `VehicleRef` | for the map | Which vehicle it is, so it glides from report to report instead of jumping |
-| `VehicleLocation` | for the map | Where it is. Without it, the trip still shows on boards, just not on the map |
+| `VehicleLocation` | for the map | Where it is. Without it, the trip still shows on boards, just not on the map, and adds nothing to its route's pace |
 | `MonitoredCall.StopPointRef`, `MonitoringRef` | yes | The stop: the one the vehicle is at or just passed (all trips), or the one asked about (arrivals). The stop's **code** (GTFS `stop_code`) |
 | `MonitoredCall.Order` | for history | The stop's place on the trip, for the recorded passings |
 | `MonitoredCall.ExpectedArrivalTime` | for boards | When it's expected at the stop (`AimedArrivalTime`, the timetable's, as a fallback) |
@@ -76,6 +77,26 @@ It's Israel by default, and a server can narrow it to one city.
 
 Kav is for Israel: route ids (`LineRef`) and stop codes are the Ministry of Transport's own, as in its timetable, and they
 are numbers. A live source has to name trips and stops by those same ids.
+
+## Each route's pace
+
+From the all-active-trips answers, Kav's server also learns how long each route's vehicles usually take over each 100 m
+of its road (`server/pace.py`), which the app's estimated live location follows ([`shape`](API.md#shape)). A trip's
+reports are placed on the route's road, and once it has gone 30 minutes unheard, the seconds it spent in each 100 m it
+was seen all the way across are kept in `HISTORY/pace/<day>/<route>`, a byte each 100 m. Days older than 21 are deleted.
+A route's pace is the median by kind of day (Sunday to Thursday, Friday, Saturday) and hour band, wherever at least 3
+trips were seen. A route with under half its road known has none, and the app goes on without it. Israel's buses take
+about 22 MB a weekday this way, about 400 MB in all.
+
+A new server starts with none. To fill the 21 days before today from [Open Bus](https://open-bus-stride-api.hasadna.org.il),
+which keeps the ministry's answers:
+
+```sh
+docker compose exec kav-live python3 /app/live.py pace-seed 21
+```
+
+It takes about 17 minutes a weekday, 5 to 6 hours for all 21, and about 0.5 GB of memory while it runs. A day already
+there is left as it is, so it can be stopped and run again, and a day is only put in place once whole.
 
 ## Ready-made sources
 
