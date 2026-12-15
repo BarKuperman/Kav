@@ -717,6 +717,7 @@ fun NavigateScreen(
                                 StepCard(
                                     steps[page], r, active = page == currentStep, now = now,
                                     chosen = chosen, fix = fix,
+                                    walkFix = seen.takeIf { journey != null },
                                     onChoose = ::busTapped,
                                     pickStop = { leg, stop -> cutAsk = uk.noammm.kav.DestCut(leg, stop) },
                                     pay = Shown.payments,
@@ -949,6 +950,7 @@ internal fun StepCard(
     now: Long,
     chosen: Map<Int, Int> = emptyMap(),
     fix: Fix? = null,
+    walkFix: Fix? = fix,
     onChoose: (leg: Int, option: Int) -> Unit = { _, _ -> },
     // The ride's paying in Rav-Pass, or its ticket once Kav has one, on its riding card; a train's on the way to its
     // station too.
@@ -1009,11 +1011,20 @@ internal fun StepCard(
 
         is Step.Walk -> {
             val stop = r.stop(step.toStop)
-            // "Walk" over the place it goes to, its time and distance at the end of the header in one quiet run.
+            val distance = remember(step) { WalkDistance(step.leg.shape) }
+            val liveWalkFix = walkFix?.takeIf { active && it.isFresh(now) }
+            // Keep the plan's time and distance on preview cards. On the current walk, show
+            // what is left instead, so the planned time isn't mistaken for a live estimate.
+            var remaining by remember(distance) { mutableStateOf<Double?>(null) }
+            LaunchedEffect(distance, liveWalkFix) { remaining = liveWalkFix?.let(distance::remaining) }
+            val left = remaining.takeIf { liveWalkFix != null }?.let {
+                val label = distanceLabel(it)
+                T("$label left", "נותרו $label")
+            }
             Card(
                 T("Walk", "הליכה"),
                 active,
-                trailing = listOfNotNull(
+                trailing = left ?: listOfNotNull(
                     durMinutes(step.leg.minutes).takeIf { step.leg.minutes >= 1 },
                     distanceLabel(step.leg.meters.toDouble()).takeIf { step.leg.meters > 0 },
                 ).joinToString(" · ").ifEmpty { null },
