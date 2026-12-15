@@ -294,7 +294,7 @@ private fun Style.ensureKavLayers() {
     addLayer(markLayer("kav-mark", SRC_MARKS, turns = false).withProperties(
         PropertyFactory.symbolSortKey(Expression.toNumber(Expression.get("order"))),
     ))
-    // A route's marks that turn with the map, as the chevrons on a bus's way to the rider's stop.
+    // A route's marks that turn with the map.
     addLayer(markLayer("kav-mark-turn", SRC_MARKS, turns = true))
     // Each step of the pulse is drawn at once, as a radius read from the features always is: a plain number would
     // otherwise ease to it over the map's default 300 ms.

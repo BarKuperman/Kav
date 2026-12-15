@@ -367,21 +367,6 @@ internal fun headingMark(fill: Color, outer: Float, density: Density): Pair<Stri
         }
     }
 
-// A small chevron on the bus's way to the rider's stop, pointing north for the map to turn (NavigateMap's approach).
-internal fun approachMark(fill: Color, density: Density): Pair<String, ImageBitmap> =
-    with(density) {
-        val c = 7.dp.toPx(); val w = 4.dp.toPx(); val h = 4.dp.toPx()
-        val name = "kav-approach-${fill.toArgb()}"
-        icon(name, 2 * c, 2 * c, density, LayoutDirection.Ltr) {
-            val chevron = Path().apply {
-                moveTo(c - w, c + h * 0.6f)
-                lineTo(c, c - h * 0.8f)
-                lineTo(c + w, c + h * 0.6f)
-            }
-            drawPath(chevron, fill, style = Stroke(1.6.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-        }
-    }
-
 // The rider as navigation draws them: the arrow the way the phone faces, else their dot without a compass. Its id makes it
 // glide from fix to fix as a vehicle does (TileMap), not jump.
 internal fun riderGeometry(at: Pair<Double, Double>?, heading: Float?, alpha: Float = 1f): MapGeometry {

@@ -1643,10 +1643,8 @@ internal fun NavigateMap(
         }
         splitRoute(shape, RideAlong.of(ride, at)).first
     }
-    // Waiting for a bus that reports where it is: its way from there to the rider's stop, as chevrons on the line's gray
-    // road (rememberGreyRoad), with no line of its own. Only on the waiting step, only where that road is drawn and the bus
-    // is on it, and not while the position is stale or the bus is out of its route, or it is already at or past the stop. It
-    // follows the line or leg picked on the card.
+    // Lighten the gray road from the bus to the boarding stop, under every colored ride.
+    // Only while waiting for a bus whose position is fresh and on its route.
     val waitIndex = (step as? Step.Wait)?.let { chosenRide }
         ?.let { ride -> rideLegs.indexOfFirst { it.lineId == ride.lineId && it.fromStop == ride.fromStop && it.toStop == ride.toStop } } ?: -1
     val approach = remember(step, chosenRide, arrivals, greys, now / 5) {
@@ -1691,13 +1689,14 @@ internal fun NavigateMap(
         MapGeometry(
             // Another line picked on the card: its road and stops fade in as the last one's fade out.
             lines = lineRoutes.map { MapLine(it, MapInk.routeIdle, 3f, casing = 6f, fades = true, underRides = true) } +
+                listOfNotNull(approachLine(approach, approachInk)) +
                 walkLegs.map { MapLine(it.shape, MapInk.muted, 2f, dashed = true, fades = true) } +
                 order.asReversed().map { i -> MapLine(rideLegsShapes[i].shape, tints[i], 4f, casing = 8f, fades = true) } +
                 listOf(MapLine(behind, MapInk.routeIdle, 4f, casing = 8f)),
             tripStops = tripStops(rideLegsShapes, order, tints, r.stops, lineStopPoints,
                 listOfNotNull(legs.firstOrNull()?.shape?.firstOrNull()), stopPoints, passedPoints),
-            markers = station.markers + approachChevrons(approach, approachMark(approachInk, density).first),
-            images = station.images + if (approach.size >= 2) mapOf(approachMark(approachInk, density)) else emptyMap(),
+            markers = station.markers,
+            images = station.images,
         )
     }
 
@@ -1974,7 +1973,7 @@ internal fun approachLines(
     return same.filter { routeName.isNotEmpty() && routeName in it.names }.ifEmpty { same.take(APPROACH_LINES_ASKED) }
 }
 
-// The stretch of a line's road from its bus to the rider's stop, which the bus's chevrons are spread over. None when the
+// The stretch of a line's road from its bus to the rider's stop, lit while waiting. None when the
 // bus is more than 80 m off that road or the stop more than 60 m, or the bus is already at or past the stop.
 internal fun approachWay(road: List<Pair<Double, Double>>, bus: Pair<Double, Double>, stop: Pair<Double, Double>): List<Pair<Double, Double>> {
     if (road.size < 2) return emptyList()
@@ -1985,15 +1984,5 @@ internal fun approachWay(road: List<Pair<Double, Double>>, bus: Pair<Double, Dou
     return splitRoute(splitRoute(road, stopAt).first, busAt).second
 }
 
-// The chevrons along the bus's way to the stop, one about every 150 m, each turned the way the road goes there. On a
-// longer way, twelve spread over all of it: the map then shows the whole way, where 150 m apart they'd pile up by the bus.
-internal fun approachChevrons(path: List<Pair<Double, Double>>, icon: String): List<MapMarker> {
-    if (path.size < 2) return emptyList()
-    val total = path.zipWithNext().sumOf { (a, b) -> metres(a.first, a.second, b.first, b.second) }
-    val every = maxOf(150.0, total / 12)
-    return generateSequence(every / 2) { it + every }.takeWhile { it < total - 25.0 }.take(12).map { at ->
-        val here = pointOnRoute(path, at)
-        val ahead = pointOnRoute(path, at + 10.0)
-        MapMarker(here.first, here.second, icon, bearing(here.first, here.second, ahead.first, ahead.second), turns = true)
-    }.toList()
-}
+internal fun approachLine(path: List<Pair<Double, Double>>, ink: Color): MapLine? =
+    path.takeIf { it.size >= 2 }?.let { MapLine(it, ink, 3f, fades = true, underRides = true) }
