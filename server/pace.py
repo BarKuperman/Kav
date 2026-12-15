@@ -7,6 +7,11 @@ HISTORY/pace/<day>/<route>. A route's profile is the median over today and the K
 wherever at least FEWEST trips were seen. A route with less than half its road known sends none, and the app keeps its
 old way there. Python's own library only, like live.py.
 
+The same trip's reports, each placed on the road with its speed, go to HISTORY/pace/<day>/<route>.reports. From them,
+shares() works out how much of the profile's time a bus covers by its next report, against what the app's estimate
+assumes, by where the bus is (each 100 m) and how it was going (STATES): a bus at a long light or a timing stop covers
+less, one already moving through more. The app's estimate goes at its pace times that share.
+
 A new server starts with none. seed() fills the days before today from the Open Bus archive instead (LIVE.md)."""
 
 import array
@@ -32,6 +37,14 @@ CELL = 100  # metres
 BANDS = (0, 6, 10, 15, 19)  # the hours each band starts at
 SLOTS = 3 * len(BANDS)  # day kind by hour band
 RECORD = struct.Struct("<BHH")  # a trip: its slot, first cell and number of cells, then a byte a cell
+TRIP = struct.Struct("<IH")  # a trip's reports: its first departure and how many, then REPORT each
+REPORT = struct.Struct("<hIB")  # seconds from the first departure, metres along the road and speed (km/h)
+NOWHERE = 0xFFFFFFFF  # a report not placed on the road
+SPEEDLESS = 255  # a report without a speed
+STATES = 4  # standing (speed 0), standing at least STOOD seconds, slow (under SLOW km/h), faster (state())
+STOOD = 80
+SLOW = 20
+SHARE_UNIT = 64  # a share's byte: 64 is the profile's own pace
 STRIDE = "https://open-bus-stride-api.hasadna.org.il"
 
 
@@ -73,6 +86,46 @@ def possible(seconds, metres):
 def quarters(seconds):
     """Seconds as the byte the app reads: quarter seconds, from 1 to 255."""
     return min(255, max(1, int(seconds * 4 + 0.5)))
+
+
+def speed_of(text):
+    """A report's speed, km/h from 0 to 199, or SPEEDLESS (live.py's whole())."""
+    try:
+        n = int(float(text))
+    except (TypeError, ValueError):
+        return SPEEDLESS
+    return n if 0 <= n <= 199 else SPEEDLESS
+
+
+def state(speed, stood):
+    """How a bus was going at a report, as BusMotion.kt's busState(): 0 standing, 1 standing at least STOOD seconds at one
+    spot, 2 slow, 3 faster. None without a speed."""
+    if speed == SPEEDLESS:
+        return None
+    if speed == 0:
+        return 1 if stood >= STOOD else 0
+    return 2 if speed < SLOW else 3
+
+
+def paces(steps, cells, kind, band):
+    """The app's seconds for each cell and the time from the road's start to each (BusMotion.kt's paces()): its own day
+    kind and hour band where learned, else a weekday at that hour, else the nearest hours (its own day kind first), else 6
+    m/s (the app has the timetable there; the server doesn't)."""
+    order = [(kind, band), (0, band)] + sorted(((k, b) for k in range(3) for b in range(len(BANDS))),
+                                               key=lambda q: (q[0] != kind, abs(q[1] - band), q[0], q[1]))
+    t = []
+    for c in range(cells):
+        found = next((steps[(k * len(BANDS) + b) * cells + c] for k, b in order if steps[(k * len(BANDS) + b) * cells + c]), 0)
+        t.append(max(found / 4 if found else CELL / 6, 0.5))
+    tau = [0.0]
+    for v in t:
+        tau.append(tau[-1] + v)
+    return t, tau
+
+
+def time_at(t, tau, m):
+    c = min(max(int(m // CELL), 0), len(t) - 1)
+    return tau[c] + (m - c * CELL) / CELL * t[c]
 
 
 class Road:
@@ -130,13 +183,13 @@ class Road:
                 best, found = gap, m
         return found if found >= 0 and other > best + 10 else None
 
-    def seconds(self, reports):
+    def seconds(self, reports, placed=None):
         """Seconds a trip spent in each cell it was seen all the way across: reports are (when, lat, lon, ...) in time
-        order. A silence over 150 s starts a new stretch; a place over 30 m behind the last one kept, or further than a bus
-        goes in the time, is left out; a stretch counts from 3 places."""
+        order, placed their places when already found. A silence over 150 s starts a new stretch; a place over 30 m behind
+        the last one kept, or further than a bus goes in the time, is left out; a stretch counts from 3 places."""
         runs, run = [], []
         for k in range(0, len(reports), 3):
-            m = self.locate(reports[k + 1], reports[k + 2])
+            m = self.locate(reports[k + 1], reports[k + 2]) if placed is None else placed[k // 3]
             if m is None:
                 continue
             at = reports[k]
@@ -186,7 +239,8 @@ class Pace:
         """folder: HISTORY (none kept without it). shapes: a route's encoded road (catalog["shapes"].get)."""
         self.folder = os.path.join(folder, "pace") if folder else ""
         self.shapes = shapes
-        self.trips = {}  # (route, first departure, bus): [first departure, its latest report, array (when, lat, lon, ...)]
+        self.trips = {}  # (route, first departure, bus): [first departure, its latest report, array (when, lat, lon, ...),
+        # array of each report's speed]
         self.roads = collections.OrderedDict()  # route: (its encoded road, Road)
         self.profiles = collections.OrderedDict()  # route: (its encoded road, when worked out, profile)
         self.lock = threading.Lock()
@@ -221,11 +275,11 @@ class Pace:
                 if seen - clock > self.AHEAD or not lat or not lon:
                     continue
                 latest = max(latest, seen)
-                self.note(key, seen, lat, lon)
+                self.note(key, seen, lat, lon, speed_of(j.get("Velocity")))
         if latest:
             self.finish(latest)
 
-    def note(self, key, seen, lat, lon):
+    def note(self, key, seen, lat, lon, speed=SPEEDLESS):
         trip = self.trips.get(key)
         if trip is None:
             if len(self.trips) >= self.MOST_TRIPS:
@@ -234,17 +288,18 @@ class Pace:
                 start = int(datetime.datetime.fromisoformat(key[1]).timestamp())
             except ValueError:
                 return
-            self.trips[key] = [start, seen, array.array("d", (seen, lat, lon))]
+            self.trips[key] = [start, seen, array.array("d", (seen, lat, lon)), array.array("B", (speed,))]
         elif seen > trip[1]:
             trip[1] = seen
             if len(trip[2]) < 3 * self.MOST_REPORTS:
                 trip[2].extend((seen, lat, lon))
+                trip[3].append(speed)
 
     def finish(self, latest, everyone=False):
         """Writes each trip unheard for FORGET (every trip, everyone) and drops the days past KEEP_DAYS."""
         for key in [k for k, t in self.trips.items() if everyone or latest - t[1] > self.FORGET]:
-            start, _, reports = self.trips.pop(key)
-            self.write(key[0], start, reports)
+            start, _, reports, speeds = self.trips.pop(key)
+            self.write(key[0], start, reports, speeds=speeds)
         today = datetime.datetime.fromtimestamp(latest, ISRAEL).date()
         if self.pruned != today and os.path.isdir(self.folder):
             for name in os.listdir(self.folder):
@@ -275,20 +330,29 @@ class Pace:
                 self.roads.popitem(last=False)
         return road
 
-    def write(self, route, start, reports, folder=None):
+    def write(self, route, start, reports, folder=None, speeds=None):
+        """A finished trip's record (its seconds a cell) and its reports placed on the road with their speeds (none
+        known without speeds)."""
         road = self.road(str(route))
         if road is None or len(road.at) < 2:
             return
-        found = road.seconds(reports)
-        if not found:
+        placed = [road.locate(reports[k + 1], reports[k + 2]) for k in range(0, len(reports), 3)]
+        if all(m is None for m in placed):
             return
-        first, last = min(found), max(found)
-        steps = bytes(quarters(found[c]) if c in found else 0 for c in range(first, last + 1))
+        found = road.seconds(reports, placed)
         where = os.path.join(folder or self.folder, datetime.datetime.fromtimestamp(start, ISRAEL).date().isoformat())
         os.makedirs(where, exist_ok=True)
-        # One write, so a reader never meets half a record but at the very end (profile() leaves that out).
-        with open(os.path.join(where, str(route)), "ab") as f:
-            f.write(RECORD.pack(slot(start), first, len(steps)) + steps)
+        # One write each, so a reader never meets half a record but at the very end (profile() leaves that out).
+        if found:
+            first, last = min(found), max(found)
+            steps = bytes(quarters(found[c]) if c in found else 0 for c in range(first, last + 1))
+            with open(os.path.join(where, str(route)), "ab") as f:
+                f.write(RECORD.pack(slot(start), first, len(steps)) + steps)
+        heard = [(int(reports[3 * k] - start), NOWHERE if m is None else min(int(m + 0.5), NOWHERE - 1),
+                  SPEEDLESS if speeds is None else speeds[k]) for k, m in enumerate(placed)]
+        heard = [r for r in heard if -32768 <= r[0] <= 32767]
+        with open(os.path.join(where, f"{route}.reports"), "ab") as f:
+            f.write(TRIP.pack(start, len(heard)) + b"".join(REPORT.pack(*r) for r in heard))
 
     def profile(self, route, path, now=None):
         """{"cell": 100, "steps": base64} for the route whose road is path: a byte a cell, slot by slot (day kind by
@@ -312,13 +376,16 @@ class Pace:
         return found
 
     def work_out(self, route, path, now):
-        cells = Road(decode(path)).cells
+        road = Road(decode(path))
+        cells = road.cells
         values = [[[] for _ in range(cells)] for _ in range(SLOTS)]
         today = datetime.datetime.fromtimestamp(now, ISRAEL).date()
+        days = []
         for name in os.listdir(self.folder) if os.path.isdir(self.folder) else ():
             try:
                 if not 0 <= (today - datetime.date.fromisoformat(name)).days <= self.KEEP_DAYS:
                     continue
+                days.append(name)
                 with open(os.path.join(self.folder, name, str(route)), "rb") as f:
                     data = f.read()
             except (ValueError, OSError):
@@ -345,7 +412,72 @@ class Pace:
                 known.add(c)
         if 2 * len(known) < cells:
             return None
-        return {"cell": CELL, "steps": base64.b64encode(bytes(steps)).decode()}
+        found = {"cell": CELL, "steps": base64.b64encode(bytes(steps)).decode()}
+        share = self.shares(route, road.at[-1], cells, bytes(steps), days)
+        if share is not None:
+            found["share"] = base64.b64encode(share).decode()
+        return found
+
+    SHARE_FEWEST = 8  # reports a share needs
+
+    def shares(self, route, length, cells, steps, days):
+        """How much of the profile's time a bus covers by its next report against what the app's estimate assumes, in
+        SHARE_UNIT steps (0 unknown): the median for each state over the route, then state by state, cell by cell, where at
+        least SHARE_FEWEST reports were seen. A report counts where the app would estimate from it: placed, its last report
+        placed and under 90 s before, not back over 30 m or further than a bus goes, and 80 m or more from the road's end;
+        and where its next report came under 90 s later, placed. None without any."""
+        seen = [[[] for _ in range(cells)] for _ in range(STATES)]
+        rows = {}
+        for name in days:
+            try:
+                with open(os.path.join(self.folder, name, f"{route}.reports"), "rb") as f:
+                    data = f.read()
+            except OSError:
+                continue
+            i = 0
+            while i + TRIP.size <= len(data):
+                start, count = TRIP.unpack_from(data, i)
+                i += TRIP.size
+                if i + count * REPORT.size > len(data):
+                    break
+                trip = [REPORT.unpack_from(data, i + k * REPORT.size) for k in range(count)]
+                i += count * REPORT.size
+                since = None  # where this bus began standing at one spot
+                for j in range(1, count):
+                    (a0, m0, _), (a1, m1, v1) = trip[j - 1], trip[j]
+                    still = m0 != NOWHERE and m1 != NOWHERE and abs(m1 - m0) < 10 and v1 == 0
+                    since = (j - 1 if since is None else since) if still else None
+                    if j + 1 >= count or m0 == NOWHERE or m1 == NOWHERE or a0 < 0:
+                        continue
+                    a2, m2, _ = trip[j + 1]
+                    dt, gap, moved = a1 - a0, a2 - a1, m1 - m0
+                    if not 4 <= dt < 90 or not 0 < gap < 90 or m2 == NOWHERE or moved < -30 or \
+                            not possible(dt, max(moved, 0)) or length - m1 < 80:
+                        continue
+                    k = state(v1, a1 - trip[since][0] if since is not None else 0)
+                    if k is None:
+                        continue
+                    local = datetime.datetime.fromtimestamp(start + a1, ISRAEL)
+                    week = local.weekday()
+                    key = (2 if week == 5 else 1 if week == 4 else 0, sum(1 for b in BANDS[1:] if local.hour >= b))
+                    if key not in rows:
+                        rows[key] = paces(steps, cells, *key)
+                    t, tau = rows[key]
+                    at = time_at(t, tau, m1)
+                    rate = min(max((at - time_at(t, tau, m0)) / dt, 0.5), 2.0) ** 0.2
+                    seen[k][min(int(m1 // CELL), cells - 1)].append(max(time_at(t, tau, m2) - at, 0.0) / (gap * rate))
+        if not any(v for row in seen for v in row):
+            return None
+
+        def byte(v):
+            if len(v) < self.SHARE_FEWEST:
+                return 0
+            v.sort()
+            n = len(v)
+            middle = v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2
+            return min(255, max(1, int(middle * SHARE_UNIT + 0.5)))
+
+        return bytes(byte([x for v in row for x in v]) for row in seen) + bytes(byte(v) for row in seen for v in row)
 
 
 def stride(path, **query):
@@ -409,7 +541,7 @@ def seed(folder, shapes, days, today=None, workers=6):
             for x in reports(batch):
                 if x.get("lat") and x.get("lon") and x.get("recorded_at_time"):
                     when = int(datetime.datetime.fromisoformat(x["recorded_at_time"]).timestamp())
-                    by.setdefault(x["siri_ride__id"], []).append((when, x["lat"], x["lon"]))
+                    by.setdefault(x["siri_ride__id"], []).append((when, x["lat"], x["lon"], speed_of(x.get("velocity"))))
             return by
 
         with concurrent.futures.ThreadPoolExecutor(workers) as pool:
@@ -424,12 +556,13 @@ def seed(folder, shapes, days, today=None, workers=6):
                 done, by = waiting.popleft()
                 by = by.result()
                 for ride, route, start in done:
-                    heard, last = array.array("d"), None
-                    for when, lat, lon in sorted(by.get(ride, ())):
+                    heard, speeds, last = array.array("d"), array.array("B"), None
+                    for when, lat, lon, speed in sorted(by.get(ride, ())):
                         if when != last:
                             heard.extend((when, lat, lon))
+                            speeds.append(speed)
                             last = when
-                    pace.write(route, start, heard[:3 * Pace.MOST_REPORTS], part)
+                    pace.write(route, start, heard[:3 * Pace.MOST_REPORTS], part, speeds[:Pace.MOST_REPORTS])
                 if n % 100 == 0:
                     log("pace seed:", day, f"{n * 120} of {len(rides)} trips")
         os.makedirs(os.path.join(part, day.isoformat()), exist_ok=True)

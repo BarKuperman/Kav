@@ -85,8 +85,10 @@ of its road (`server/pace.py`), which the app's estimated live location follows 
 reports are placed on the route's road, and once it has gone 30 minutes unheard, the seconds it spent in each 100 m it
 was seen all the way across are kept in `HISTORY/pace/<day>/<route>`, a byte each 100 m. Days older than 21 are deleted.
 A route's pace is the median by kind of day (Sunday to Thursday, Friday, Saturday) and hour band, wherever at least 3
-trips were seen. A route with under half its road known has none, and the app goes on without it. Israel's buses take
-about 22 MB a weekday this way, about 400 MB in all.
+trips were seen. A route with under half its road known has none, and the app goes on without it. The trip's reports
+themselves, each with its place on the road and its speed, go to `HISTORY/pace/<day>/<route>.reports`: from them the
+server learns how far a vehicle standing, slow or fast at each place usually gets by its next report against that pace
+(`share` in [`shape`](API.md#shape)). Israel's buses take about 60 MB a weekday this way, about 1.2 GB in all.
 
 A new server starts with none. To fill the 21 days before today from [Open Bus](https://open-bus-stride-api.hasadna.org.il),
 which keeps the ministry's answers:

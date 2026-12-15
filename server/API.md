@@ -198,14 +198,19 @@ light rail have none. A route without levels isn't there. 503 before the first l
 
 ### shape
 
-`{"route": 10966, "shape": "<polyline>", "profile": {"cell": 100, "steps": "<base64>"}}`. 404 when the route has no
-shape, 503 before the timetable is loaded.
+`{"route": 10966, "shape": "<polyline>", "profile": {"cell": 100, "steps": "<base64>", "share": "<base64>"}}`. 404 when
+the route has no shape, 503 before the timetable is loaded.
 
 `profile` is there once the server has seen enough of the route's vehicles ([each route's pace](LIVE.md#each-routes-pace)):
 how long they usually take over each `cell` metres of the road, for the app's estimated live location. `steps` is a byte
 a cell, in quarter seconds (0 when not known): Sunday to Thursday, then Friday, then Saturday, each by the hour bands
 from 0, 6, 10, 15 and 19 o'clock of a trip's first departure (Israel time), and in each band cell by cell from the road's
 start. Without it the app places the vehicle by the timetable and its last reports.
+
+`share` comes with it once the vehicles' speeds were reported: how much of that usual time a vehicle covered by its next
+report against what the app's estimate assumed, by how it was going at its last report: standing (speed 0), standing 80
+s or more at one spot, under 20 km/h, faster. A byte each, 64 being the usual pace (0 when not known): first the four
+over the whole road, then each of them cell by cell. Without it the app keeps to the usual pace.
 
 ### bundle
 
