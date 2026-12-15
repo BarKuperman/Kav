@@ -88,7 +88,12 @@ internal fun boardingMarkers(
     tints: List<Color>,
     r: Transit.Resolved,
     stops: Map<Int, Transit.StopInfo> = r.stops,
-): List<MapDot> {
+): List<MapDot> = boardingStops(rides, tints, stops).flatMap { it.second }
+
+private fun boardingStops(
+    rides: List<Transit.Leg>, tints: List<Color>, stops: Map<Int, Transit.StopInfo>,
+    current: Int = 0,
+): List<Pair<Int, List<MapDot>>> = buildList {
     val board = rides.map { l ->
         (stops[l.fromStop]?.point ?: l.stops.firstOrNull()?.let { stops[it] }?.point ?: l.shape.firstOrNull())
             ?.let { onRoute(it, l.shape) }
@@ -100,14 +105,83 @@ internal fun boardingMarkers(
     val changes = rides.indices.map { i ->
         i < rides.lastIndex && rides[i].toStop > 0 && rides[i].toStop == rides[i + 1].fromStop
     }
-    return rides.indices.flatMap { i ->
+    for (i in rides.indices) {
         val tint = tints[i]
-        val getOn = if (i > 0 && changes[i - 1]) emptyList() else board[i]?.let { boardingDots(it, tint) }.orEmpty()
-        val getOff = alight[i]?.let {
-            if (!changes[i]) boardingDots(it, tint)
-            else boardingDots(between(it, board[i + 1] ?: it), tint, tints[i + 1])
-        }.orEmpty()
-        getOn + getOff
+        if (i == 0 || !changes[i - 1]) board[i]?.let { add(i to boardingDots(it, tint)) }
+        alight[i]?.let {
+            if (!changes[i]) add(i to boardingDots(it, tint))
+            else {
+                val owner = if (current > i) i + 1 else i
+                add(owner to boardingDots(between(it, board[i + 1] ?: it), tint, tints[i + 1]))
+            }
+        }
+    }
+}
+
+// Front to back. Keep the order of the coming rides, then the ones already taken.
+internal fun rideOrder(count: Int, current: Int): List<Int> {
+    val first = current.coerceIn(0, count)
+    return (first until count) + (first - 1 downTo 0)
+}
+
+// A ring and its center always come and go together. The nearest point on a higher ride is
+// measured once here. How much room that leaves on screen changes as the map zooms and tilts.
+class TripStop internal constructor(val dots: List<MapDot>, val road: Pair<Double, Double>?) {
+    val radius = dots.maxOf { it.radius + it.strokeWidth }
+}
+
+internal fun tripStops(
+    rides: List<Transit.Leg>, order: List<Int>, tints: List<Color>, stops: Map<Int, Transit.StopInfo>,
+    gray: List<Pair<Double, Double>>, starts: List<Pair<Double, Double>>,
+    intermediate: List<Pair<Int, Pair<Double, Double>>> = emptyList(),
+    passed: Set<Pair<Double, Double>> = emptySet(),
+): List<TripStop> = buildList {
+    val ends = boardingStops(rides, tints, stops, order.firstOrNull() ?: 0)
+    val above = mutableListOf<List<Pair<Double, Double>>>()
+    fun ring(dots: List<MapDot>) {
+        val d = dots.first()
+        val nearest = above.minByOrNull { distanceToPath(d.lat, d.lon, it) }
+        add(TripStop(dots, nearest?.let { onRoute(d.lat to d.lon, it) }))
+    }
+    for (i in order) {
+        for ((ride, end) in ends) if (ride == i) ring(end)
+        for ((ride, at) in intermediate) if (ride == i) {
+            val tint = if (i == order.first() && at in passed) MapInk.routeIdle else tints[i]
+            ring(listOf(MapDot(at.first, at.second, MapInk.bg, 6f),
+                MapDot(at.first, at.second, Color.Transparent, 3.5f, tint, 2f)))
+        }
+        above.add(rides[i].shape)
+    }
+    for ((lat, lon) in starts) add(TripStop(listOf(MapDot(lat, lon, MapInk.bg, 7f),
+        MapDot(lat, lon, Color.Transparent, 5f, MapInk.text, 2f)), null))
+    for (at in gray.distinct()) ring(greyStopDots(listOf(at)))
+}.distinctBy { it.dots.first().let { d -> d.lat to d.lon } }
+
+// Work in screen dp so two stops separate again when zoomed in. Leave room for the
+// rider, station icons and the body of the destination pin above its tip.
+internal fun visibleTripDots(
+    stops: List<TripStop>, marks: List<MapMarker>, rider: MapMarker?,
+    project: (Double, Double) -> Offset,
+): List<MapDot> = buildList {
+    val occupied = ArrayList<Pair<Offset, Float>>()
+    rider?.let { occupied.add(project(it.lat, it.lon) to if (it.turns) 18f else 10f) }
+    for (m in marks) {
+        val at = project(m.lat, m.lon)
+        occupied.add(when {
+            m.bottom -> (at - Offset(0f, 14f)) to 16f
+            m.id != null -> at to 20f // Include the pointer beyond the vehicle's ring.
+            else -> at to 13f
+        })
+    }
+    for (stop in stops) {
+        val d = stop.dots.first()
+        val at = project(d.lat, d.lon)
+        val r = stop.radius
+        if (occupied.any { (p, size) -> (at - p).getDistance() < r + size + 3f }) continue
+        val road = stop.road
+        if (road != null && (at - project(road.first, road.second)).getDistance() < r + 5f) continue
+        occupied.add(at to r)
+        addAll(stop.dots)
     }
 }
 
@@ -297,21 +371,6 @@ internal fun headingMark(fill: Color, outer: Float, density: Density): Pair<Stri
         }
     }
 
-// A small chevron on the bus's way to the rider's stop, pointing north for the map to turn (NavigateMap's approach).
-internal fun approachMark(fill: Color, density: Density): Pair<String, ImageBitmap> =
-    with(density) {
-        val c = 7.dp.toPx(); val w = 4.dp.toPx(); val h = 4.dp.toPx()
-        val name = "kav-approach-${fill.toArgb()}"
-        icon(name, 2 * c, 2 * c, density, LayoutDirection.Ltr) {
-            val chevron = Path().apply {
-                moveTo(c - w, c + h * 0.6f)
-                lineTo(c, c - h * 0.8f)
-                lineTo(c + w, c + h * 0.6f)
-            }
-            drawPath(chevron, fill, style = Stroke(1.6.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-        }
-    }
-
 // The rider as navigation draws them: the arrow the way the phone faces, else their dot without a compass. Its id makes it
 // glide from fix to fix as a vehicle does (TileMap), not jump.
 internal fun riderGeometry(at: Pair<Double, Double>?, heading: Float?, alpha: Float = 1f): MapGeometry {
@@ -476,13 +535,9 @@ fun RouteMap(
         MapGeometry(
             lines = greyRoads.map { MapLine(it, MapInk.routeIdle, 3f, casing = 6f) } +
                 legs.filter { it.kind == Transit.LegKind.WALK }.map { MapLine(it.shape, MapInk.muted, 2f, dashed = true) } +
-                rides.mapIndexed { i, l -> MapLine(l.shape, tints[i], 4f, casing = 7f) },
-            // Where the trip starts, and each stop on the way (where the leg on from it starts), ringed alike.
-            dots = greyStopDots(greyStops) + boardingMarkers(rides, tints, r) +
-                (listOfNotNull(legs.first().shape.firstOrNull()) + legs.filter { it.visit != null }.mapNotNull { it.shape.firstOrNull() })
-                    .flatMap { (lat, lon) ->
-                        listOf(MapDot(lat, lon, MapInk.bg, 6f), MapDot(lat, lon, Color.Transparent, 5f, MapInk.text, 2f))
-                    },
+                rides.mapIndexed { i, l -> MapLine(l.shape, tints[i], 4f, casing = 7f) }.asReversed(),
+            tripStops = tripStops(rides, rides.indices.toList(), tints, r.stops, greyStops,
+                listOf(legs.first().shape.first()) + legs.filter { it.visit != null }.map { it.shape.first() }),
             markers = station.markers,
             images = station.images,
         )
