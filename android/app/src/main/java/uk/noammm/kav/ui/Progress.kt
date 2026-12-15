@@ -319,6 +319,19 @@ private fun busCanBeThere(ride: Transit.Leg, wait: Transit.Leg?, r: Transit.Reso
         .let { it == null || it <= now + DUE_SOON_S } ||
         r.live.values.any { it.lineId == ride.lineId && it.hasLocation && fix.distanceTo(it.lat to it.lon) < NEAR_BUS_M }
 
+// Supplemental evidence for boarding the current ride only. Near either alighting point, the existing ride-end test
+// could consume both boarding and alighting at once, so do not infer boarding there from a newly associated position.
+private fun boardingSpotNear(ride: Transit.Leg, r: Transit.Resolved, now: Long, fix: Fix): Boolean {
+    val start = ride.shape.firstOrNull() ?: return false
+    val end = ride.shape.lastOrNull() ?: return false
+    if (start == end || fix.distanceTo(end) < 60 + fix.slack) return false
+    if (r.stop(ride.toStop)?.point?.let { fix.distanceTo(it) < 45 + fix.slack } == true) return false
+    return r.boarding.values.any {
+        it.lineId == ride.lineId && now - it.sampleUtc in 0L until uk.noammm.kav.data.KavLive.FRESH_S.toLong() &&
+            fix.distanceTo(it.lat to it.lon) < NEAR_BUS_M
+    }
+}
+
 private const val DUE_SOON_S = 180L
 
 // Off every walk of the trip: by a walk's width, or at bus speed by nothing more than a rough fix's three slacks.
@@ -348,7 +361,7 @@ private fun onStep(step: Step, r: Transit.Resolved, chosen: Map<Int, Int>, fix: 
 private fun done(
     step: Step, r: Transit.Resolved, chosen: Map<Int, Int>, now: Long, live: Fix?, seen: Fix?, waitForFix: Boolean,
     walks: List<List<Pair<Double, Double>>>, startNow: Boolean = false, fromHere: Boolean = true,
-    firstWalk: List<Pair<Double, Double>> = emptyList(),
+    firstWalk: List<Pair<Double, Double>> = emptyList(), currentWait: Boolean = false,
 ): Boolean {
     val target = stepTarget(step, r, chosen)
     val slack = live?.slack ?: 0.0
@@ -376,7 +389,8 @@ private fun done(
                 // lines at this stop is on that road and moving too, with the stop still ahead.
                 val past = alongPath(live.lat, live.lon, ride.shape) > 20 + 3 * slack
                 (onRoute && past && away > 40 + 3 * slack && live.speed > 5f && offWalks(live, walks) ||
-                    riding(live, ride.shape, 60.0, 150.0, walks)) && busCanBeThere(ride, step.wait, r, now, live)
+                    riding(live, ride.shape, 60.0, 150.0, walks)) &&
+                    (busCanBeThere(ride, step.wait, r, now, live) || currentWait && boardingSpotNear(ride, r, now, live))
             } else {
                 val dep = departureOf(step, r, chosen)
                 dep.status != 3 && now >= dep.timeUtc && when {
@@ -566,7 +580,7 @@ internal fun journeyProgress(
             (0 until i).none { j -> (steps[j] as? Step.Ride)?.let { f.at < rideOf(it, chosen).arr - 300 } == true }
         }
         if (!done(steps[i], r, chosen, now, live, seen, waitForFix, walks(i), startNow, fromHere,
-                (steps.getOrNull(i + 1) as? Step.Walk)?.leg?.shape.orEmpty())) break
+                (steps.getOrNull(i + 1) as? Step.Walk)?.leg?.shape.orEmpty(), currentWait = i == current)) break
         i++
     }
     return i

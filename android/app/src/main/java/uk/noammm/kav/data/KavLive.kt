@@ -1216,6 +1216,19 @@ object KavLive {
     fun fresher(live: Map<Transit.ArrivalKey, Transit.Arrival>, spots: Map<String, Spot>): Map<Transit.ArrivalKey, Transit.Arrival> =
         if (spots.isEmpty()) live else live.mapValues { fresher(it.value, spots) }
 
+    // An active trip can get the exact vehicle's position from its route's feed even when the stop's arrival only
+    // carries a time. Fill it only for an under-way, non-canceled arrival with a recent report under the same full
+    // vehicle key. A different vehicle on the same numbered line or route does not stand for this one.
+    internal fun tripPosition(a: Transit.Arrival, spots: Map<String, Spot>, now: Long): Transit.Arrival {
+        if (a.hasLocation) return fresher(a, spots)
+        val route = routeOf(a.vehicleId) ?: return a
+        if (a.status == 3 || a.vehicleStatus != 0 || KavPlan.routeOf(a.lineId) != route || a.vehicleId.endsWith("_")) return a
+        val s = spots[a.vehicleId] ?: return a
+        if (s.at <= 0L || now - s.at !in 0L until FRESH_S.toLong() ||
+            s.lat == 0.0 || s.lon == 0.0 || s.lat !in -90.0..90.0 || s.lon !in -180.0..180.0) return a
+        return a.movedTo(s.lat, s.lon, s.at, s.bearing, s.speed, tracked = true)
+    }
+
     // A ride's bus or train where the server's answer for its route (spots) has it, when its live time came without a
     // position: its trip, by key. With no live time at all, as for a train that has left the rider's station, the run
     // of the route that set out last before the ride (dep), each train run being a route of its own.

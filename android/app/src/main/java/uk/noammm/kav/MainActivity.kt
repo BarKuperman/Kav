@@ -1365,7 +1365,12 @@ private fun Shell(model: KavModel) {
             val refreshed = withContext(Dispatchers.IO) { KavPlan.live(listOf(current.trip), current.resolved, ending = true) }
             val spots = withContext(Dispatchers.IO) { KavLive.tripSpots(current.trip, refreshed) }
             model.activeJourney?.takeIf { it.trip == journey.trip }?.let {
-                model.activeJourney = it.copy(resolved = refreshed.withLive(KavLive.fresher(refreshed.live, spots)))
+                val now = System.currentTimeMillis() / 1000
+                val boarding = if (spots.isEmpty()) emptyMap() else refreshed.live.values.asSequence()
+                    .filterNot { a -> a.hasLocation }
+                    .map { a -> KavLive.tripPosition(a, spots, now) }
+                    .filter { a -> a.hasLocation }.associateBy { a -> a.key }
+                model.activeJourney = it.copy(resolved = refreshed.withLive(KavLive.fresher(refreshed.live, spots), boarding))
             }
         }
     }
