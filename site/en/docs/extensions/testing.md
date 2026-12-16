@@ -22,7 +22,7 @@ refuse it, and says why.
 
 ## 2. Unit-test your hook code
 
-Your hooks take JSON text and answer JSON text ([hooks.md](/docs/extensions/hooks)), so test them on your computer like any other
+Your hooks take JSON text and answer JSON text ([hooks.md](/en/docs/extensions/hooks)), so test them on your computer like any other
 Kotlin or Java code: build an input shaped as hooks.md describes, call your hook, and check the answer. Keep the code
 that works out the answer in a plain function with no Android types, and the test needs nothing from Kav.
 
@@ -61,7 +61,7 @@ On a phone or an emulator with Kav 5 or newer:
 3. In Kav: Settings › Extensions › Sources › + › Add a bundle file, and pick it. Add.
 4. Switch the extension on. It runs at once.
 5. Watch `adb logcat -s KavNative KavNativeGuard KavExtHooks KavExt`, and the "Log" row on its page
-   ([native.md](/docs/extensions/native), "Seeing logs").
+   ([native.md](/en/docs/extensions/native), "Seeing logs").
 
 A bundle file never updates. For the next build, remove the old source (its page, Remove) and add the new file.
 

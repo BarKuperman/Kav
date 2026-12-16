@@ -20,12 +20,12 @@ for what it can't know itself: where the buses are now, and trips planned agains
   yourself.
 - **Paying** opens Rav-Pass or egg. On Android 11 or newer, the separate Kav payments app reads tickets from the app
   you chose and draws the button back to Kav. It passes the tickets to Kav on the phone.
-  See the [privacy policy](/privacy-policy#tickets-from-rav-pass).
+  See the [privacy policy](/en/privacy-policy#tickets-from-rav-pass).
 
 ## Sources you pick
 
 Planning, live buses and timetables are three separate choices in Settings. Each can be Kav's server or
-your own server. Only the providers you picked are ever asked. The [privacy policy](/privacy-policy) lists what each one gets.
+your own server. Only the providers you picked are ever asked. The [privacy policy](/en/privacy-policy) lists what each one gets.
 
 Place search is a separate choice: Google or OpenStreetMap through Photon. Both respect private search.
 GovMap provides house-number fallback and two online map choices. The standard offline map can show 3D buildings
@@ -40,7 +40,7 @@ and alerts), off until you turn them on:
   sees the stops you board and leave each ride at, and your IP address. Kav shows only alerts that name your line.
 - **Kav**: Kav's server sends Israel's whole list from the Ministry of Transport's own feed, with the notices in English
   too, translated on the server. Your lines are found in it on your phone, so the server never learns your trip.
-- **My own**: your own server, from the source you set it up with ([Self-hosting](/docs/self-hosting#line-alerts)).
+- **My own**: your own server, from the source you set it up with ([Self-hosting](/en/docs/self-hosting#line-alerts)).
 
 ## How busy
 
@@ -65,7 +65,7 @@ Kav's own server is a few Docker containers behind Cloudflare:
 - **Trip planner**: OpenTripPlanner, rebuilt every night from the ministry's timetable and OpenStreetMap, on Kav's own
   predicted times, with a second one on the ministry's official times beside it.
 - **Predictor**: Kav's own arrival times, every 30 seconds, from a model trained on that history. They replace the
-  ministry's estimates in the app and the planner. See [A predictor of your own](/docs/predictor).
+  ministry's estimates in the app and the planner. See [A predictor of your own](/en/docs/predictor).
 - **Shared trips**: links like `share.kavapp.link/Ab3dE7f`, kept until they expire.
 
 The app signs every request to the server, so it answers official Kav builds only. Requests reach it without your IP
@@ -83,5 +83,5 @@ address, and it keeps no log of them.
 ## Running your own
 
 Every part of the server runs on a machine of yours, from one install command, and the app can use it in place of
-Kav's. Start with [Self-hosting](/docs/self-hosting), then [Server API](/docs/api) if you want to write a part
+Kav's. Start with [Self-hosting](/en/docs/self-hosting), then [Server API](/en/docs/api) if you want to write a part
 yourself.

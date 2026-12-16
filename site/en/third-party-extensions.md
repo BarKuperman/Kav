@@ -32,9 +32,9 @@ tells you so the first time you open Settings › Extensions. It runs inside Kav
 notifications and the internet, and read everything Kav keeps on your phone, tickets from Rav-Pass or egg included. Kav can't
 limit or see what it does.
 
-What an extension sends, and to whom, is between you and its publisher, not Kav. Kav's [privacy policy](/privacy-policy)
+What an extension sends, and to whom, is between you and its publisher, not Kav. Kav's [privacy policy](/en/privacy-policy)
 doesn't cover extensions; it does say what Kav itself sends for them, and what they can reach
-([Extensions](/privacy-policy#extensions)).
+([Extensions](/en/privacy-policy#extensions)).
 
 ## What Kav does
 
@@ -46,15 +46,15 @@ doesn't cover extensions; it does say what Kav itself sends for them, and what t
   it starts, and says which one.
 - Safe mode, in Settings › Extensions, starts Kav with every extension off. Kav turns it on by itself if it closes with
   an error three times within ten minutes.
-- Kav keeps a [security block list](/docs/extensions#the-security-block-list) of dangerous GitHub sources and bundle
+- Kav keeps a [security block list](/en/docs/extensions#the-security-block-list) of dangerous GitHub sources and bundle
   files, which you can turn off. It's empty today.
-- The [community list](/community) is made by a script, without anyone at Kav looking at what's on it, and Kav may remove
+- The [community list](/en/community) is made by a script, without anyone at Kav looking at what's on it, and Kav may remove
   any listing at any time.
 
 ## A problem with an extension
 
 Every source in Kav has **Report an issue**, which goes to its publisher: they made it, and only they can fix it. Kav
 closes issues about an extension's behavior with a pointer there. If an extension is malicious, report it to Kav as well
-([how](/docs/extensions#reporting-a-malicious-extension)).
+([how](/en/docs/extensions#reporting-a-malicious-extension)).
 
-Making an extension? The [developer terms](/docs/extensions#developer-terms) apply to everyone who publishes one.
+Making an extension? The [developer terms](/en/docs/extensions#developer-terms) apply to everyone who publishes one.

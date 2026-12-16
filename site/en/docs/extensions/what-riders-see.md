@@ -33,7 +33,7 @@ You do not write these lines and you cannot change them. One function in Kav (`e
 `manifest.json` into the lines, and Kav words each one itself. No line comes from your description or your README.
 
 These are all the lines there are, in the order Kav lists them. The exact words, in English and Hebrew, are in
-[riders-wording.md](/docs/extensions/riders-wording).
+[riders-wording.md](/en/docs/extensions/riders-wording).
 
 | Line | Your extension has it when | Key |
 |---|---|---|
@@ -82,7 +82,7 @@ Kav shows the reason under its own line, after "From the publisher:", in the rid
 
 - It never replaces Kav's line, and it cannot add, hide or reorder one.
 - A reason for a line your extension does not have is never shown. So is one for a key Kav does not know.
-- At most 140 characters in each language, or Kav refuses the extension ([format.md](/docs/extensions/format), "Reasons").
+- At most 140 characters in each language, or Kav refuses the extension ([format.md](/en/docs/extensions/format), "Reasons").
 
 ## So declare only what the extension needs
 

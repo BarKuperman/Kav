@@ -13,8 +13,8 @@ hook's deadline. Taken from Kav 5's code, paths under `android/app/src/main/java
 `ext/NativeRules.kt`, `ext/Pipeline.kt`, `ext/BoardAnswers.kt`, `data/KavPlan.kt`. If this page and the code
 disagree, the code is right; please report it.
 
-A hook only runs when the manifest declares its contribution ([native.md](/docs/extensions/native) has the table). Cards, pages,
-settings and themes have a page of their own: [screens.md](/docs/extensions/screens).
+A hook only runs when the manifest declares its contribution ([native.md](/en/docs/extensions/native) has the table). Cards, pages,
+settings and themes have a page of their own: [screens.md](/en/docs/extensions/screens).
 
 ```kotlin
 kav.provide("results.annotate") { input ->
@@ -73,7 +73,7 @@ Kav's own tags (`data/KavPlan.kt` and `data/TripPlanner.kt`): `early_arrival`, `
 connection"), `likely_missed`, `high_frequency`, `flexible_route`, `after_shabbat`, `after_holiday`.
 
 A card on a trip's page and a line under a search result are told about their route in this same shape
-([screens.md](/docs/extensions/screens)).
+([screens.md](/en/docs/extensions/screens)).
 
 ### A leg
 
@@ -234,7 +234,7 @@ Deadline: 150 ms.
   shown"), with a way to see the routes unjudged. An optional rule is skipped with a note ("Shown without ...: it
   didn't answer in time").
 - A late or unreadable answer is written to the extension's log and skipped. Kav switches nothing off for it. A hook
-  that throws is also counted as a crash ([native.md](/docs/extensions/native), "The crash guard and safe mode").
+  that throws is also counted as a crash ([native.md](/en/docs/extensions/native), "The crash guard and safe mode").
 - A late hook is not stopped: Kav stops waiting and leaves it to finish. Keep rules quick.
 
 ## `plan.provide`: a planner

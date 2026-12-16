@@ -70,13 +70,13 @@ const WS = '[\\t-\\r\\x1c-\\x20\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202
 const trimKotlin = (s) => s.replace(new RegExp(`^${WS}+|${WS}+$`, 'g'), '')
 
 // GitHub.repoOf: "owner/repo" from what the rider typed or a link: owner/repo, github.com/owner/repo, an https GitHub
-// address, or an add-source link (kav://add-source?github=owner/repo, https://kavapp.link/add-source?github=...).
-// Null for anything else.
+// address, or an add-source link (kav://add-source?github=owner/repo, https://kavapp.link/add-source?github=..., or
+// the English page's https://kavapp.link/en/add-source?github=...). Null for anything else.
 export function repoOf(text) {
   const t = trimKotlin(text)
   const link = uri(t)
   if (link && ((link.scheme === 'kav' && link.host === 'add-source') ||
-      (link.scheme === 'https' && link.host === 'kavapp.link' && link.path.replace(/\/+$/, '') === '/add-source'))) {
+      (link.scheme === 'https' && link.host === 'kavapp.link' && ['/add-source', '/en/add-source'].includes(link.path.replace(/\/+$/, ''))))) {
     return fromRawQuery(link.query)
   }
   let p = t

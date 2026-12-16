@@ -8,6 +8,6 @@ editLink: false
 
 # מקורות מהקהילה
 
-<p class="kav-caption">סקריפט מוסיף אותם, בלי בדיקה של Kav. <a href="/he/third-party-extensions">על תוספים של צד שלישי</a></p>
+<p class="kav-caption">סקריפט מוסיף אותם, בלי בדיקה של Kav. <a href="/third-party-extensions">על תוספים של צד שלישי</a></p>
 
 <Community />

@@ -8,6 +8,6 @@ editLink: false
 
 # Community sources
 
-<p class="kav-caption">Listed by a script, with no review by Kav. <a href="/third-party-extensions">About third-party extensions</a></p>
+<p class="kav-caption">Listed by a script, with no review by Kav. <a href="/en/third-party-extensions">About third-party extensions</a></p>
 
 <Community />

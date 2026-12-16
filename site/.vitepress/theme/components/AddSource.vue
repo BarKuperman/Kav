@@ -29,7 +29,7 @@ const picture = computed(() =>
   kav.value ? withBase('/img/icon-512.png') : info.value ? `https://github.com/${encodeURIComponent(info.value.owner)}.png?size=256` : '',
 )
 const open = computed(() =>
-  read.value ? intentLink(read.value, location.origin + withBase(he.value ? '/he/download' : '/download')) : '',
+  read.value ? intentLink(read.value, location.origin + withBase(he.value ? '/download' : '/en/download')) : '',
 )
 
 function android() {
@@ -87,7 +87,7 @@ onMounted(() => {
       <h1 class="kav-add__name"><span dir="auto" class="kav-name">{{ name }}</span></h1>
       <p class="kav-add__owner" dir="ltr">github.com/{{ info.owner }}</p>
       <a class="kav-add__trust" :class="kav ? 'kav-add__trust--kav' : 'kav-add__trust--third'"
-        :href="withBase(he ? '/he/third-party-extensions' : '/third-party-extensions')">
+        :href="withBase(he ? '/third-party-extensions' : '/en/third-party-extensions')">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path v-if="kav" d="M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z" />
           <path v-else d="M12 2 4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm1 13h-2v-2h2v2zm0-4h-2V7h2v4z" />
@@ -106,18 +106,18 @@ onMounted(() => {
         <div v-if="qr" class="kav-add__qr" v-html="qr" />
         <p class="kav-add__hint">{{ t('Scan with your phone to add it to Kav', 'סרקו בטלפון כדי להוסיף לKav') }}</p>
       </div>
-      <a v-if="!phone" class="kav-add__btn kav-add__btn--primary" :href="withBase(he ? '/he/download' : '/download')">{{ t('Download Kav', 'הורדת Kav') }}</a>
+      <a v-if="!phone" class="kav-add__btn kav-add__btn--primary" :href="withBase(he ? '/download' : '/en/download')">{{ t('Download Kav', 'הורדת Kav') }}</a>
       <button type="button" class="kav-add__btn kav-add__btn--secondary" @click="copy">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" /></svg>
         {{ copied ? t('Copied', 'הועתק') : t('Copy address', 'העתקת הכתובת') }}
       </button>
-      <a v-if="phone" class="kav-add__link" :href="withBase(he ? '/he/download' : '/download')">{{ t('Download Kav', 'הורדת Kav') }}</a>
+      <a v-if="phone" class="kav-add__link" :href="withBase(he ? '/download' : '/en/download')">{{ t('Download Kav', 'הורדת Kav') }}</a>
     </div>
 
     <div v-else-if="state === 'bad'" class="kav-add__body">
       <h1 class="kav-add__name">{{ t("This link doesn't name a source", 'הקישור הזה לא מוביל למקור') }}</h1>
       <p class="kav-add__owner" dir="ltr">kavapp.link/add-source?github=owner/repo</p>
-      <a class="kav-add__btn kav-add__btn--secondary" :href="withBase(he ? '/he/download' : '/download')">{{ t('Download Kav', 'הורדת Kav') }}</a>
+      <a class="kav-add__btn kav-add__btn--secondary" :href="withBase(he ? '/download' : '/en/download')">{{ t('Download Kav', 'הורדת Kav') }}</a>
     </div>
   </div>
 </template>

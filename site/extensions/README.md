@@ -12,7 +12,7 @@ What the site does for Kav's extensions (PLAN.md sections 7 and 9).
 | The badge | `site/public/img/add-to-kav.svg`, `add-to-kav-he.svg` |
 | The security block list | `site/public/extensions/block-list.json` (signed, with no entries), see `block-list.md` |
 
-Each has a Hebrew twin under `site/he/`. Links are read with `site/.vitepress/theme/sources.js`, which follows the app's
+Each has an English twin under `site/en/`. Links are read with `site/.vitepress/theme/sources.js`, which follows the app's
 `GitHub.repoOf` (`ext/GitHub.kt`) line by line; `scripts/sources.test.mjs` holds it to the app's own answers.
 
 ## The community list

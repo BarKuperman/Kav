@@ -1,8 +1,8 @@
 import type { DefaultTheme, LocaleSpecificConfig } from 'vitepress'
 
-const guide = (text: string, page: string) => ({ text, link: `/he/docs/${page}` })
+const guide = (text: string, page: string) => ({ text, link: `/docs/${page}` })
 // The extension kit's pages are in English only, so these open the English page.
-const kit = (text: string, page: string) => ({ text, link: `/docs/extensions/${page}` })
+const kit = (text: string, page: string) => ({ text, link: `/en/docs/extensions/${page}` })
 
 export const he: LocaleSpecificConfig<DefaultTheme.Config> & { label: string } = {
   label: 'עברית',
@@ -13,17 +13,17 @@ export const he: LocaleSpecificConfig<DefaultTheme.Config> & { label: string } =
   description: 'תחבורה ציבורית בישראל, בלי פרסומות, בלי הרשמה ובלי מעקב.',
   themeConfig: {
     nav: [
-      { text: 'להורדה', link: '/he/download' },
-      { text: 'מדריכים', link: '/he/docs/', activeMatch: '^/he/docs/' },
-      { text: 'תוספים', link: '/he/community' },
-      { text: 'פרטיות', link: '/he/privacy-policy' },
+      { text: 'להורדה', link: '/download' },
+      { text: 'מדריכים', link: '/docs/', activeMatch: '^/docs/' },
+      { text: 'תוספים', link: '/community' },
+      { text: 'פרטיות', link: '/privacy-policy' },
     ],
     sidebar: {
-      '/he/docs/': [
+      '/docs/': [
         { text: 'מדריכים', items: [
           guide('סקירה כללית', ''),
           guide('למפתחים', 'data'),
-          { text: 'איך Kav עובדת', link: '/he/docs/how-it-works' },
+          { text: 'איך Kav עובדת', link: '/docs/how-it-works' },
           guide('לבנות מהקוד', 'building'), guide('רישיון', 'license'),
         ] },
         { text: 'יצירת תוספים', items: [
@@ -55,7 +55,7 @@ export const he: LocaleSpecificConfig<DefaultTheme.Config> & { label: string } =
     socialLinks: [{ icon: 'github', link: 'https://github.com/ImNoammm/kav', ariaLabel: 'Kav בGitHub' }],
     footer: { message:
       '<a href="https://github.com/ImNoammm/kav">קוד המקור</a> · <a href="https://github.com/ImNoammm/kav/issues">לדווח על בעיה</a> · ' +
-      '<a href="/he/privacy-policy">פרטיות</a> · <a href="/he/docs/license">GPL-3.0</a> · ' +
+      '<a href="/privacy-policy">פרטיות</a> · <a href="/docs/license">GPL-3.0</a> · ' +
       '<a href="https://www.buymeacoffee.com/Noamm">להזמין אותי לקפה</a>',
     },
   },

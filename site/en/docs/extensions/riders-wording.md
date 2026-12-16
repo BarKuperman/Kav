@@ -65,7 +65,7 @@ your Home screen", say), for the rider who wants it off.
 
 ## The lines under "It can"
 
-These are the lines of [what-riders-see.md](/docs/extensions/what-riders-see), in Kav's words. Where a line ends with a colon, Kav
+These are the lines of [what-riders-see.md](/en/docs/extensions/what-riders-see), in Kav's words. Where a line ends with a colon, Kav
 adds the permissions or what is changed.
 
 | English | Hebrew | Line |

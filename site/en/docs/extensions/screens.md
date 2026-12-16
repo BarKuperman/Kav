@@ -11,7 +11,7 @@ What an extension can show on Kav's screens. Taken from Kav 5's code: `ext/Slots
 `ext/Blocks.kt`, `ext/Looks.kt`, `ext/Widgets.kt` (paths under `android/app/src/main/java/uk/noammm/kav/`). If this page and the code
 disagree, the code is right; please report it.
 
-Every card and screen is an Android view your code makes ([native.md](/docs/extensions/native)). To look like the rest of Kav, build
+Every card and screen is an Android view your code makes ([native.md](/en/docs/extensions/native)). To look like the rest of Kav, build
 it from Kav's own components (`kav.ui()`), or hand Kav a block tree and let it draw the whole view
 (`kav.ui().blocks`, "Blocks" below).
 
@@ -33,7 +33,7 @@ it from Kav's own components (`kav.ui()`), or hand Kav a block tree and let it d
 | Trip page | `slot.trip` | `"trip"` | After Kav's timeline on a trip's page; three extensions at most | `{"trip": <the route>}` |
 | Stop board | `slot.stop` | `"stop"` | After Kav's own rows on a stop board; two extensions at most | `{"stop": "il.mot/gtfs/stop/<code>", "name": "..."}` |
 
-A route is in the shape route rules get it ([hooks.md](/docs/extensions/hooks), "A route"): times, fare, tags, and its legs with
+A route is in the shape route rules get it ([hooks.md](/en/docs/extensions/hooks), "A route"): times, fare, tags, and its legs with
 their stops, coordinates, lines and trips.
 
 ```json
@@ -54,7 +54,7 @@ kav.card("results") { context, about ->
   rider can turn each one off, and back on, at the end of its row under "It can" on the extension's page in
   Settings › Extensions.
 - Kav calls `create` on the main thread each time the screen shows the card. Make the view quickly and load anything
-  slow on a thread of your own. A call that runs past 3 seconds counts as a crash ([native.md](/docs/extensions/native)).
+  slow on a thread of your own. A call that runs past 3 seconds counts as a crash ([native.md](/en/docs/extensions/native)).
 - Return `null` to show nothing. A results line then takes no space.
 - A Home card isn't told where the rider is. Use the phone's GPS from your code (`samples/native/speed-card`), or ask
   for a place in a setting.
@@ -145,7 +145,7 @@ to?" search riders plan with, with their saved places and a pick on the map), Ka
 stepper for a `date`, and a color picker with presets, a hue and a shade for a `color`.
 
 For anything Kav doesn't draw (a picker of your own, your own look), give your own settings view with
-`kav.settingsScreen(...)` ([native.md](/docs/extensions/native)): Kav shows it under the declared settings, or alone. Say
+`kav.settingsScreen(...)` ([native.md](/en/docs/extensions/native)): Kav shows it under the declared settings, or alone. Say
 `"settings"` in `adds` so riders are told.
 
 `kav.settings()` gives every declared setting as JSON text: what the rider set, or its default where they set
@@ -313,7 +313,7 @@ types stay as they are.
 Not themeable: icons, spacing, shadows, the parts **Skins** doesn't list, Kav's own words, the map type, and the color
 of text on the accent (it is `text` in the light look and `bg` in the dark ones). The map type stays the rider's choice,
 since every map but Kav's own loads from someone else while the rider looks; a theme with code can still draw Kav's stop
-marks its own way with `kav.map()` ([native.md](/docs/extensions/native)).
+marks its own way with `kav.map()` ([native.md](/en/docs/extensions/native)).
 
 **Readability is yours to check.** Kav refuses nothing for it. `kavx check` warns when `text` or `textSecondary` is
 below 4.5:1, or `realtime`, `problem` or `critical` below 3:1, on `bg`, `surface` or `surfaceRaised`, where your
@@ -417,7 +417,7 @@ uninstalled (what it showed goes with it); "Open Kav to load it." until your cod
 ## When your code fails
 
 A card or screen whose `create` throws or hangs shows nothing, and counts as a crash: 2 crashes in 5 minutes switch
-the extension off at the next start ([native.md](/docs/extensions/native), "The crash guard and safe mode"). A Home body that
+the extension off at the next start ([native.md](/en/docs/extensions/native), "The crash guard and safe mode"). A Home body that
 fails gives the rider Kav's Home, with a line saying so.
 
 </div>

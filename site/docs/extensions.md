@@ -30,7 +30,7 @@ description: מה זה תוסף לKav, איך יוצרים תוסף בקוד And
 הנסיעה ולעמוד התחנה של Kav, שורה מתחת לכל תוצאת חיפוש, מסכים משלכם, מסך בית ולשונית; סימונים, קווים ואזורים על המפות של
 Kav; וhooks (כללי מסלולים, מתכנן מסלולים, לוחות תחנה). `kav.ui()` נותן לכם את הרכיבים והצבעים של Kav עצמה. כל השאר
 (מיקום, התראות, מצלמה, קבצים, רשת) עושים דרך Android עצמה, עם ההרשאות של Kav. Kav שומרת על הממשק הזה יציב: שום דבר בו לא
-מקבל שם אחר בגרסאות של Kav, והוא רק גדל. ב<a href="/docs/extensions/native">מדריך קוד הAndroid</a> של ערכת הפיתוח יש כל
+מקבל שם אחר בגרסאות של Kav, והוא רק גדל. ב<a href="/en/docs/extensions/native">מדריך קוד הAndroid</a> של ערכת הפיתוח יש כל
 פונקציה, עם דוגמה.
 
 את ההגדרות מצהירים במניפסט, וKav מציגה אותן בעמוד של התוסף שלכם: טקסט, מספרים עם כפתורי פלוס ומינוס, מתגים, בחירה
@@ -66,16 +66,16 @@ cd kav-extension-kit
 npm link        # puts kavx on your PATH
 ```
 
-- <a href="/docs/extensions/native">Kotlin וJava</a>: בנייה, כל פונקציה בממשק, מנגנון ההגנה מקריסות, יומנים ואיך
+- <a href="/en/docs/extensions/native">Kotlin וJava</a>: בנייה, כל פונקציה בממשק, מנגנון ההגנה מקריסות, יומנים ואיך
   מנסים בטלפון
-- <a href="/docs/extensions/starter">תבנית ההתחלה לKotlin</a>
-- <a href="/docs/extensions/hooks">הhooks</a>: כל hook, מה הוא מקבל ומה מותר לו לענות
-- <a href="/docs/extensions/screens">מסכים</a>: כרטיסים במסכים של Kav, עמודים משלכם, הגדרות, מסך בית וערכות נושא
-- <a href="/docs/extensions/format">הפורמט של קובץ החבילה</a>
-- <a href="/docs/extensions/what-riders-see">מה המשתמשים רואים</a> על התוסף שלכם
-- <a href="/docs/extensions/riders-wording">המילים שהמשתמשים פוגשים</a> בKav, באנגלית ובעברית
-- <a href="/docs/extensions/testing">בדיקות</a>, כולל בדיקה של קובץ חבילה
-- <a href="/docs/extensions/template">התבנית למקור</a>
+- <a href="/en/docs/extensions/starter">תבנית ההתחלה לKotlin</a>
+- <a href="/en/docs/extensions/hooks">הhooks</a>: כל hook, מה הוא מקבל ומה מותר לו לענות
+- <a href="/en/docs/extensions/screens">מסכים</a>: כרטיסים במסכים של Kav, עמודים משלכם, הגדרות, מסך בית וערכות נושא
+- <a href="/en/docs/extensions/format">הפורמט של קובץ החבילה</a>
+- <a href="/en/docs/extensions/what-riders-see">מה המשתמשים רואים</a> על התוסף שלכם
+- <a href="/en/docs/extensions/riders-wording">המילים שהמשתמשים פוגשים</a> בKav, באנגלית ובעברית
+- <a href="/en/docs/extensions/testing">בדיקות</a>, כולל בדיקה של קובץ חבילה
+- <a href="/en/docs/extensions/template">התבנית למקור</a>
 
 המסמכים של ערכת הפיתוח כתובים באנגלית.
 
@@ -90,7 +90,7 @@ https://kavapp.link/add-source?github=owner/repo
 ```
 
 אותה שאילתה אחרי `kav://add-source?` פותחת ישירות את Kav. הקישור של kavapp.link פותח [דף באתר
-הזה](/he/add-source?github=owner/repo), עם כפתור "פתיחה בKav" בטלפון וקוד QR במחשב. הקישור עובד גם אם המקור שלכם לא
+הזה](/add-source?github=owner/repo), עם כפתור "פתיחה בKav" בטלפון וקוד QR במחשב. הקישור עובד גם אם המקור שלכם לא
 ברשימת המקורות מהקהילה, וKav בודקת את המקור בעצמה, לא משנה איך הוא הגיע.
 
 Kav בודקת אם יש במאגר שלכם גרסה חדשה בבדיקה שהיא עושה ברקע וכשמקישים על "בדיקה עכשיו". קובץ חבילה חדש יותר מחליף את
@@ -108,7 +108,7 @@ Kav בודקת אם יש במאגר שלכם גרסה חדשה בבדיקה שה
 
 ## רשימת המקורות מהקהילה {#the-community-list}
 
-ב[מקורות מהקהילה](/he/community) מופיע כל מקור שעובר את הבדיקות האוטומטיות של Kav. סקריפט מוסיף אותו, בלי שאף אדם
+ב[מקורות מהקהילה](/community) מופיע כל מקור שעובר את הבדיקות האוטומטיות של Kav. סקריפט מוסיף אותו, בלי שאף אדם
 בKav מעורב. כדי להיכנס לרשימה, הוסיפו למאגר הציבורי שלכם בGitHub את הנושא (topic) `kav-extension`, או שלחו את המקור
 בדף ההוא.
 
@@ -125,7 +125,7 @@ Kav בודקת אם יש במאגר שלכם גרסה חדשה בבדיקה שה
 - Kav יכולה לחסום תוסף ברשימת החסימה האבטחתית שלה, להסיר מקור מרשימת המקורות מהקהילה, ולשנות או לבטל נקודות הרחבה בכל
   עת.
 
-מה Kav עצמה לוקחת על עצמה ומה לא, כתוב ב[תוספים של צד שלישי](/he/third-party-extensions).
+מה Kav עצמה לוקחת על עצמה ומה לא, כתוב ב[תוספים של צד שלישי](/third-party-extensions).
 
 ## רשימת החסימה האבטחתית {#the-security-block-list}
 

@@ -106,7 +106,7 @@ Aviv's, for its weekend lines' own stops).
 
 Every data file is gzipped. CSV files are UTF-8 with a header row; read columns by name, not by their position.
 GeoJSON follows RFC 7946, so coordinates are longitude first. Codes and ids are the ministry's own, the same ones its
-live feed and [Kav's API](/docs/api) use.
+live feed and [Kav's API](/en/docs/api) use.
 
 The files are under `/data/v1/`, and the manifest's `format` and `version` (`kav-open-data`, `1`) say which layout they
 are in.
@@ -324,7 +324,7 @@ Kav's app shows how late a line usually runs. There is no punctuality file.
   The busy file also uses the ministry's timetable under its [GTFS terms](https://www.gov.il/he/pages/gtfs_general_transit_feed_specifications).
   These are Kav's processed files, supplied as is, without state endorsement. The portal prohibits misleading use
   and privacy infringement; its full terms and exclusions apply. Neither file is labeled CC BY by Kav.
-- **Kav's code**, including the generator (`tools/open_data.py`): [GPL-3.0](/docs/license).
+- **Kav's code**, including the generator (`tools/open_data.py`): [GPL-3.0](/en/docs/license).
 
 The files are made as they are. Check anything that matters against the ministry's own.
 
@@ -337,7 +337,7 @@ you'd need.
 ## Your own server, for heavy use
 
 Everything Kav's server does, trip planning included, runs on a machine of yours, with no limits but the machine's: see
-[Self-hosting](/docs/self-hosting). Its planner for all of Israel needs about 6 GB of memory running and 22 GB while it
-rebuilds at night ([what you need](/docs/self-hosting#what-you-need)), and live buses need
-[your own key from the ministry](/docs/self-hosting#a-key-from-the-ministry-of-transport). Your server answers the same
-[API](/docs/api), so code written against Kav's works against yours.
+[Self-hosting](/en/docs/self-hosting). Its planner for all of Israel needs about 6 GB of memory running and 22 GB while it
+rebuilds at night ([what you need](/en/docs/self-hosting#what-you-need)), and live buses need
+[your own key from the ministry](/en/docs/self-hosting#a-key-from-the-ministry-of-transport). Your server answers the same
+[API](/en/docs/api), so code written against Kav's works against yours.

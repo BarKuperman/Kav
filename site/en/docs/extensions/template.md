@@ -46,7 +46,7 @@ for the tag. By hand: `kavx bundle . --out my.kavb`, then `gh release create v1 
 
 ## License
 
-GPL-3.0. See [LICENSE](/docs/license).
+GPL-3.0. See [LICENSE](/en/docs/license).
 
 
 ## The files

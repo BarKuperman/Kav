@@ -46,7 +46,7 @@ kavx bundle ~/hello-kotlin
 `kavx check` builds the folder and prints what Kav and riders would see, or why Kav would refuse it. `kavx bundle`
 builds it the same way and writes `hello-kotlin.kavb`, a bundle with this one extension in it. For a source with
 several extensions, put each in its own folder under `extensions/` and run `kavx bundle` on the folder above
-([format.md](/docs/extensions/format)).
+([format.md](/en/docs/extensions/format)).
 
 The build, for a folder whose manifest has `"native"` and which has a `src/` folder:
 
@@ -104,7 +104,7 @@ loads your code, so they never go into your dex.
 - A manifest without `"native"`, or with `"runtime"`, was made for an older version of Kav: Kav lists it and never
   runs it.
 
-The rest of the manifest is in [format.md](/docs/extensions/format). What you register in code only shows when the manifest
+The rest of the manifest is in [format.md](/en/docs/extensions/format). What you register in code only shows when the manifest
 declares it too:
 
 | In code | In the manifest |
@@ -120,14 +120,14 @@ declares it too:
 | `kav.provide("plan.provide", ...)` | a contribution `plan.provide` |
 | `kav.provide("walk.time", ...)` and the other route rules | a contribution with that capability |
 | `kav.provide("board.stops", ...)`, `"board.departures"` | a contribution `board.provide` |
-| `kav.provide("stop.photo", ...)` | a contribution `stop.photo` ([hooks.md](/docs/extensions/hooks#stop-photos-stopphoto)) |
+| `kav.provide("stop.photo", ...)` | a contribution `stop.photo` ([hooks.md](/en/docs/extensions/hooks#stop-photos-stopphoto)) |
 | `kav.prefs()` | `"api": 5` |
-| `kav.trips()` | `"api": 5` and a contribution `trips.history` ([hooks.md](/docs/extensions/hooks#the-riders-trips-tripshistory-and-tripsfollow-api-5)) |
+| `kav.trips()` | `"api": 5` and a contribution `trips.history` ([hooks.md](/en/docs/extensions/hooks#the-riders-trips-tripshistory-and-tripsfollow-api-5)) |
 | `kav.onTrip(...)` | `"api": 5` and a contribution `trips.follow` (the same) |
-| `kav.widget("next", ...)`, `kav.refreshWidget("next")` | `"api": 5`, a contribution `widget.provide` and the widget `{"id": "next", ...}` under `widgets` ([screens.md](/docs/extensions/screens#home-screen-widgets)) |
+| `kav.widget("next", ...)`, `kav.refreshWidget("next")` | `"api": 5`, a contribution `widget.provide` and the widget `{"id": "next", ...}` under `widgets` ([screens.md](/en/docs/extensions/screens#home-screen-widgets)) |
 | `kav.part("screen.overlay", "after", ...)` | `"api": 5` and a contribution `part.screen.overlay` ([below](#over-the-whole-screen)) |
 | `kav.capture(...)`, `kav.captureBehind(...)`, `kav.pieces()` | `"api": 5` and a contribution `screen.capture` (the same) |
-| `kav.settings()`, `kav.onSettings(...)` | `settings` ([screens.md](/docs/extensions/screens)) |
+| `kav.settings()`, `kav.onSettings(...)` | `settings` ([screens.md](/en/docs/extensions/screens)) |
 | `kav.map()`, `kav.settingsScreen(...)`, notifications, location | nothing, but say so in `adds` so riders are told |
 
 ## The API
@@ -165,16 +165,16 @@ class Hello : KavExtension {
 | `context()` | the application's `Context` |
 | `id()` | your identity: your source and your name, `"github.<owner>.<repo>/<name>"`, or `"file.<digest>/<name>"` for a bundle added from a file |
 | `locale()` | Kav's language, `"en"` or `"he"` |
-| `prefs()` | API 5: the rider's display settings as JSON text, `{"stopNames": "en", "clock": 24, "locale": "en"}` ([hooks.md](/docs/extensions/hooks#planner-tabs-and-display-settings)) |
-| `trips()` | API 5: the rider's recent trips as JSON text, `null` until the rider allows it ([hooks.md](/docs/extensions/hooks#the-riders-trips-tripshistory-and-tripsfollow-api-5)) |
+| `prefs()` | API 5: the rider's display settings as JSON text, `{"stopNames": "en", "clock": 24, "locale": "en"}` ([hooks.md](/en/docs/extensions/hooks#planner-tabs-and-display-settings)) |
+| `trips()` | API 5: the rider's recent trips as JSON text, `null` until the rider allows it ([hooks.md](/en/docs/extensions/hooks#the-riders-trips-tripshistory-and-tripsfollow-api-5)) |
 | `onTrip(listener)` | API 5: told as the trip the rider follows starts, moves from step to step and ends, once the rider allows it (the same) |
-| `widget(id, widget)` | API 5: a home screen widget's content, as JSON text Kav draws, and its taps ([screens.md](/docs/extensions/screens#home-screen-widgets)) |
+| `widget(id, widget)` | API 5: a home screen widget's content, as JSON text Kav draws, and its taps ([screens.md](/en/docs/extensions/screens#home-screen-widgets)) |
 | `refreshWidget(id)` | API 5: asks Kav to ask that widget for its content again now |
 | `stops(query)` | API 5: stops from Kav's timetable on the phone, nearest first or by name ([below](#kavs-timetable-live-vehicles-and-ride-history)) |
 | `vehicles(query)` | API 5: the live vehicles of a line, or around a place, as Kav's Live tab has them (the same) |
 | `departures(query)` | API 5: a stop's next departures, as its board in Kav shows them (the same) |
 | `addRides(rides)` | API 5: rides already over, into Kav's ride history (the same) |
-| `plan(query)` | API 5: Kav's own planner, its routes each with a `ref` ([hooks.md](/docs/extensions/hooks#kavs-own-planner-kavplan-resultsadd-and-kavswitchtrip-api-5)) |
+| `plan(query)` | API 5: Kav's own planner, its routes each with a `ref` ([hooks.md](/en/docs/extensions/hooks#kavs-own-planner-kavplan-resultsadd-and-kavswitchtrip-api-5)) |
 | `switchTrip(change)` | API 5: the trip under way goes on with a route `plan` gave (the same) |
 | `alarm(id, atMillis)` | API 5: wakes Kav at a time, with Kav closed too, and tells `onAlarm` ([below](#alarms-and-files)) |
 | `onAlarm(listener)` | API 5: told each of your alarms by its id (the same) |
@@ -239,15 +239,15 @@ kav.onSettings { all -> kav.log("pace is now ${JSONObject(all).optDouble("pace")
 `card`, `screen` and `home` may be called again later to replace what was registered; the next time the screen
 shows, it asks the new one.
 
-**Cards.** Kav puts each card where its slot is ([screens.md](/docs/extensions/screens)).
+**Cards.** Kav puts each card where its slot is ([screens.md](/en/docs/extensions/screens)).
 Kav calls `create` each time the screen shows the card, on the main thread, so make the view quickly and load
 anything slow on a thread of your own.
 
 **Settings** are declared in the manifest: `text`, `number`, `toggle`, `choice`, and the ones Kav picks with its own
 pickers, `place`, `stop`, `time`, `date` and `color`, drawn by Kav on your extension's page
-([screens.md](/docs/extensions/screens#settings)).
+([screens.md](/en/docs/extensions/screens#settings)).
 
-**Hooks** (`provide`) take JSON text and answer JSON text. [hooks.md](/docs/extensions/hooks) has every field:
+**Hooks** (`provide`) take JSON text and answer JSON text. [hooks.md](/en/docs/extensions/hooks) has every field:
 
 | Name | Input | Answer |
 |---|---|---|
@@ -255,7 +255,7 @@ pickers, `place`, `stop`, `time`, `date` and `color`, drawn by Kav on your exten
 | `plan.provide` | `{"from": [lat, lon], "to": [lat, lon], "at", "way", "modes", "settings"}` | a plan, or `null` for no routes |
 | `board.stops` | `{}` | `{"stops": [...], "lines": {...}}` |
 | `board.departures` | `{"stop", "from", "limit"}` | an array of departures |
-| `results.add` | API 5: the search, `{"query", "routes", "trip"}` | `[{"ref", "start", "walks"}]`: routes from `plan`, first in the results ([hooks.md](/docs/extensions/hooks#kavs-own-planner-kavplan-resultsadd-and-kavswitchtrip-api-5)) |
+| `results.add` | API 5: the search, `{"query", "routes", "trip"}` | `[{"ref", "start", "walks"}]`: routes from `plan`, first in the results ([hooks.md](/en/docs/extensions/hooks#kavs-own-planner-kavplan-resultsadd-and-kavswitchtrip-api-5)) |
 
 A route rule is asked within the search's shared budget (400 ms for all rules together, at most 150 to 200 ms
 each); a planner and a stop board within 30 seconds (`board.stops` 60). A hook that throws, answers late or answers
@@ -303,7 +303,7 @@ val size = ui.textSize("body")                            // sp
   with Kav's own transition, the way its Settings pages move. Build each view fresh when you move to it.
 - The API 3 calls (the multi-line `textField`, `iconButton`, `pages`) need a Kav whose `apiVersion()` is 3 or more:
   set `"api": 3` in the manifest when you use them.
-- `blocks` throws when Kav can't read the tree ([screens.md](/docs/extensions/screens#blocks) says what that means). Inside a
+- `blocks` throws when Kav can't read the tree ([screens.md](/en/docs/extensions/screens#blocks) says what that means). Inside a
   card's or screen's `create`, an uncaught throw counts as a crash.
 
 ### KavMap: Kav's maps
@@ -452,7 +452,7 @@ for the screen it was asked from, so `kavAction` on one of those works while tha
 | `results.stop.stay` | `{"index", "minutes"}` | Sets a stay from 0 to 60 minutes at a zero-based intermediate stop. | `ui/DirectionsOnline.kt:766` |
 | `results.time.select` | `{"at", "way": "depart" \| "arrive" \| "last"}` | Sets the requested time from the time sheet or the Earlier/Later row. Time is Unix seconds. Use 0 for now or last departure. | `ui/DirectionsOnline.kt:232` |
 | `results.order.select` | `{"order"}` | Sorts the current search. See order values below. | `ui/DirectionsOnline.kt:1140` |
-| `results.planner.select` | `{"source": "kav" \| "own" \| "ext:<publisher>/<dataset>", "default"}` | Selects one of the available planner tabs. With `"default": true`, results open on that tab from then on ([hooks.md](/docs/extensions/hooks#planner-tabs-and-display-settings)). | `ui/DirectionsOnline.kt:843` |
+| `results.planner.select` | `{"source": "kav" \| "own" \| "ext:<publisher>/<dataset>", "default"}` | Selects one of the available planner tabs. With `"default": true`, results open on that tab from then on ([hooks.md](/en/docs/extensions/hooks#planner-tabs-and-display-settings)). | `ui/DirectionsOnline.kt:843` |
 | `trip.track` | `{"trip", "leg", "tripId", "line"}` | Live location on a ride's card follows its bus. `leg` is the ride's place in the trip's `legs`, `tripId` the bus Kav found for it. | `ui/TripDetail.kt:201` |
 | `nav.step` | `{"trip", "step", "current", "steps"}` | Shows one step of a trip under way: the step dots, their arrows and Current step. Steps count from zero. | `ui/Navigate.kt:406` |
 | `nav.board.select` | `{"trip", "leg", "option"}` | Picks which bus to take on a wait card. Option 0 is the planned bus. | `ui/Navigate.kt:409` |
@@ -580,7 +580,7 @@ when the part next shows.
 | `nav.card` | `{"trip", "step", "current"}` | Each step's card under way. | `ui/Navigate.kt:520` |
 | `nav.wait.details` | `{"trip", "leg", "index", "option"}` | In a step's Wait for card, after how busy the line usually is, once for each line the rider can take there. `leg` is that line's ride, `index` its place in `trip.legs`, `option` the line's place among them (0 the planned one). Kav draws nothing here itself. Needs `"api": 5`: a Kav with API 4 has no such part, and `kav.part` throws there. | `ui/Navigate.kt:876` |
 | `nav.ride.details` | `{"trip", "leg", "index"}` | In a step's Ride card, after the line's row and above paying. `leg` is the ride the rider chose, `index` its place in `trip.legs`. Kav draws nothing here itself. Needs `"api": 5`: a Kav with API 4 has no such part, and `kav.part` throws there. | `ui/Navigate.kt:922` |
-| `nav.banner` | `{"trip", "step", "kind", "leg", "index", "shown"}` | Under navigation's row of step dots, as wide as the row. `step` is the step the trip is on (from zero) and `kind` its kind (as in [trip events](/docs/extensions/hooks#the-riders-trips-tripshistory-and-tripsfollow-api-5)); `leg` is that step's leg, for a wait or a ride the line the rider chose, and `index` its place in `trip.legs` (`null` and `-1` for a step with no leg of its own, as a walk, the start and the end); `shown` is the step whose card the rider swiped to (Kav 5.2). Made again as the trip moves on to another step, the rider picks another line or swipes to another card. Kav draws nothing here itself: each view sits on a glass card as wide as the row of dots, since it's over the map, and with no view navigation looks as it always did. Needs `"api": 5`: a Kav with API 4 has no such part, and `kav.part` throws there. | `ui/Navigate.kt:464` |
+| `nav.banner` | `{"trip", "step", "kind", "leg", "index", "shown"}` | Under navigation's row of step dots, as wide as the row. `step` is the step the trip is on (from zero) and `kind` its kind (as in [trip events](/en/docs/extensions/hooks#the-riders-trips-tripshistory-and-tripsfollow-api-5)); `leg` is that step's leg, for a wait or a ride the line the rider chose, and `index` its place in `trip.legs` (`null` and `-1` for a step with no leg of its own, as a walk, the start and the end); `shown` is the step whose card the rider swiped to (Kav 5.2). Made again as the trip moves on to another step, the rider picks another line or swipes to another card. Kav draws nothing here itself: each view sits on a glass card as wide as the row of dots, since it's over the map, and with no view navigation looks as it always did. Needs `"api": 5`: a Kav with API 4 has no such part, and `kav.part` throws there. | `ui/Navigate.kt:464` |
 | `ride.pay` | `{"trip", "leg", "index"}` | The pay row of a ride's card, on a trip's page, in navigation's cards and on Home's current trip card: "Pay for this ride" (or a station's) and what to do, under which Kav shows the ride's ticket instead once it has one (and then no part). `leg` is the ride, `index` its place in `trip.legs`. Replaced, your view sits in Kav's own rounded row and is all of it, so its taps are yours. On navigation's ride card a bus ride's own row is a pay button beside its line instead: your views before and after it sit under the line, in that rounded row, and a replacement takes the button's place too. Kav 5.1 and older have no such part, and `kav.part` throws there. | `ui/RavPass.kt:337` |
 | `share.targets` | `{"link"}` | The share sheet's row of targets. | `ui/ShareSheet.kt:588` |
 | `ticket.codes` | `ticket.header`'s, with `"code"` and `"codes"` | The ticket's codes and the line under them. `code` is the one shown, from zero. | `ui/TicketCard.kt:311` |
@@ -603,7 +603,7 @@ when the part next shows.
 | `search.result` | `{"place", "section", "index"}` | Each result of Kav's place search. `place` is as `place.pick` gives it; `section` is `frequent` (places the rider often goes to), `recent`, `around` (busy stations around the rider's town, while nothing is typed), `places` or `stops`. Needs `"api": 5`. | `ui/Pickers.kt:443` |
 | `screen.overlay` | `{"tab"}` | Over the whole of Kav's screen, under its dialogs and sheets: `"after"` only ([below](#over-the-whole-screen)). Needs `"api": 5`. | `MainActivity.kt:939` |
 
-`{"trip"}` is the route as route rules get it ([hooks.md](/docs/extensions/hooks)); `leg` one of its `legs`, and `index` its place
+`{"trip"}` is the route as route rules get it ([hooks.md](/en/docs/extensions/hooks)); `leg` one of its `legs`, and `index` its place
 in them. API 3's cards still sit where they always did, beside these parts: `home` after `home.suggestions`, `trip`
 after `trip.timeline`, `stop` at the top of `stop.board`, `results` inside each `results.route` card.
 
@@ -823,7 +823,7 @@ A crash's stack trace is in logcat under `AndroidRuntime`.
 
 ## Trying it
 
-Try it in Kav itself, on a phone or an emulator with Kav 5 or newer ([testing.md](/docs/extensions/testing)):
+Try it in Kav itself, on a phone or an emulator with Kav 5 or newer ([testing.md](/en/docs/extensions/testing)):
 
 1. `kavx bundle <folder>`.
 2. Copy the `.kavb` to the device (`adb push hello-kotlin.kavb /sdcard/Download/`).

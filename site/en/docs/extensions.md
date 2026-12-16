@@ -32,7 +32,7 @@ to Kav's Home, trip and stop screens, a line under each search result, screens o
 views; markers, lines and areas on Kav's maps; and hooks (route rules, a trip planner, stop boards). `kav.ui()` gives
 you Kav's own components and colors. Anything else (location, notifications, the camera, files, the network) you do with
 Android itself, with Kav's permissions. Kav keeps this API stable: nothing in it is renamed in Kav's releases, and it
-only grows. The kit's <a href="/docs/extensions/native">native guide</a> has every method, with an example.
+only grows. The kit's <a href="/en/docs/extensions/native">native guide</a> has every method, with an example.
 
 Settings are declared in your manifest, and Kav draws them on your extension's page: text, numbers with a stepper,
 switches, choices, and Kav's own pickers for a place, a stop, a time, a date and a color. A theme is colors in the
@@ -69,16 +69,16 @@ cd kav-extension-kit
 npm link        # puts kavx on your PATH
 ```
 
-- <a href="/docs/extensions/native">Kotlin and Java</a>: building, every API method, the crash guard, logs, trying it
+- <a href="/en/docs/extensions/native">Kotlin and Java</a>: building, every API method, the crash guard, logs, trying it
   on a phone
-- <a href="/docs/extensions/starter">The Kotlin starter</a>
-- <a href="/docs/extensions/hooks">Hooks</a>: every hook, what it's given and what it may answer
-- <a href="/docs/extensions/screens">Screens</a>: cards on Kav's screens, your own pages, settings, a Home, themes
-- <a href="/docs/extensions/format">The bundle format</a>
-- <a href="/docs/extensions/what-riders-see">What riders see</a> about your extension
-- <a href="/docs/extensions/riders-wording">The words a rider meets</a> in Kav, in English and Hebrew
-- <a href="/docs/extensions/testing">Testing</a>, and checking a bundle
-- <a href="/docs/extensions/template">The source template</a>
+- <a href="/en/docs/extensions/starter">The Kotlin starter</a>
+- <a href="/en/docs/extensions/hooks">Hooks</a>: every hook, what it's given and what it may answer
+- <a href="/en/docs/extensions/screens">Screens</a>: cards on Kav's screens, your own pages, settings, a Home, themes
+- <a href="/en/docs/extensions/format">The bundle format</a>
+- <a href="/en/docs/extensions/what-riders-see">What riders see</a> about your extension
+- <a href="/en/docs/extensions/riders-wording">The words a rider meets</a> in Kav, in English and Hebrew
+- <a href="/en/docs/extensions/testing">Testing</a>, and checking a bundle
+- <a href="/en/docs/extensions/template">The source template</a>
 
 ## Sharing your source
 
@@ -91,7 +91,7 @@ https://kavapp.link/add-source?github=owner/repo
 ```
 
 The same query after `kav://add-source?` opens Kav directly. The kavapp.link link opens [a page on this
-site](/add-source?github=owner/repo), with an Open in Kav button on a phone and a QR code on a computer. The link works
+site](/en/add-source?github=owner/repo), with an Open in Kav button on a phone and a QR code on a computer. The link works
 whether or not your source is on the community list, and Kav checks the source itself whichever way it arrives.
 
 Kav checks your repository for a new release in its background check and when a rider taps Check now. A newer bundle
@@ -110,7 +110,7 @@ The badge is served from kavapp.link; you may also copy `add-to-kav.svg` into yo
 
 ## The community list
 
-[Community sources](/community) lists every source that passes Kav's automatic checks, by a script with no person at
+[Community sources](/en/community) lists every source that passes Kav's automatic checks, by a script with no person at
 Kav in the loop. To be on it, give your public GitHub repository the `kav-extension` topic, or submit it on that page.
 
 ## Developer terms {#developer-terms}
@@ -127,7 +127,7 @@ By publishing an extension for Kav you agree to these.
 - Kav can block an extension on its security list, remove a directory listing, and change or drop extension points at
   any time.
 
-What Kav itself takes on, and doesn't, is on [Third-party extensions](/third-party-extensions).
+What Kav itself takes on, and doesn't, is on [Third-party extensions](/en/third-party-extensions).
 
 ## The security block list
 

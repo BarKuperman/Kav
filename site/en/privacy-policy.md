@@ -37,7 +37,7 @@ text is kept, not who asked for it.
 When you open a bus's card, or follow it on a trip, the app asks the same server what kind of bus it is (what it runs on,
 its year, size and seats), by the bus's number plate, which came with the live buses. Nothing about you goes with it.
 
-If you set up [a server of your own](/docs/self-hosting), each choice you point at it (live buses, planning, the
+If you set up [a server of your own](/en/docs/self-hosting), each choice you point at it (live buses, planning, the
 timetable, share links) asks that one instead. Settings says what, if anything, still goes to Kav's server, and a Kav link
 made there is always read from there.
 
@@ -188,7 +188,7 @@ after the payment app says it's done, if its ticket screen is still in front. Ka
 
 An extension is someone else's code. Other people make and publish extensions; Kav doesn't make, review or approve
 them, and this policy doesn't cover them. What an extension does with what it can reach, and what it sends anywhere, is
-its publisher's business, not Kav's ([Third-party extensions](/third-party-extensions)). The exception is Kav's own
+its publisher's business, not Kav's ([Third-party extensions](/en/third-party-extensions)). The exception is Kav's own
 source, Kav extensions (github.com/ImNoammm/kav-extensions): Kav makes those extensions, and they send nothing anywhere.
 Kav adds that source the first time you open Settings › Extensions or add a source. No extension runs until you switch
 it on.
@@ -203,7 +203,7 @@ which repository is asked for, as with any web request. Kav doesn't check a bund
 updates. Kav reads its own source from GitHub the same way. In the same check, and when you tap Check now, Kav asks GitHub for its security
 block list, as it does for its own updates; nothing about you goes with it. With the list's switch off, Kav doesn't ask
 for it or apply it. Today the list is empty. While Add a source is open, Kav asks this website, at most once a day, for
-the [community list](/community) and its sources' pictures, to suggest a few sources there; nothing about you goes with
+the [community list](/en/community) and its sources' pictures, to suggest a few sources there; nothing about you goes with
 it, and this website keeps no access logs.
 
 **What an extension can reach.** Every extension comes in off. Its page lists, under Details, what its publisher
@@ -220,8 +220,8 @@ and Kav itself draws nothing over other apps.
 For each extension, Kav keeps a log on your phone, shown on its page: the lines the extension writes there itself, and
 its failures. An extension connects to the internet by itself, not through Kav, so its requests aren't in that log.
 
-The [add-source page](/add-source) on this website reads a shared link in your browser and sends it nowhere, and the
-[community list](/community) shows sources' pictures from this site, so neither asks GitHub anything.
+The [add-source page](/en/add-source) on this website reads a shared link in your browser and sends it nowhere, and the
+[community list](/en/community) shows sources' pictures from this site, so neither asks GitHub anything.
 
 ## On your phone
 

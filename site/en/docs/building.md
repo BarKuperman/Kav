@@ -52,7 +52,7 @@ it straight from the browser, because those are verified for Kav's own key.
 
 ::: info Kav's server answers official builds only
 The app signs its requests to Kav's server with a key that isn't in the repository. A build of your own works with
-[a server of your own](/docs/self-hosting).
+[a server of your own](/en/docs/self-hosting).
 :::
 
 ## The timetable
@@ -85,7 +85,7 @@ gh attestation verify kav-4.0.apk --repo ImNoammm/kav
 
 Kav's server is Python (`server/live.py`), OpenTripPlanner and a predictor, all in Docker. Building its images from
 source and releasing them are in the self-hosting guide, under
-[For developers](/docs/self-hosting#for-developers).
+[For developers](/en/docs/self-hosting#for-developers).
 
 ## Contributing
 

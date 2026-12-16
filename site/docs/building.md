@@ -51,7 +51,7 @@ Kav לא יפתחו אותה ישר מהדפדפן, כי הם מאומתים מ�
 
 ::: info השרת של Kav עונה רק לבניות רשמיות
 האפליקציה חותמת על הבקשות לשרת של Kav במפתח שלא נמצא במאגר. גרסה שבניתם בעצמכם תעבוד מול
-[שרת משלכם](/he/docs/self-hosting).
+[שרת משלכם](/docs/self-hosting).
 :::
 
 ## לבנות את לוח הזמנים {#the-timetable}
@@ -81,7 +81,7 @@ gh attestation verify kav-4.0.apk --repo ImNoammm/kav
 ## השרת {#the-server}
 
 השרת של Kav בנוי מPython (`server/live.py`), מOpenTripPlanner ומחיזוי זמני הגעה, והכול רץ בDocker. איך בונים
-את האימג'ים מהקוד ואיך מפרסמים אותם, כתוב במדריך ההרצה על השרת, בחלק [למפתחים](/he/docs/self-hosting#for-developers).
+את האימג'ים מהקוד ואיך מפרסמים אותם, כתוב במדריך ההרצה על השרת, בחלק [למפתחים](/docs/self-hosting#for-developers).
 
 ## להשתתף בפיתוח {#contributing}
 

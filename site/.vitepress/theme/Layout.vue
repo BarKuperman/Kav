@@ -9,9 +9,9 @@ watchEffect(() => {
 })
 // The same page in the other language, or the other language's home when this page has no twin.
 const languageLink = computed(() => {
-  const path = page.value.relativePath.replace(/^he\//, '').replace(/(?:index)?\.md$/, '')
-  if (lang.value === 'he') return '/' + path
-  return frontmatter.value.translated ? '/he/' + path : '/he/'
+  const path = page.value.relativePath.replace(/^en\//, '').replace(/(?:index)?\.md$/, '')
+  if (lang.value === 'he') return '/en/' + path
+  return frontmatter.value.translated ? '/' + path : '/'
 })
 // A page that reads its link (keepQuery, the add-source page) keeps it in the other language too.
 const route = useRoute()
