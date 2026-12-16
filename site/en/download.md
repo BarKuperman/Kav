@@ -21,7 +21,7 @@ For Android 8.0 or newer.
 
 **Obtainium:**
 
-<a href="obtainium://app/%7B%22id%22%3A%22uk.noammm.kav%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FImNoammm%2FKav%22%2C%22author%22%3A%22ImNoammm%22%2C%22name%22%3A%22Kav%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Ekav-%5B0-9.%5D%2B%5C%5C%5C%5C.apk%24%5C%22%7D%22%7D"><img alt="Get it on Obtainium" src="/img/badge_obtainium.png" style="height:48px;width:auto"></a>
+<a href="obtainium://app/%7B%22id%22%3A%22uk.noammm.kav%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FImNoammm%2FKav%22%2C%22author%22%3A%22ImNoammm%22%2C%22name%22%3A%22Kav%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Ekav-%5B0-9.%5D%2B%5C%5C%5C%5C.apk%24%5C%22%7D%22%7D"><img alt="Get it on Obtainium" src="/img/badge_obtainium.png" width="161" height="48"></a>
 
 ## Check it's the real one
 

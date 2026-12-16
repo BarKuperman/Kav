@@ -29,6 +29,8 @@
   --vp-c-text-2: #6e6e73;
   --vp-c-text-3: #86868b;
   --vp-c-divider: #e5e5ea;
+  /* A code block's language label in the darker grey, so it is readable on the block's grey. */
+  --vp-code-lang-color: var(--vp-c-text-2);
   --vp-c-gutter: #f2f2f7;
 
   --vp-button-brand-bg: var(--vp-c-brand-3);
