@@ -135,10 +135,10 @@
                 <data android:pathPrefix="/s/" />
             </intent-filter>
             <!-- An extension source shared as a link (PLAN.md 9.6): kav://add-source?github=owner/repo, and the same on
-                 kavapp.link. Each opens Kav's confirm sheet; nothing is added without the rider. The https one is not
-                 autoVerify yet: kavapp.link doesn't list Kav in an assetlinks.json, and before Android 12 one host failing
-                 verification un-verifies all of them, share.kavapp.link's trip links too. Until it does, Android asks
-                 which app opens it. -->
+                 kavapp.link (/add-source, and /en/add-source from the English pages). Each opens Kav's confirm sheet;
+                 nothing is added without the rider. The https one is not autoVerify yet: kavapp.link doesn't list Kav in
+                 an assetlinks.json, and before Android 12 one host failing verification un-verifies all of them,
+                 share.kavapp.link's trip links too. Until it does, Android asks which app opens it. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -150,6 +150,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="kavapp.link" android:path="/add-source" />
+                <data android:path="/en/add-source" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

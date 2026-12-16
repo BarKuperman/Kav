@@ -1,243 +1,230 @@
 ---
-title: Privacy policy
-description: What Kav sends, to whom, and what it keeps.
+title: מדיניות פרטיות
+description: מה Kav שולחת, למי ומה היא שומרת.
 editLink: false
 ---
 
-# Privacy policy
+# מדיניות פרטיות
 
-Kav has no ads, no account, no analytics and no crash reporting. Nothing in it reports on how you use it. This page
-lists every place the app talks to, and what each one gets. It applies to the Kav app from
-[GitHub](https://github.com/ImNoammm/kav/releases), its Kav payments app, Kav's server and this website.
+בKav אין פרסומות, חשבונות משתמשים, מעקב אחר השימוש או דיווחי קריסות. שום רכיב באפליקציה לא מדווח איך אתם משתמשים בה.
+כאן מפורט לאילו שירותים האפליקציה פונה ואיזה מידע כל אחד מהם מקבל. המדיניות חלה על אפליקציית Kav
+מ[GitHub](https://github.com/ImNoammm/kav/releases), על תשלומי Kav, על השרת של Kav ועל האתר הזה.
 
-## Kav's server
+## השרת של Kav {#kavs-server}
 
-When you pick Kav for live buses, planning or timetables, the app asks Kav's server for:
+אם בחרתם בKav בתור המקור לאוטובוסים בזמן אמת, לתכנון מסלולים או ללוח הזמנים, האפליקציה מבקשת מהשרת של Kav:
 
-- live buses on the lines, stops or rough area you're looking at;
-- live buses in the rough area around you, at most every 15 seconds while Kav is open and you're moving, if you turn
-  on Recognize the bus in a trip's settings, to see whether you're on one of them;
-- the next buses at the stop a home screen widget shows, about every half hour and when your saved stops change, also
-  while Kav is closed;
-- the next buses at the stop of an alert you set, during the alert's hours or around the last ride it is for, also
-  while Kav is closed;
-- the walk from where you are to an alert's stop, once, when you choose When to leave or Also when to leave for
-  that alert: your location and the stop are sent as for a trip you plan;
-- trips between the start and end you plan, and the time;
-- the English of a line alert your phone got in Hebrew;
-- the server's status.
+- מידע בזמן אמת על האוטובוסים בקווים, בתחנות או באזור הכללי שאתם בודקים;
+- מידע בזמן אמת על אוטובוסים בסביבה שלכם, לכל היותר פעם ב-15 שניות כשKav פתוחה ואתם בתנועה, אם הפעלתם את
+  "זיהוי האוטובוס" בהגדרות הנסיעה, כדי לבדוק אם אתם נוסעים באחד מהם;
+- את האוטובוסים הבאים בתחנה שווידג׳ט במסך הבית מציג, בערך פעם בחצי שעה וכשהתחנות השמורות משתנות, גם כשKav סגורה;
+- את האוטובוסים הבאים בתחנה של התראה שהגדרתם, בשעות של ההתראה או סביב הנסיעה האחרונה שהיא מתריעה עליה, גם כשKav סגורה;
+- את ההליכה מהמקום שבו אתם נמצאים אל התחנה של התראה, פעם אחת, כשאתם בוחרים "מתי לצאת" או "גם מתי לצאת" באותה
+  התראה: המיקום שלכם והתחנה נשלחים כמו במסלול שאתם מתכננים;
+- מסלולים בין נקודת המוצא ליעד לפי שעת הנסיעה שבחרתם;
+- את הנוסח באנגלית של התראת קו שהגיעה לטלפון בעברית;
+- את מצב השרת.
 
-Requests go through Cloudflare, so the server sees Cloudflare, not you: your IP address and your browser's name are
-taken out before a request reaches it, and it keeps no log of requests. It doesn't know who asked, and has no account to
-tie requests together. Cloudflare, like any network provider, handles the connection itself.
+הבקשות עוברות דרך Cloudflare, אז השרת רואה את Cloudflare ולא אתכם: כתובת הIP שלכם ושם הדפדפן שלכם מוסרים מהבקשה
+לפני שהיא מגיעה אליו, והוא לא שומר לוג של בקשות. הוא לא יודע מי שאל, ואין חשבון שיקשר בין בקשות. את החיבור עצמו
+מנהלת Cloudflare, כמו כל ספק רשת.
 
-The server keeps an alert's English once it has translated it, so the next phone gets it without waiting. The alert's
-text is kept, not who asked for it.
+אחרי שהשרת מתרגם התראה לאנגלית, הוא שומר את התרגום, כדי שהטלפון הבא יקבל אותו בלי לחכות. נשמר הנוסח של ההתראה, לא
+מי שביקש אותו.
 
-When you open a bus's card, or follow it on a trip, the app asks the same server what kind of bus it is (what it runs on,
-its year, size and seats), by the bus's number plate, which came with the live buses. Nothing about you goes with it.
+כשפותחים כרטיס של אוטובוס או עוקבים אחריו בנסיעה, האפליקציה מבקשת מאותו שרת פרטים על האוטובוס (סוג ההנעה, שנת הייצור,
+הגודל ומספר המושבים), לפי מספר הרישוי שהתקבל עם נתוני האוטובוסים בזמן אמת. שום דבר עליכם לא נשלח עם הבקשה.
 
-If you set up [a server of your own](/docs/self-hosting), each choice you point at it (live buses, planning, the
-timetable, share links) asks that one instead. Settings says what, if anything, still goes to Kav's server, and a Kav link
-made there is always read from there.
+אם הקמתם [שרת משלכם](/docs/self-hosting), אפשר לחבר אליו כל דבר בנפרד: אוטובוסים בזמן אמת, תכנון מסלולים, לוח
+הזמנים וקישורי שיתוף. מה שחיברתם אליו פונה אליו במקום לשרת של Kav. בהגדרות כתוב מה עדיין הולך לשרת של Kav, אם
+בכלל. קישור של Kav שנוצר בשרת של Kav תמיד נפתח משם.
 
-Tel Aviv-Yafo Municipality publishes the Na'im weekend lines, and Ramat Gan Municipality and HopOn publish Sababus's timetable and live reports. Kav's server fetches the feeds directly. It sends neither your location nor your searches to those providers.
+עיריית תל אביב מספקת את נתוני נעים בסופ״ש. עיריית רמת גן וHopOn מספקות את לוח הזמנים ואת הדיווחים בזמן אמת של סבבוס. השרת של Kav מוריד את הנתונים ישירות בלי לשלוח לספקים את המיקום או את החיפושים שלכם.
 
-## Shared trips
+## נסיעות ששיתפתם {#shared-trips}
 
-Kav makes a trip's link only when you tap Share on it. A Kav link stores the trip you picked and the look you chose for
-its page (and the picture chats show with the link) on Kav's server, behind a random seven-character code. Nothing about
-you is stored with it. Links last 7 days unless you choose 3 or 30, and expired trips are deleted.
+Kav יוצרת קישור לנסיעה רק כשאתם לוחצים בה על "שיתוף". בשרת של Kav נשמרים הנסיעה שבחרתם, העיצוב שבחרתם לדף שלה
+והתמונה שמופיעה עם הקישור בצ'אטים. לקישור מוקצה קוד אקראי בן שבעה תווים שדרכו אפשר לפתוח את הדף. שום דבר עליכם לא נשמר
+עם הנסיעה. הקישור תקף לשבעה ימים, אלא אם בחרתם בשלושה או בשלושים ימים. נסיעות שפג התוקף שלהן נמחקות.
 
-Someone opening the link sees a page that loads the map library Leaflet from unpkg and map pictures from Esri; both
-receive their IP address, and Esri sees the map area.
+מי שפותח את הקישור רואה דף שטוען את ספריית המפות Leaflet מunpkg ותמונות מפה מEsri. שניהם מקבלים את כתובת הIP
+שלו, וEsri רואה גם את אזור המפה.
 
-## Services you choose
+## שירותים שאתם בוחרים {#services-you-choose}
 
-Some features ask a service directly. They receive what's needed for the request, and your IP address, like any website
-you visit:
+חלק מהאפשרויות פונות ישירות לשירות אחר. השירות מקבל את מה שצריך בשביל הבקשה, ואת כתובת הIP שלכם, כמו כל אתר
+שנכנסים אליו:
 
-- **Line alerts**, only once you turn them on in Settings, from the source you pick: Kav's server (or your own)
-  sends Israel's whole list, and your lines are found in it on your phone, so it learns nothing of your trip. Google Maps is asked about each ride of a trip you open, at most every five minutes: it
-  gets the stop you board at and the stop you leave at, without a key or an account. For these requests only, Kav keeps
-  the cookies Google sets (as a browser would), on your phone, for a week at most: then it throws them away and
-  Google sets new ones.
-- **How busy**, from the source you pick in Settings (new installs start on Kav's; an install from before Kav 5
-  keeps the choice it had). Kav's: whichever source your live buses come from, Kav's server (or your own, when your live
-  buses come from it) is asked how busy the lines you look at usually are, so it learns which lines; the levels come from
-  the Ministry of Transport's count of Rav-Kav taps, and nothing goes to Google. Google's: Google Maps is asked about the
-  stop you board at while a trip, navigation or a line's page is open, at most every ten minutes, with the same cookies.
-  The first time for a stop, it's also asked for directions from that stop to one further along the line, which is how
-  Kav finds Google's own id for it.
-- **Searching for a place**: Google or OpenStreetMap's Photon search, whichever you choose in Settings,
-  without a key, an account or cookies. It gets what you typed and the area around you: with private search
-  (on by default) only the center of your town, or a place you pick. If your search provider doesn't find a house number,
-  Kav looks it up on GovMap, the Survey of Israel's map. If Exact house numbers is on, Kav also asks GovMap to check the
-  address. In both cases GovMap gets only what you typed.
-- **Photos of stops and places, and Street View**: Google, for the stop or place being shown (a place's name and where it
-  is), unless photos are off in Settings. Each photo is kept on your phone once it's fetched.
-- **Train times and platforms**: Israel Railways, with the two stations and the day, when you open that card or trip.
-- **Satellite map**: Esri, for the area on screen. Its names come from Kav's own map, on your phone or read from GitHub
-  (below).
-- **GovMap streets and aerial maps**: the Survey of Israel, for the area on screen. These maps load online,
-  and are not saved as offline maps.
-- **OpenFreeMap maps** (Liberty, Bright, Dark and Fiord): OpenFreeMap, for the area on screen, until you download them in
-  Settings; after that they're drawn from your phone and nothing is asked. OpenFreeMap's own policy says its access logs
-  keep no IP addresses.
-- **Reporting a driver, bus, inspector or train**: the Ministry of Transport's own form, which you check and send
-  yourself. Your details stay on the phone until then.
+- **התראות קווים**, רק אחרי שהפעלתם אותן בהגדרות, מהמקור שבחרתם: השרת של Kav (או השרת שלכם) שולח את כל ההתראות
+  בארץ, והטלפון מוצא ביניהן את הקווים שלכם, אז השרת לא יודע כלום על הנסיעה שלכם. את Google Maps שואלים על כל קטע
+  נסיעה במסלול שפתחתם, לכל היותר פעם בחמש דקות: Google מקבלת את התחנה שבה עולים ואת התחנה שבה יורדים, בלי מפתח ובלי
+  חשבון. רק בבקשות האלה Kav שומרת בטלפון את העוגיות (cookies) שGoogle שולחת, כמו שדפדפן עושה, לשבוע לכל היותר:
+  אחרי שבוע היא מוחקת אותן, וGoogle שולחת חדשות.
+- **עומס**, מהמקור שבחרתם בהגדרות. בהתקנה חדשה Kav היא מקור המידע על עומס כברירת מחדל. בהתקנה מלפני גרסה 5 נשמרת
+  הבחירה הקודמת. אם בחרתם בKav, האפליקציה שואלת את השרת של Kav מה העומס הרגיל בקווים שאתם בודקים. אם נתוני
+  האוטובוסים בזמן אמת מגיעים משרת משלכם, הבקשה נשלחת אליו. השרת שמקבל את הבקשה יודע אילו קווים בדקתם.
+  רמות העומס מגיעות מספירת תיקופי הרב-קו של משרד התחבורה, ושום דבר לא נשלח לGoogle. אם בחרתם בGoogle, כל עוד
+  נסיעה, ניווט או דף של קו פתוחים, Kav שואלת את Google Maps על התחנה שבה אתם עולים, לכל היותר פעם בעשר דקות,
+  עם אותן עוגיות. בפעם הראשונה לכל תחנה, Kav מבקשת גם הוראות הגעה מהתחנה הזאת לתחנה בהמשך הקו. כך היא מוצאת את
+  המזהה של התחנה בGoogle.
+- **חיפוש מקום**: Google או Photon, החיפוש של OpenStreetMap, לפי מה שבחרתם בהגדרות, בלי מפתח, בלי חשבון ובלי
+  עוגיות. שירות החיפוש מקבל את מה שהקלדתם ואת האזור שסביבכם. כשהחיפוש הפרטי מופעל (ברירת המחדל), המיקום שנשלח
+  הוא רק מרכז היישוב שלכם או מקום שבחרתם. אם שירות החיפוש שבחרתם לא מוצא מספר בית, Kav מחפשת אותו בGovMap,
+  המפה של המרכז למיפוי ישראל. כשהאפשרות "מספרי בתים מדויקים" מופעלת, Kav פונה גם לGovMap כדי לבדוק את הכתובת.
+  בשני המקרים היא שולחת לשם רק את הטקסט שהקלדתם.
+- **תמונות של תחנות ומקומות, וStreet View**: Google מקבלת את התחנה או המקום שמוצגים (השם של המקום ואיפה הוא), אלא אם
+  כיביתם תמונות בהגדרות. כל תמונה נשמרת בטלפון אחרי שהיא נטענת.
+- **זמני רכבות ורציפים**: כשפותחים את הכרטיס של הרכבת או נסיעה ברכבת, רכבת ישראל מקבלת את שתי התחנות ואת התאריך.
+- **מפת לוויין**: Esri מקבלת את האזור שעל המסך. השמות שעל המפה מגיעים מהמפה של Kav, מהטלפון או מGitHub (בהמשך).
+- **מפת הרחובות ותצלומי האוויר של GovMap**: המרכז למיפוי ישראל מקבל את האזור שעל המסך. המפות האלה נטענות מהאינטרנט
+  ולא נשמרות לשימוש ללא חיבור.
+- **מפות OpenFreeMap** (Liberty, Bright, Dark וFiord): OpenFreeMap מקבלת את האזור שעל המסך, עד שמורידים את המפות
+  בהגדרות. אחרי ההורדה המפות מוצגות מהטלפון בלי לשלוח בקשות נוספות עבורן. לפי מדיניות השירות, כתובות IP אינן נשמרות
+  ביומני הגישה שלו.
+- **דיווח על נהג, אוטובוס, פקח או רכבת**: הטופס של משרד התחבורה עצמו, שאתם בודקים ושולחים בעצמכם. עד אז הפרטים
+  שלכם נשארים בטלפון.
 
-With a proxy of your own set in Settings (HTTP or SOCKS5), all of these, and Kav's server, see the proxy's address
-instead of yours, and the proxy sees which services Kav connects to. Its address and login stay on your phone.
+אם הוספתם בהגדרות פרוקסי משלכם (HTTP או SOCKS5), כל השירותים האלה, וגם השרת של Kav, רואים את הכתובת של הפרוקסי ולא
+את שלכם, והפרוקסי רואה לאילו שירותים Kav מתחברת. הכתובת שלו ופרטי ההתחברות אליו נשארים בטלפון.
 
-## GitHub
+## GitHub {#github}
 
-Kav downloads its offline map if you keep it on your phone (in setup or Settings), the OpenFreeMap maps if you ask for them, the timetable and its own updates from GitHub,
-and checks GitHub for a new version each time it opens, unless both "New version alerts" and "Automatic updates" are off in Settings; daily timetable updates can be turned off there too. Once a day it also reads the
-signed search recipe Vela Maps publishes on GitHub. GitHub sees your IP address for these downloads, not where you look.
-Until the offline map is on your phone, or if you don't keep it there, Kav's map is read from GitHub a piece at a time as
-you look at it, so GitHub sees roughly the area you view. The preview in Settings uses the same map for
-one spot in Tel Aviv.
+Kav מורידה מGitHub את המפה לשימוש ללא חיבור אם בחרתם לשמור אותה בטלפון (בהגדרה הראשונית או בהגדרות),
+את מפות OpenFreeMap אם ביקשתם אותן, את לוח הזמנים ואת העדכונים שלה. בכל פתיחה היא גם בודקת בGitHub אם יצאה גרסה
+חדשה, אלא אם כיביתם בהגדרות גם את ההתראות ("גרסאות חדשות") וגם את העדכונים האוטומטיים. שם אפשר לכבות
+גם את העדכון היומי של לוח הזמנים. פעם ביום היא קוראת גם את הוראות החיפוש החתומות שVela Maps מפרסמת בGitHub.
+בהורדות האלה GitHub רואה את כתובת הIP שלכם, אבל לא איפה אתם מסתכלים במפה. כל עוד המפה לשימוש ללא חיבור לא נשמרה בטלפון,
+או אם בחרתם שלא לשמור אותה, Kav טוענת אותה מGitHub בחלקים בזמן הצפייה. כך GitHub רואה בערך את האזור שאתם צופים בו.
+התצוגה המקדימה בהגדרות מציגה את אותה מפה, בנקודה אחת בתל אביב.
 
-Report a bug and Ask for a feature in Settings open GitHub's forms blank. For a bug, Kav first shows what it can add
-(its version, Android's, your phone's model and Kav's setup) and adds them only if you choose to.
+"דיווח על באג" ו"בקשה לפיצ'ר" בהגדרות פותחים את הטפסים של GitHub ריקים. בדיווח על באג, Kav מראה קודם מה היא יכולה
+להוסיף (הגרסה שלה, גרסת Android, דגם הטלפון וההגדרות של Kav), ומוסיפה אותם רק אם תבחרו בכך.
 
-## Rav-Pass and egg {#rav-pass}
+## רב-פס וegg {#rav-pass}
 
-You can't pay inside Kav. Choose Rav-Pass or egg under Payment app on the Paying page in Settings. Paying is off on a
-new install. On Android 11 or newer, turning on Pay with Rav-Pass or Pay with egg asks you to install Kav payments
-and turn it on in Android's accessibility settings. Kav payments uses that service to read tickets and draw the small
-button back to Kav. Kav itself has no accessibility service and draws nothing over other apps. On Android 8
-through 10, the Pay buttons open your payment app without Kav payments, the reader or the button back.
+אי אפשר לשלם בתוך Kav. בחרו ברב-פס או בegg תחת "אפליקציית התשלום" בדף "תשלום" בהגדרות. בהתקנה חדשה התשלום כבוי.
+בAndroid 11 ומעלה, כשתפעילו את "תשלום עם רב-פס" או "תשלום עם egg", Kav תבקש מכם להתקין את תשלומי Kav ולהפעיל אותה
+בהגדרות הנגישות של Android.
+תשלומי Kav משתמשת בשירות הנגישות כדי לקרוא כרטיסים ולהציג את הכפתור הקטן שמחזיר לKav. לKav עצמה אין שירות נגישות
+והיא לא מציגה דבר מעל אפליקציות אחרות. בגרסאות Android 8 עד 10 כפתורי התשלום פותחים את אפליקציית התשלום
+בלי תשלומי Kav, בלי הקורא ובלי כפתור החזרה.
 
-Kav from GitHub carries the Kav payments installer and checks its SHA-256 against the value packed with it before
-handing it to Android's installer. Android may first ask you to allow Kav to install unknown apps. Kav uses that
-permission for Kav payments and its own updates. If a Kav update needs a newer Kav payments, paying setup offers the
-packed update. Android may still ask you to confirm.
+Kav מGitHub כוללת את קובץ ההתקנה של תשלומי Kav. לפני העברת הקובץ למתקין של Android, היא משווה את ערך SHA-256 שלו
+לערך שצורף לאפליקציה. Android עשויה לבקש קודם לאפשר לKav התקנת אפליקציות ממקורות לא מוכרים. Kav משתמשת בהרשאה הזאת
+כדי להתקין את תשלומי Kav ואת העדכונים של עצמה. אם עדכון של Kav דורש גרסה חדשה יותר של תשלומי Kav, הגדרת התשלום
+מציעה את העדכון שכלול באפליקציה. Android עדיין עשויה לבקש אישור.
 
-If you had paying on before updating, on Android 11 or newer Kav opens the setup popup once when it finds Kav payments
-is missing or needs an update. Paying works again once the chosen payment app is installed, Kav payments is ready
-and its reader is on. Kav can then show a quiet notification while a ticket is live.
+אם התשלום היה מופעל לפני העדכון, בAndroid 11 ומעלה Kav פותחת פעם אחת את חלון ההגדרה כשהיא מגלה שתשלומי Kav חסרה
+או זקוקה לעדכון. התשלום חוזר לפעול כשאפליקציית התשלום שבחרתם מותקנת, תשלומי Kav מוכנה והקורא שלה מופעל. כל עוד יש
+כרטיס בתוקף, Kav יכולה להציג עליו התראה שקטה.
 
-Turning off paying removes the Pay buttons, the button back and the ticket notification, stops the reader, and deletes
-the tickets and ride history Kav kept. Kav payments stays installed. You can open its App info from Remove Kav payments
-on the Paying page and uninstall it there. Uninstalling Kav also leaves Kav payments installed, but its reader turns
-itself off.
+כשמכבים את התשלום, כפתורי התשלום, כפתור החזרה וההתראה על הכרטיס נעלמים. הקורא מפסיק לפעול, והכרטיסים והיסטוריית הנסיעות
+שKav שמרה נמחקים. תשלומי Kav נשארת מותקנת. דרך "הסרת תשלומי Kav" בדף "תשלום" אפשר לפתוח את פרטי האפליקציה ולהסיר
+אותה משם. גם כשמסירים את Kav, תשלומי Kav נשארת מותקנת, אבל הקורא שלה מכבה את עצמו.
 
-The Pay buttons, on the home screen and on rides where you can pay, open the chosen payment app so you can pay there.
-Kav tells it only which screen to open (bus, train or light rail), shares nothing about you or your trip with it, and
-asks no server for it. Settings opens places in your payment account (your profile, payment cards, discount profile
-and others) the same way.
+כפתורי התשלום, במסך הבית ובנסיעות שאפשר לשלם עליהן, פותחים את אפליקציית התשלום שבחרתם כדי שתשלמו בה. Kav אומרת לה רק איזה מסך
+לפתוח (אוטובוס, רכבת או רכבת קלה), לא מעבירה לה שום דבר עליכם או על הנסיעה ולא פונה בשביל זה לשום שרת. מתוך ההגדרות
+אפשר לפתוח באותה דרך מסכים בחשבון שלכם באפליקציית התשלום, למשל האזור האישי, כרטיסי התשלום ופרופיל ההנחה.
 
-To set paying up, Kav checks on your phone whether the chosen payment app is installed. If it isn't, Kav's setup popup
-offers its page in the Play Store, else in Aurora Store. If neither is available, it offers Rav-Pass's APKMirror page or
-egg's Play Store page in your browser. That store or website sees your IP address, as any would.
+כדי להגדיר את התשלום, Kav בודקת בטלפון אם אפליקציית התשלום שבחרתם מותקנת. אם לא, חלון ההגדרה מציע את העמוד שלה
+בPlay Store, ואם החנות הזאת לא זמינה, בAurora Store. אם שתיהן לא זמינות, הוא מציע לפתוח בדפדפן את העמוד של רב-פס
+בAPKMirror או את העמוד של egg בPlay Store. החנות או האתר מקבלים את כתובת הIP שלכם, כמו בכל חיבור כזה.
 
-Kav payments draws the button back to Kav over the chosen payment app when Kav opens a Pay or Settings link there.
-For this button the reader checks only where the scanner, codes and top bar buttons are. The button takes only touches
-on itself, and you can drag it out of the way.
+תשלומי Kav מציגה את כפתור החזרה לKav מעל אפליקציית התשלום שבחרתם כשKav פותחת בה קישור לתשלום או קישור מההגדרות.
+כדי למקם את הכפתור, הקורא בודק רק היכן נמצאים הסורק, הקודים והכפתורים שבסרגל העליון. הכפתור מגיב רק למגע בו,
+ואפשר לגרור אותו הצידה.
 
-### Tickets from Rav-Pass and egg {#tickets-from-rav-pass}
+### כרטיסים מרב-פס ומegg {#tickets-from-rav-pass}
 
-Android sends Kav payments events from Rav-Pass and egg. The reader uses only events from the payment app you chose in
-Kav and checks that the app is signed by its own maker. On a recognized ticket screen (the one that says your ride is
-paid or the ticket for inspection), it reads whichever details are available: the line, the stations, the time, the
-ticket number, the passengers' names and the ticket's code. To read the code, it takes a picture of the payment app's window
-on Android 14 or newer, or of the display on Android 11 through 13. It decodes only the code areas and lets the picture
-go at once.
+Android שולחת לתשלומי Kav אירועים מרב-פס ומegg. הקורא משתמש רק באירועים מאפליקציית התשלום שבחרתם בKav ובודק
+שהיא חתומה בידי מי שפיתח אותה. כשהוא מזהה מסך כרטיס (אישור התשלום או הכרטיס לביקורת), הוא קורא ממנו את הפרטים שזמינים:
+הקו, התחנות, השעה, מספר הכרטיס, שמות הנוסעים וקוד הכרטיס. כדי לקרוא את הקוד, הוא מצלם רק את החלון של אפליקציית התשלום
+בAndroid 14 ומעלה, או את המסך כולו בגרסאות Android 11 עד 13. הוא מפענח רק את האזורים שבהם מופיעים קודים ולא שומר את
+התמונה לאחר מכן.
 
-Besides the ticket screens, it reads only these few lines:
+חוץ ממסכי הכרטיס, הוא קורא רק את השורות האלה:
 
-- the bar that says you have no active ticket, so Kav ends the tickets it kept for that kind of ride;
-- the fare's distance and the quoted price on the screen where you approve a bus ride, kept with the ticket you then
-  buy and in the ride history;
-- the name of your discount profile on the payment app's Profile tab, only within two minutes of tapping Get it from
-  Rav-Pass or Get it from egg under Fare profile. If it matches a fare profile Kav knows, Kav sets that profile.
-  A backup you save can include the chosen fare profile.
+- ההודעה שאין לכם כרטיס פעיל, שבעקבותיה Kav מסירה מרשימת הכרטיסים בתוקף את הכרטיסים ששמרה לנסיעות מהסוג הזה.
+- המרחק שלפיו מחושב התעריף והמחיר שמוצג במסך אישור הנסיעה באוטובוס. שניהם נשמרים עם הכרטיס שקונים לאחר מכן
+  ובהיסטוריית הנסיעות.
+- שם פרופיל ההנחה שלכם בלשונית האזור האישי של אפליקציית התשלום, רק בשתי הדקות שאחרי שמקישים על "קבלה מרב-פס" או
+  "קבלה מegg" תחת "פרופיל הנחה". אם השם תואם לפרופיל שKav מכירה, Kav בוחרת בו. גיבוי שתשמרו יכול לכלול את פרופיל ההנחה שנבחר.
 
-On other screens of the chosen payment app the reader looks at the layout to recognize the screen and place the button
-back to Kav. It reads no screens in other apps. Before taking a picture or bringing you back, it checks that the payment
-app's window is in front.
+במסכים אחרים באפליקציית התשלום שבחרתם, הקורא מסתכל על מבנה המסך כדי לזהות אותו ולמקם את כפתור החזרה לKav. הוא לא קורא
+מסכים של אפליקציות אחרות. לפני שהוא מצלם או מחזיר אתכם לKav, הוא בודק שהחלון של אפליקציית התשלום נמצא בחזית.
 
-It taps only the payment app's ticket drawer, once after a purchase it sees and once after you tap Open in Rav-Pass or
-Open in egg on a ticket in Kav. For several passengers it also moves through the ticket cards to read their codes,
-then back toward the first. After Kav opens one of the payment app's pages over its Profile tab (Discount profile,
-Passengers, Coupons, Support, Payment cards), the reader brings you to Kav when it sees the Profile tab again. It never
-buys, confirms or types. The service doesn't request gestures or key events.
+הקורא מקיש רק על מגירת הכרטיסים של אפליקציית התשלום, פעם אחת אחרי קנייה שזיהה ופעם אחת אחרי שמקישים על "פתיחה ברב-פס"
+או "פתיחה בegg" בכרטיס בKav. כשיש כמה נוסעים, הוא גם עובר בין הכרטיסים כדי לקרוא את הקודים שלהם, ואז חוזר לכיוון הראשון.
+אחרי שKav פותחת מעל לשונית האזור האישי אחד מהמסכים של אפליקציית התשלום (פרופיל הנחה, נוסעים, קופונים, תמיכה או כרטיסי תשלום),
+הקורא מחזיר אתכם לKav כשהוא מזהה שוב את לשונית האזור האישי. הוא לא קונה, לא מאשר ולא מקליד. שירות הנגישות לא מבקש לבצע
+מחוות או לקבל אירועי מקשים.
 
-Kav payments passes what it reads to Kav on the phone through an Android content provider. It also asks Kav for the
-chosen payment app and the settings and state it needs for reading and drawing the button. Kav checks the caller's
-package name, signing certificate and a permission reserved for apps signed with the same key. Kav payments checks
-the provider's package name and signing certificate before it calls it.
+תשלומי Kav מעבירה את מה שקראה לKav בתוך הטלפון, דרך ספק תוכן של Android. היא גם מבקשת מKav את שם אפליקציית התשלום
+שבחרתם ואת ההגדרות ונתוני המצב הדרושים לקריאת הכרטיסים ולהצגת הכפתור. Kav בודקת את שם החבילה ואת תעודת החתימה של
+האפליקציה שפונה אליה, וגם אם יש לה הרשאה שמוגבלת לאפליקציות שנחתמו באותו מפתח. תשלומי Kav בודקת את שם החבילה ואת
+תעודת החתימה של ספק התוכן לפני שהיא פונה אליו.
 
-Kav keeps tickets and ride history on your phone and leaves both out of backups. The built-in reader and ride history
-stay offline. Kav keeps a bus ticket for 6 hours, a light rail ticket for 3 and a train entrance for 4, from the time
-shown or the time it was read. Reading a train exit ends its entrance ticket, and Kav keeps the exit for an hour
-after reading it. A ticket can also end when the payment app shows there is no active ticket of that kind or when you
-turn off paying. After a ticket ends, its ride stays on your phone, in the ride history on the Paying page and in Home's
-monthly summary. Kav keeps the line, stations, time, passenger count, fare distance and quoted price there, without the
-ticket code, number or passenger names. You can delete the ride history with Clear history or by turning off paying.
-Turning the reader off in Android's accessibility settings stops new readings. The tickets already read still expire
-and the ride history stays. An extension you switch on can reach the tickets and history Kav keeps
-([Extensions](#extensions)).
+Kav שומרת את הכרטיסים והיסטוריית הנסיעות בטלפון, בלי לכלול אותם בגיבויים. קורא הכרטיסים המובנה והיסטוריית הנסיעות
+פועלים רק בטלפון, בלי לפנות לאינטרנט. Kav שומרת כרטיס אוטובוס ל-6 שעות, כרטיס רכבת קלה ל-3 שעות וכרטיס כניסה לרכבת
+ל-4 שעות, לפי השעה שמופיעה בכרטיס או שעת הקריאה. כשנקרא כרטיס יציאה מהרכבת, כרטיס הכניסה מפסיק להופיע בKav ככרטיס
+בתוקף, וKav שומרת את כרטיס היציאה לשעה מרגע הקריאה. כרטיס יכול לרדת מרשימת הכרטיסים בתוקף גם כשאפליקציית התשלום
+מראה שאין כרטיס פעיל מהסוג הזה או כשמכבים את התשלום. אחרי שכרטיס כבר לא בתוקף בKav, הנסיעה נשארת בטלפון, בהיסטוריית
+הנסיעות בדף "תשלום" ובסיכום החודשי במסך הבית. Kav שומרת שם את הקו, התחנות, השעה, מספר הנוסעים, המרחק שלפיו חושב
+התעריף והמחיר שהוצג, בלי הקוד של הכרטיס, המספר שלו או שמות הנוסעים. אפשר למחוק את ההיסטוריה דרך "מחיקת ההיסטוריה"
+או בכיבוי התשלום. כשמכבים את הקורא בהגדרות הנגישות של Android, הוא מפסיק לקרוא כרטיסים. תוקפם של כרטיסים שכבר נקראו
+יפוג כרגיל, והיסטוריית הנסיעות נשארת בטלפון. תוסף שתפעילו יכול לגשת לכרטיסים ולהיסטוריה שKav שומרת ([תוספים](#extensions)).
 
-After a bus ticket bought from Kav's Pay button, Kav comes back by itself once the code is read, or a few seconds
-after the payment app says it's done, if its ticket screen is still in front. Kav opens on the ticket.
+אחרי שקונים כרטיס לאוטובוס דרך כפתור התשלום של Kav, היא חוזרת מעצמה כשהקוד נקרא, או כמה שניות אחרי שאפליקציית התשלום מודיעה
+שהתשלום הסתיים, אם מסך הכרטיס שלה עדיין בחזית. כשהיא חוזרת, Kav מציגה את הכרטיס.
 
-## Extensions
+## תוספים {#extensions}
 
-An extension is someone else's code. Other people make and publish extensions; Kav doesn't make, review or approve
-them, and this policy doesn't cover them. What an extension does with what it can reach, and what it sends anywhere, is
-its publisher's business, not Kav's ([Third-party extensions](/third-party-extensions)). The exception is Kav's own
-source, Kav extensions (github.com/ImNoammm/kav-extensions): Kav makes those extensions, and they send nothing anywhere.
-Kav adds that source the first time you open Settings › Extensions or add a source. No extension runs until you switch
-it on.
+תוסף הוא קוד של מישהו אחר. אנשים אחרים יוצרים ומפרסמים תוספים. Kav לא יוצרת אותם, לא בוחנת אותם ולא מאשרת אותם,
+והמדיניות הזו לא חלה עליהם. מי שמפרסם את התוסף אחראי למה שהתוסף עושה במידע שיש לו גישה אליו ולמידע שהוא שולח.
+האחריות לכך אינה של Kav ([תוספים של צד שלישי](/third-party-extensions)). יוצא הדופן הוא המקור של Kav עצמה, "התוספים של Kav"
+(github.com/ImNoammm/kav-extensions): את התוספים האלה Kav יוצרת, והם לא שולחים שום דבר לשום מקום. Kav מוסיפה את המקור
+הזה בפעם הראשונה שאתם פותחים את הגדרות › תוספים או מוסיפים מקור. אף תוסף לא רץ עד שאתם מפעילים אותו.
 
-**What Kav asks for them.** For a source on GitHub, when you add it, and each time Kav's background check runs or you
-tap Check now, Kav asks GitHub's API for the repository's latest release. For public repositories, it does this without
-signing in. For a private repository, it sends the access token you provided to GitHub. It's a conditional
-request, so GitHub sends the release again only when it has changed. When there's a newer bundle, Kav downloads it from
-GitHub. For a source whose bundle has no picture of its own, Kav also asks GitHub for the picture of the repository's
-owner. Nothing else about you, and nothing about your trips, goes with these requests. GitHub sees your IP address and
-which repository is asked for, as with any web request. Kav doesn't check a bundle file you added from your phone for
-updates. Kav reads its own source from GitHub the same way. In the same check, and when you tap Check now, Kav asks GitHub for its security
-block list, as it does for its own updates; nothing about you goes with it. With the list's switch off, Kav doesn't ask
-for it or apply it. Today the list is empty. While Add a source is open, Kav asks this website, at most once a day, for
-the [community list](/community) and its sources' pictures, to suggest a few sources there; nothing about you goes with
-it, and this website keeps no access logs.
+**מה Kav מבקשת בשבילם.** כשמוסיפים מקור שמתארח בGitHub, בכל בדיקת רקע של Kav ובכל הקשה על "בדיקה עכשיו", Kav פונה
+לממשק של GitHub כדי לקבל את פרטי הגרסה האחרונה של המאגר. למאגר ציבורי היא פונה בלי להתחבר לחשבון. למאגר פרטי היא שולחת
+לGitHub את אסימון הגישה שסיפקתם. זו בקשה מותנית, כך שGitHub שולח את פרטי הגרסה שוב רק אם הם השתנו. כשיש חבילה חדשה
+יותר, Kav מורידה אותה מGitHub. אם לחבילה של המקור אין תמונה משלה, Kav מבקשת מGitHub גם את התמונה של בעל המאגר.
+שום דבר אחר עליכם, ושום דבר על הנסיעות שלכם, לא נשלח עם הבקשות האלה. GitHub רואה את כתובת הIP שלכם ואיזה מאגר ביקשו,
+כמו בכל בקשה באינטרנט. Kav לא בודקת עדכונים לקובץ חבילה שהוספתם מהטלפון. את המקור שלה Kav קוראת מGitHub באותה דרך.
+באותה בדיקה וגם כשלוחצים על "בדיקה עכשיו", Kav מבקשת מGitHub את רשימת החסימה שלה לצורכי אבטחה, כמו שהיא עושה בשביל
+העדכונים שלה. שום דבר עליכם לא נשלח עם הבקשה. כשהמתג של הרשימה כבוי, Kav לא מבקשת אותה ולא חוסמת לפיה. כרגע הרשימה
+ריקה. כשהמסך "הוספת מקור" פתוח, Kav מבקשת מהאתר הזה, לכל היותר פעם ביום, את [רשימת המקורות מהקהילה](/community)
+ואת התמונות של המקורות שבה, כדי להציע שם כמה מקורות. שום דבר עליכם לא נשלח עם הבקשה, והאתר הזה לא שומר לוגי גישה.
 
-**What an extension can reach.** Every extension comes in off. Its page lists, under Details, what its publisher
-declares it does. Once you switch one on, it runs at once, inside Kav, with full access, whatever its page says:
-anything Kav can do, it can do. That includes your location, the camera, notifications and the internet, everything Kav
-keeps on your phone (your places, favorites, recent trips and settings, and tickets and ride history from
-Rav-Pass or egg). It can send any of this to any server, and that server gets your IP
-address too. Kav can't limit or see what an extension does.
+**לאילו דברים יש לתוסף גישה.** כל תוסף מגיע כבוי. בדף התוסף, תחת "פרטים", מופיע תיאור הפעולות של התוסף לפי הצהרת
+המפרסם. מהרגע שהפעלתם תוסף, הוא רץ מיד בתוך Kav, עם גישה מלאה, לא משנה מה כתוב בעמוד שלו: כל מה שKav יכולה לעשות,
+גם הוא יכול. זה כולל את המיקום שלכם, המצלמה, ההתראות והאינטרנט, ואת כל מה שKav שומרת בטלפון שלכם (המקומות, המועדפים,
+הנסיעות האחרונות וההגדרות, וגם כרטיסים והיסטוריית נסיעות מרב-פס או מegg). הוא יכול לשלוח כל דבר מזה לכל שרת, והשרת
+הזה מקבל גם את כתובת הIP שלכם. Kav לא יכולה להגביל את פעולות התוסף או לראות מה הוא עושה.
 
-An extension can also draw over other apps, or open Kav over them, but only after you turn on Display over other apps
-for Kav in Android's settings. Kav declares that permission for extensions alone: it comes off, Kav never asks for it,
-and Kav itself draws nothing over other apps.
+תוסף יכול גם להציג מעל אפליקציות אחרות, או לפתוח את Kav מעליהן, אבל רק אחרי שתפעילו לKav את ההרשאה להצגה מעל
+אפליקציות אחרות בהגדרות של Android. Kav מצהירה על ההרשאה הזאת רק בשביל תוספים: היא מגיעה כבויה, Kav אף פעם לא מבקשת
+אותה, וKav עצמה לא מציגה דבר מעל אפליקציות אחרות.
 
-For each extension, Kav keeps a log on your phone, shown on its page: the lines the extension writes there itself, and
-its failures. An extension connects to the internet by itself, not through Kav, so its requests aren't in that log.
+לכל תוסף Kav שומרת בטלפון יומן, ואפשר לראות אותו בעמוד של התוסף: השורות שהתוסף עצמו כותב בו, והכשלים שלו. תוסף מתחבר
+לאינטרנט בעצמו, לא דרך Kav, ולכן הבקשות שלו לא מופיעות ביומן.
 
-The [add-source page](/add-source) on this website reads a shared link in your browser and sends it nowhere, and the
-[community list](/community) shows sources' pictures from this site, so neither asks GitHub anything.
+[הדף להוספת מקור](/add-source) באתר הזה קורא בדפדפן שלכם את הקישור ששיתפו איתכם, ולא שולח אותו לשום מקום, ו[רשימת
+המקורות מהקהילה](/community) מציגה את התמונות של המקורות מהאתר הזה, כך ששניהם לא פונים לGitHub בכלל.
 
-## On your phone
+## בטלפון שלכם {#on-your-phone}
 
-Your places, favorites, recent trips and settings stay on your phone. Backups are a `.kav` file you save where you
-choose. Location is used on the phone to plan from where you are and to follow your trip; it isn't sent anywhere except
-as described above.
+המקומות שלכם, המועדפים, הנסיעות האחרונות וההגדרות נשארים בטלפון. גיבוי הוא קובץ `.kav` שאתם שומרים איפה שתבחרו.
+Kav משתמשת במיקום שלכם בטלפון כדי לתכנן מסלול מהמקום שבו אתם נמצאים ולעקוב אחר הנסיעה. המיקום נשלח רק במקרים שתוארו למעלה.
 
-Glyph alerts and trip progress on supported Nothing phones run on the phone and send nothing.
+בטלפונים של Nothing שתומכים בתכונות האלה, התראות Glyph ותצוגת ההתקדמות בנסיעה פועלות במכשיר עצמו ולא שולחות מידע.
 
-## This website
+## האתר הזה {#this-website}
 
-kavapp.link uses no cookies, no analytics and no fonts or scripts from anyone else, and keeps no access logs. The
-Download button and version history use the release list your browser requests from GitHub, so GitHub sees that request.
-The APK itself downloads from GitHub.
+בkavapp.link אין עוגיות או מעקב אחר השימוש, לא נטענים בו פונטים או סקריפטים מאף אחד אחר, והוא לא שומר לוגי גישה.
+כפתור ההורדה והיסטוריית הגרסאות משתמשים ברשימת הגרסאות שהדפדפן שלכם מבקש מGitHub. לכן GitHub רואה את הבקשה. קובץ הAPK עצמו יורד מGitHub.
 
-## Questions
+## שאלות {#questions}
 
-Kav is open source, so all of this can be checked in [the code](https://github.com/ImNoammm/kav). Questions and
-corrections are welcome as [an issue on GitHub](https://github.com/ImNoammm/kav/issues).
+הקוד של Kav פתוח, אז אפשר לבדוק את כל זה [בקוד עצמו](https://github.com/ImNoammm/kav).
+לשאלות ולהצעת תיקונים אפשר [לפתוח פנייה בGitHub](https://github.com/ImNoammm/kav/issues).

@@ -1,5 +1,5 @@
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { defineConfig } from 'vitepress'
 import { he, searchHebrew } from './he'
 
@@ -10,9 +10,24 @@ function githubSlug(text: string) {
   return text.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-')
 }
 
+// A file at an old address that sends the browser on to the page's new address, with the same ?query and #hash. Search
+// engines read the instant refresh as a permanent move.
+function forward(to: string, lang: string) {
+  const url = `https://kavapp.link${to}`
+  return `<!doctype html>
+<html lang="${lang}"${lang === 'he' ? ' dir="rtl"' : ''}><head><meta charset="utf-8">
+<title>Kav</title>
+<link rel="canonical" href="${url}">
+<script>location.replace(${JSON.stringify(to)} + location.search + location.hash)</script>
+<meta http-equiv="refresh" content="0; url=${to}">
+</head><body><a href="${to}">${url}</a></body></html>
+`
+}
+
 export default defineConfig({
   lang: 'en',
-  locales: { root: { label: 'English', lang: 'en', dir: 'ltr' }, he },
+  // Hebrew at the root, English under /en/. The theme settings below are the English ones; he.ts holds the Hebrew.
+  locales: { root: he, en: { label: 'English', lang: 'en', dir: 'ltr' } },
   title: 'Kav',
   description: DESCRIPTION,
   cleanUrls: true,
@@ -34,20 +49,21 @@ export default defineConfig({
   ],
   transformPageData(page, { siteConfig }) {
     const path = '/' + page.relativePath.replace(/(?:index)?\.md$/, '')
-    const englishPath = path.replace(/^\/he\//, '/')
-    // A page has a Hebrew twin when site/he/ has the same file. The language link in Layout.vue reads this too.
-    const english = page.relativePath.replace(/^he\//, '')
-    const translated = existsSync(join(siteConfig.srcDir, 'he', english))
+    const hebrew = !page.relativePath.startsWith('en/')
+    // The page's file in Hebrew, at the root of site/; its English twin is the same file under site/en/.
+    const file = page.relativePath.replace(/^en\//, '')
+    const hebrewPath = '/' + file.replace(/(?:index)?\.md$/, '')
+    // A page is translated when both languages have it. The language link in Layout.vue reads this too.
+    const translated = existsSync(join(siteConfig.srcDir, file)) && existsSync(join(siteConfig.srcDir, 'en', file))
     page.frontmatter.translated = translated
     page.frontmatter.head ??= []
     page.frontmatter.head.push(['link', { rel: 'canonical', href: `https://kavapp.link${path}` }])
     if (translated) {
-      for (const [lang, href] of [['en', englishPath], ['he', '/he' + (englishPath === '/' ? '/' : englishPath)], ['x-default', englishPath]]) {
+      for (const [lang, href] of [['he', hebrewPath], ['en', '/en' + hebrewPath], ['x-default', hebrewPath]]) {
         page.frontmatter.head.push(['link', { rel: 'alternate', hreflang: lang, href: `https://kavapp.link${href}` }])
       }
     }
     const title = page.frontmatter.title || page.title
-    const hebrew = page.relativePath.startsWith('he/')
     page.frontmatter.head ??= []
     page.frontmatter.head.push(
       ['meta', { property: 'og:title', content: title && title !== 'Kav' ? `${title} · Kav` : 'Kav' }],
@@ -56,22 +72,35 @@ export default defineConfig({
       ['meta', { property: 'og:locale', content: hebrew ? 'he_IL' : 'en_US' }],
     )
     // On the home pages, what search engines read as the site's name (Kav, and קו in Hebrew) and as the app.
-    if (english === 'index.md') page.frontmatter.head.push(['script', { type: 'application/ld+json' }, JSON.stringify({
+    if (file === 'index.md') page.frontmatter.head.push(['script', { type: 'application/ld+json' }, JSON.stringify({
       '@context': 'https://schema.org',
       '@graph': [
-        ...(hebrew ? [] : [{
+        ...(hebrew ? [{
           '@type': 'WebSite', name: 'Kav', alternateName: ['קו', 'Kav app', 'קו תחבורה ציבורית'], url: 'https://kavapp.link/',
-        }]),
+        }] : []),
         {
           '@type': 'SoftwareApplication', name: 'Kav', alternateName: 'קו', url: `https://kavapp.link${path}`,
           description: page.frontmatter.description, applicationCategory: 'TravelApplication',
-          operatingSystem: 'Android 8.0 or newer', downloadUrl: `https://kavapp.link${hebrew ? '/he' : ''}/download`,
+          operatingSystem: 'Android 8.0 or newer', downloadUrl: `https://kavapp.link${hebrew ? '' : '/en'}/download`,
           image: 'https://kavapp.link/img/icon-512.png', inLanguage: ['he', 'en'], isAccessibleForFree: true,
           license: 'https://www.gnu.org/licenses/gpl-3.0.html', offers: { '@type': 'Offer', price: '0', priceCurrency: 'ILS' },
           sameAs: [GITHUB],
         },
       ],
     })])
+  },
+  // The old addresses keep working: the Hebrew pages were under /he/, and the extension kit's English-only pages were at
+  // /docs/extensions/. Each gets a forwarding file, served for its address like any page; they aren't pages, so the
+  // sitemap leaves them out.
+  buildEnd(siteConfig) {
+    for (const page of siteConfig.pages) {
+      const kit = page.startsWith('en/docs/extensions/')
+      if (page.startsWith('en/') && !kit) continue
+      const from = kit ? page.slice('en/'.length) : 'he/' + page
+      const out = join(siteConfig.outDir, from.replace(/\.md$/, '.html'))
+      mkdirSync(dirname(out), { recursive: true })
+      writeFileSync(out, forward('/' + page.replace(/(?:index)?\.md$/, ''), kit ? 'en' : 'he'))
+    }
   },
   sitemap: { hostname: 'https://kavapp.link' },
   // Heading ids as GitHub makes them, so the docs' own links (written for GitHub) work here too: "something's" is
@@ -80,55 +109,55 @@ export default defineConfig({
   themeConfig: {
     logo: { src: '/img/icon.svg', alt: '' },
     nav: [
-      { text: 'Download', link: '/download' },
-      { text: 'Docs', link: '/docs/', activeMatch: '^/docs/' },
-      { text: 'Extensions', link: '/community' },
-      { text: 'Privacy', link: '/privacy-policy' },
+      { text: 'Download', link: '/en/download' },
+      { text: 'Docs', link: '/en/docs/', activeMatch: '^/en/docs/' },
+      { text: 'Extensions', link: '/en/community' },
+      { text: 'Privacy', link: '/en/privacy-policy' },
     ],
     socialLinks: [{ icon: 'github', link: GITHUB, ariaLabel: 'Kav on GitHub' }],
     sidebar: {
-      '/docs/': [
+      '/en/docs/': [
         {
           text: 'Docs',
           items: [
-            { text: 'Overview', link: '/docs/' },
-            { text: 'For developers', link: '/docs/data' },
-            { text: 'How Kav works', link: '/docs/how-it-works' },
-            { text: 'Building from source', link: '/docs/building' },
-            { text: 'License', link: '/docs/license' },
+            { text: 'Overview', link: '/en/docs/' },
+            { text: 'For developers', link: '/en/docs/data' },
+            { text: 'How Kav works', link: '/en/docs/how-it-works' },
+            { text: 'Building from source', link: '/en/docs/building' },
+            { text: 'License', link: '/en/docs/license' },
           ],
         },
         {
           text: 'Making extensions',
           items: [
-            { text: 'Extensions', link: '/docs/extensions' },
-            { text: 'Kotlin and Java', link: '/docs/extensions/native' },
-            { text: 'The Kotlin starter', link: '/docs/extensions/starter' },
-            { text: 'Hooks', link: '/docs/extensions/hooks' },
-            { text: 'Screens', link: '/docs/extensions/screens' },
-            { text: 'The bundle format', link: '/docs/extensions/format' },
-            { text: 'What riders see', link: '/docs/extensions/what-riders-see' },
-            { text: 'The words a rider meets', link: '/docs/extensions/riders-wording' },
-            { text: 'Testing', link: '/docs/extensions/testing' },
-            { text: 'The source template', link: '/docs/extensions/template' },
-            { text: 'For your agent', link: '/docs/extensions/agent' },
+            { text: 'Extensions', link: '/en/docs/extensions' },
+            { text: 'Kotlin and Java', link: '/en/docs/extensions/native' },
+            { text: 'The Kotlin starter', link: '/en/docs/extensions/starter' },
+            { text: 'Hooks', link: '/en/docs/extensions/hooks' },
+            { text: 'Screens', link: '/en/docs/extensions/screens' },
+            { text: 'The bundle format', link: '/en/docs/extensions/format' },
+            { text: 'What riders see', link: '/en/docs/extensions/what-riders-see' },
+            { text: 'The words a rider meets', link: '/en/docs/extensions/riders-wording' },
+            { text: 'Testing', link: '/en/docs/extensions/testing' },
+            { text: 'The source template', link: '/en/docs/extensions/template' },
+            { text: 'For your agent', link: '/en/docs/extensions/agent' },
           ],
         },
         {
           text: 'Your own server',
           items: [
-            { text: 'Self-hosting', link: '/docs/self-hosting' },
-            { text: 'Server API', link: '/docs/api' },
-            { text: 'Live sources', link: '/docs/live-sources' },
-            { text: 'A planner of your own', link: '/docs/planner' },
-            { text: 'A predictor of your own', link: '/docs/predictor' },
-            { text: 'Training a model', link: '/docs/training' },
+            { text: 'Self-hosting', link: '/en/docs/self-hosting' },
+            { text: 'Server API', link: '/en/docs/api' },
+            { text: 'Live sources', link: '/en/docs/live-sources' },
+            { text: 'A planner of your own', link: '/en/docs/planner' },
+            { text: 'A predictor of your own', link: '/en/docs/predictor' },
+            { text: 'Training a model', link: '/en/docs/training' },
           ],
         },
       ],
     },
     outline: { level: [2, 3], label: 'On this page' },
-    search: { provider: 'local', options: { locales: { he: searchHebrew } } },
+    search: { provider: 'local', options: { locales: { root: searchHebrew } } },
     editLink: {
       // The imported docs are edited where they live in the repo, not in site/docs. (This runs in the browser on its
       // own, so it can't use GITHUB.)
@@ -141,7 +170,7 @@ export default defineConfig({
     footer: {
       message:
         `<a href="${GITHUB}">Source</a> · <a href="${GITHUB}/issues">Report an issue</a> · ` +
-        `<a href="/privacy-policy">Privacy</a> · <a href="/docs/license">GPL-3.0</a> · ` +
+        `<a href="/en/privacy-policy">Privacy</a> · <a href="/en/docs/license">GPL-3.0</a> · ` +
         `<a href="https://www.buymeacoffee.com/Noamm">Buy me a coffee</a>`,
     },
   },

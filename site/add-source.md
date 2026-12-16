@@ -1,6 +1,6 @@
 ---
-title: Add a source
-description: A third-party extension source someone shared with you, to add to Kav.
+title: הוספת מקור
+description: מקור תוספים של צד שלישי שמישהו שיתף איתכם, להוספה לKav.
 aside: false
 editLink: false
 keepQuery: true

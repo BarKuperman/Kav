@@ -1,30 +1,30 @@
 ---
-title: Docs
-description: How Kav works, how to build it, and how to run your own server.
+title: מדריכים
+description: איך Kav עובדת, איך לבנות אותה ואיך להריץ את השרת אצלכם.
 ---
 
-# Docs
+# מדריכים
 
-Kav is an Android app for public transport in Israel, and a server that gives it live buses, trip plans and arrival
-times. Both are open source under the GPL-3.0, in [one repository](https://github.com/ImNoammm/kav). The server's pages
-are its own Markdown from beside the code, copied here on every build, so they always match it.
+Kav היא אפליקציית אנדרואיד לתחבורה ציבורית בישראל, ושרת שנותן לה אוטובוסים בזמן אמת, מסלולים וזמני הגעה.
+שניהם בקוד פתוח ברישיון GPL-3.0, ב[מאגר אחד](https://github.com/ImNoammm/kav). המדריכים של השרת הם קובצי הMarkdown
+שיושבים ליד הקוד שלו. הם מועתקים לכאן בכל בנייה, אז הם תמיד מתאימים לקוד.
 
-## The app
+## האפליקציה {#the-app}
 
-- [How Kav works](/docs/how-it-works): the app, Kav's server, and where every piece of data comes from.
-- [Building from source](/docs/building): the APK and the timetable, and how releases are made.
-- [Download](/download) the latest version, or see every release so far.
-- [Privacy policy](/privacy-policy): what the app sends, and to whom.
-- [License](/docs/license): GPL-3.0, and the work Kav builds on.
-- Found a bug or have an idea? [Open an issue](https://github.com/ImNoammm/kav/issues).
+- [איך Kav עובדת](/docs/how-it-works): האפליקציה, השרת ומאיפה מגיע כל נתון.
+- [לבנות מהקוד](/docs/building): לבנות APK ולוח זמנים, ואיך יוצאות גרסאות רשמיות.
+- [להורדה](/download): הגרסה האחרונה וכל הגרסאות שיצאו.
+- [מדיניות פרטיות](/privacy-policy): מה האפליקציה שולחת ולמי.
+- [רישיון](/docs/license): GPL-3.0 והפרויקטים שKav בנויה עליהם.
+- מצאתם באג או יש לכם רעיון? [פתחו issue](https://github.com/ImNoammm/kav/issues).
 
-## Your own server
+## שרת משלכם {#your-own-server}
 
-Everything Kav's server does can run on a machine of yours, and the app can use it in place of Kav's.
+כל מה שהשרת של Kav עושה יכול לרוץ גם על מחשב שלכם, והאפליקציה יכולה לעבוד מולו במקום מול השרת של Kav.
 
-- [Self-hosting](/docs/self-hosting): requirements, installing, every setting, updates, backups and troubleshooting.
-- [Server API](/docs/api): everything the app asks a server, for anyone writing their own.
-- [Live sources](/docs/live-sources): where live buses come from, and plugging in a source of your own.
-- [A planner of your own](/docs/planner): swap Kav's OpenTripPlanner for yours.
-- [A predictor of your own](/docs/predictor): Kav's own arrival times, and running a model of yours.
-- [Training a model](/docs/training): building a model pack for the predictor.
+- [הרצה על השרת שלי](/docs/self-hosting): דרישות, התקנה, כל ההגדרות, עדכונים, גיבויים ופתרון בעיות.
+- [הAPI של השרת](/docs/api): כל מה שהאפליקציה מבקשת מהשרת, למי שכותב שרת משלו.
+- [מקורות לזמן אמת](/docs/live-sources): מאיפה מגיעים האוטובוסים בזמן אמת, ואיך לחבר מקור משלכם.
+- [מתכנן מסלולים משלכם](/docs/planner): להחליף את OpenTripPlanner של Kav במתכנן שלכם.
+- [זמני הגעה משלכם](/docs/predictor): איך Kav מחשבת זמני הגעה, ואיך להריץ מודל משלכם.
+- [לאמן מודל](/docs/training): לבנות חבילת מודל בשביל החיזוי.

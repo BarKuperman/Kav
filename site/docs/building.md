@@ -1,65 +1,63 @@
 ---
-title: Building from source
-description: Build the Kav APK and the timetable yourself, and how official releases are made.
+title: לבנות מהקוד
+description: לבנות את הAPK ואת לוח הזמנים, ואיך יוצאות הגרסאות הרשמיות.
 ---
 
-# Building from source
+# לבנות מהקוד
 
-Kav's app is Kotlin and Jetpack Compose, built with Gradle. Everything below runs without root and without installing
-system packages.
+האפליקציה כתובה בKotlin עם Jetpack Compose ונבנית עם Gradle. כל הפקודות כאן עובדות בלי root ובלי להתקין חבילות מערכת.
 
-## What you need
+## מה צריך {#what-you-need}
 
-- Linux on x86-64 for the toolchain script below. On another system, install JDK 21 and the Android SDK (platform 36,
-  build tools 35.0.0) yourself and point `JAVA_HOME` and `ANDROID_HOME` at them.
-- Git, and Python 3 for the timetable.
+- Linux על x86-64 בשביל הסקריפט שלמטה. במערכת אחרת צריך להתקין JDK 21 ואת Android SDK (פלטפורמה 36,
+  כלי בנייה 35.0.0) ולכוון אליהם את `JAVA_HOME` ואת `ANDROID_HOME`.
+- Git, וגם Python 3 בשביל לוח הזמנים.
 
-## Get the code
+## להוריד את הקוד {#get-the-code}
 
 ```sh
 git clone https://github.com/ImNoammm/kav.git
 cd kav
 ```
 
-## The toolchain
+## להכין את כלי הבנייה {#the-toolchain}
 
-`tools/android_toolchain.sh` downloads JDK 21 and the Android SDK into `~/Android`, and nothing anywhere else.
-`rm -rf ~/Android` undoes it.
+`tools/android_toolchain.sh` מוריד את JDK 21 ואת Android SDK לתוך `~/Android`, ולא כותב בשום מקום אחר.
+`rm -rf ~/Android` מוחק את כל מה שהוא הוריד.
 
 ```sh
 tools/android_toolchain.sh
 ```
 
-## Build the APK
+## לבנות את הAPK {#build-the-apk}
 
-`tools/android_build.sh` runs Gradle with that toolchain; anything after it goes to Gradle.
+`tools/android_build.sh` מריץ את Gradle עם הכלים האלה. כל מה שכותבים אחריו עובר לGradle.
 
 ```sh
 tools/android_build.sh :app:assembleRelease
 ```
 
-The APK is `android/app/build/outputs/apk/release/app-release.apk`. Install it on a phone with USB debugging on:
+הקובץ נוצר ב-`android/app/build/outputs/apk/release/app-release.apk`. כדי להתקין אותו בטלפון שUSB debugging מופעל בו:
 
 ```sh
 ~/Android/Sdk/platform-tools/adb install -r android/app/build/outputs/apk/release/app-release.apk
 ```
 
-::: warning Your build has your signature
-A release build is signed with your own machine's debug key (`~/.android/debug.keystore`), not Kav's. Android won't
-install it over the official app, or the official app over it, without uninstalling first, and Kav's links won't open
-it straight from the browser, because those are verified for Kav's own key.
+::: warning לבנייה שלכם יש חתימה משלכם
+גם גרסת release שבניתם נחתמת במפתח הdebug של המחשב שלכם (`~/.android/debug.keystore`), ולא במפתח של Kav.
+אנדרואיד לא תתקין אותה מעל האפליקציה הרשמית, או את הרשמית מעליה, בלי להסיר קודם את מה שמותקן. גם קישורים של
+Kav לא יפתחו אותה ישר מהדפדפן, כי הם מאומתים מול המפתח של Kav.
 :::
 
-::: info Kav's server answers official builds only
-The app signs its requests to Kav's server with a key that isn't in the repository. A build of your own works with
-[a server of your own](/docs/self-hosting).
+::: info השרת של Kav עונה רק לבניות רשמיות
+האפליקציה חותמת על הבקשות לשרת של Kav במפתח שלא נמצא במאגר. גרסה שבניתם בעצמכם תעבוד מול
+[שרת משלכם](/docs/self-hosting).
 :::
 
-## The timetable
+## לבנות את לוח הזמנים {#the-timetable}
 
-The APK carries no timetable. A nightly GitHub Actions run compiles the ministry's GTFS feed, Tel Aviv's weekend lines
-and Ramat Gan's Sababus feed from HopOn into the file Kav downloads (about 6 MB), signs its manifest, and publishes it to the `timetable` release.
-To compile one yourself:
+אין לוח זמנים בתוך הAPK. בכל לילה GitHub Actions בונה קובץ מהGTFS של משרד התחבורה ומקווי סוף השבוע של תל אביב ורמת גן (סבבוס של HopOn),
+חותם על המניפסט שלו ומפרסם אותו בגרסת `timetable`. זה הקובץ שהאפליקציה מורידה, בערך 6 MB. כדי לבנות אותו בעצמכם:
 
 ```sh
 tools/fetch.sh
@@ -67,27 +65,25 @@ curl -fsSL -o .cache/sababus-gtfs.zip https://hopon-gtfs.s3.eu-central-1.amazona
 KAV_FROM=today KAV_REGION=il KAV_BBOX=national KAV_MANIFEST=1 python3 tools/export_web_bundle.py
 ```
 
-`tools/fetch.sh` downloads the ministry's feed into `.cache/` (about 180 MB). The result lands in `.cache/timetable/`,
-or wherever `KAV_OUT` points.
+`tools/fetch.sh` מוריד את הקובץ של המשרד לתוך `.cache/` (בערך 180 MB). התוצאה נוצרת ב-`.cache/timetable/`,
+או בתיקייה שהגדרתם ב-`KAV_OUT`.
 
-## How releases are made
+## איך יוצאת גרסה רשמית {#how-releases-are-made}
 
-Pushing a version tag (`v4.0`) starts [the release workflow](https://github.com/ImNoammm/kav/blob/main/.github/workflows/release.yml)
-on GitHub. It builds the APK from that exact commit, signs it with Kav's key, checks the certificate is the one every
-release so far has used, records a build attestation, and attaches the APK to the tag's release. Anyone can check a
-download came from there:
+כשדוחפים תג גרסה (`v4.0`), מופעל [תהליך הrelease](https://github.com/ImNoammm/kav/blob/main/.github/workflows/release.yml)
+בGitHub. הוא בונה APK מאותו commit בדיוק, חותם עליו במפתח של Kav, בודק שזו אותה תעודה ששימשה בכל הגרסאות עד היום,
+שומר אישור בנייה ומצרף את הAPK לגרסה של התג. כל אחד יכול לבדוק שהקובץ הגיע משם:
 
 ```sh
 gh attestation verify kav-4.0.apk --repo ImNoammm/kav
 ```
 
-## The server
+## השרת {#the-server}
 
-Kav's server is Python (`server/live.py`), OpenTripPlanner and a predictor, all in Docker. Building its images from
-source and releasing them are in the self-hosting guide, under
-[For developers](/docs/self-hosting#for-developers).
+השרת של Kav בנוי מPython (`server/live.py`), מOpenTripPlanner ומחיזוי זמני הגעה, והכול רץ בDocker. איך בונים
+את האימג'ים מהקוד ואיך מפרסמים אותם, כתוב במדריך ההרצה על השרת, בחלק [למפתחים](/docs/self-hosting#for-developers).
 
-## Contributing
+## להשתתף בפיתוח {#contributing}
 
-Bugs and ideas are welcome as [issues](https://github.com/ImNoammm/kav/issues), and fixes as pull requests. Kav is
-GPL-3.0, and so is anything merged into it.
+באגים ורעיונות אפשר לפתוח ב-[issues](https://github.com/ImNoammm/kav/issues), ותיקונים לשלוח בpull request.
+Kav ברישיון GPL-3.0, וגם כל קוד שנכנס אליה.

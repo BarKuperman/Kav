@@ -41,7 +41,7 @@ onMounted(() => {
 
     <template v-if="out">
       <div class="kav-badge-maker__preview">
-        <a :href="withBase((he ? '/he' : '') + '/add-source') + '?' + out.link.split('?')[1]">
+        <a :href="withBase((he ? '' : '/en') + '/add-source') + '?' + out.link.split('?')[1]">
           <img :src="withBase(useHebrew ? '/img/add-to-kav-he.svg' : '/img/add-to-kav.svg')" :alt="useHebrew ? 'הוספה לKav' : 'Add to Kav'">
         </a>
       </div>

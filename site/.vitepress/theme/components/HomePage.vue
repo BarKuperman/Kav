@@ -81,7 +81,7 @@ const features = [
           timetable. One line to install, then a setup page in your browser.</template>
         </p>
         <pre class="kav-band__code"><code>curl -fsSL https://raw.githubusercontent.com/ImNoammm/kav/main/server/selfhost/install.sh | sh</code></pre>
-        <a class="kav-link-chevron" :href="he ? '/he/docs/self-hosting' : '/docs/self-hosting'">{{ he ? 'למדריך ההתקנה' : 'Read the self-hosting guide' }}</a>
+        <a class="kav-link-chevron" :href="he ? '/docs/self-hosting' : '/en/docs/self-hosting'">{{ he ? 'למדריך ההתקנה' : 'Read the self-hosting guide' }}</a>
       </div>
     </section>
   </div>

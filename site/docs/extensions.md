@@ -1,67 +1,64 @@
 ---
-title: Extensions
-description: What an extension for Kav is, how to make one in Android code and share it, the developer terms, and the security block list.
+title: תוספים
+description: מה זה תוסף לKav, איך יוצרים תוסף בקוד Android ומשתפים אותו, תנאי המפתחים ורשימת החסימה האבטחתית.
 ---
 
-# Extensions
+# תוספים
 
-An extension is a package that adds to Kav or changes how it behaves for the rider who installs it: a trip planner,
-rules for walk times, changes and which routes show, stop boards and timetables for a service Kav has no data for,
-cards on Kav's screens, screens, a tab or a Home of its own, things on Kav's maps, or a new look. You publish it from
-your own GitHub repository, as one bundle file in its latest release, and riders add your repository to Kav as a
-**source**. Kav does not review, host or approve extensions: each one is its publisher's own work, and Kav tells riders
-so.
+תוסף הוא חבילה שמוסיפה לKav או משנה את ההתנהגות שלה אצל מי שמתקין אותו: מתכנן מסלולים, כללים לזמני הליכה,
+להחלפות ולמסלולים שמוצגים, לוחות תחנה ולוחות זמנים של שירות שאין לKav נתונים עליו, כרטיסים במסכים של Kav, מסכים,
+לשונית או מסך בית משלו, דברים על המפות של Kav, או מראה חדש. מפרסמים אותו מהמאגר שלכם בGitHub, כקובץ חבילה אחד בגרסה
+(Release) האחרונה שלו, ומי שרוצה מוסיף את המאגר לKav בתור **מקור**. Kav לא בוחנת, לא מארחת ולא מאשרת תוספים: כל תוסף
+הוא של המפרסם שלו, וKav אומרת את זה למשתמשים.
 
-When a rider adds your source, Kav shows its picture, name and address, marked Third-party, and adds nothing until they
-tap Add. Each extension then shows with its own switch, off, and runs as soon as the rider switches it on. What your
-manifest declares shows on your extension's page, under Details. Declare what your extension does, and nothing more.
-Your code has full access whatever it declares, and riders are told so.
+כשמוסיפים את המקור שלכם, Kav מציגה את התמונה, השם והכתובת שלו, מסומן "צד שלישי", ולא מוסיפה כלום עד שמקישים על "הוספה".
+אחר כך כל תוסף מופיע עם מתג משלו, כבוי, והוא פועל ברגע שמפעילים אותו. מה שהמניפסט שלכם מצהיר מופיע בעמוד של התוסף, תחת
+"פרטים". הצהירו על מה שהתוסף שלכם עושה, ולא יותר. לקוד שלכם יש גישה מלאה, לא משנה על מה הוא מצהיר, והמשתמשים יודעים את
+זה.
 
-## Android code (Kotlin or Java)
+## קוד Android (Kotlin או Java) {#android-code-kotlin-or-java}
 
-Your extension carries a compiled `classes.dex` that Kav loads and runs inside itself, with full
-access: your code can do anything Kav can. The manifest names it:
+התוסף שלכם כולל קובץ `classes.dex` מקומפל, שKav טוענת ומריצה בתוכה, עם גישה מלאה: הקוד שלכם יכול לעשות כל
+מה שKav יכולה. המניפסט מציין אותו:
 
 ```json
 "native": { "dex": "classes.dex", "entry": "org.example.speed.Speed" }
 ```
 
-The entry class implements `kav.kavapp.api.KavExtension`. Kav calls its `start(kav)` when the rider switches your
-extension on and then once each time Kav starts, on a background thread, and through the `Kav` interface you add cards
-to Kav's Home, trip and stop screens, a line under each search result, screens of your own, a Home and a tab, as Android
-views; markers, lines and areas on Kav's maps; and hooks (route rules, a trip planner, stop boards). `kav.ui()` gives
-you Kav's own components and colors. Anything else (location, notifications, the camera, files, the network) you do with
-Android itself, with Kav's permissions. Kav keeps this API stable: nothing in it is renamed in Kav's releases, and it
-only grows. The kit's <a href="/docs/extensions/native">native guide</a> has every method, with an example.
+מחלקת הכניסה מממשת את `kav.kavapp.api.KavExtension`. Kav קוראת ל-`start(kav)` שלה כשמפעילים את התוסף שלכם, ואחר כך
+פעם אחת בכל פעם שKav נפתחת, ברקע, ודרך הממשק `Kav` אתם מוסיפים, כרכיבי תצוגה של Android, כרטיסים למסך הבית, לעמוד
+הנסיעה ולעמוד התחנה של Kav, שורה מתחת לכל תוצאת חיפוש, מסכים משלכם, מסך בית ולשונית; סימונים, קווים ואזורים על המפות של
+Kav; וhooks (כללי מסלולים, מתכנן מסלולים, לוחות תחנה). `kav.ui()` נותן לכם את הרכיבים והצבעים של Kav עצמה. כל השאר
+(מיקום, התראות, מצלמה, קבצים, רשת) עושים דרך Android עצמה, עם ההרשאות של Kav. Kav שומרת על הממשק הזה יציב: שום דבר בו לא
+מקבל שם אחר בגרסאות של Kav, והוא רק גדל. ב<a href="/en/docs/extensions/native">מדריך קוד הAndroid</a> של ערכת הפיתוח יש כל
+פונקציה, עם דוגמה.
 
-Settings are declared in your manifest, and Kav draws them on your extension's page: text, numbers with a stepper,
-switches, choices, and Kav's own pickers for a place, a stop, a time, a date and a color. A theme is colors in the
-manifest. The extension still needs Android code, even if its `start` does nothing.
+את ההגדרות מצהירים במניפסט, וKav מציגה אותן בעמוד של התוסף שלכם: טקסט, מספרים עם כפתורי פלוס ומינוס, מתגים, בחירה
+מרשימה, והבוררים של Kav עצמה למקום, לתחנה, לשעה, לתאריך ולצבע. ערכת נושא היא צבעים במניפסט. גם תוסף כזה צריך קוד
+Android, אפילו אם ה-`start` שלו לא עושה כלום.
 
-Your code runs in Kav's own process, so its crash is Kav's crash: if it makes Kav close twice within five minutes, Kav
-turns your extension off the next time it starts, and tells the rider which one. Riders can always start Kav with every
-extension off (safe mode). What you write with `kav.log`, and your code's failures, show in the log on your extension's
-page in Settings › Extensions. An extension without Android code shows as made for an older version of Kav: Kav lists it
-and never runs it.
+הקוד שלכם רץ בתהליך של Kav עצמה, אז קריסה שלו היא קריסה של Kav: אם הוא גורם לKav להיסגר פעמיים בתוך חמש דקות, Kav מכבה
+את התוסף שלכם בפעם הבאה שהיא נפתחת, ואומרת למשתמש איזה תוסף זה. המשתמשים תמיד יכולים לפתוח את Kav כשכל התוספים כבויים
+(מצב בטוח). מה שאתם כותבים עם `kav.log`, והכשלים של הקוד שלכם, מופיעים ביומן בעמוד של התוסף שלכם בהגדרות › תוספים. תוסף
+בלי קוד Android מסומן שנבנה לגרסה ישנה יותר של Kav: Kav מציגה אותו ברשימה ואף פעם לא מריצה אותו.
 
-## For your agent {#for-your-agent}
+## בשביל הסוכן שלכם {#for-your-agent}
 
-Building with an AI coding agent? Give it this line. The file it names holds everything it needs: the API, the formats and the rules.
+בונים עם סוכן AI לכתיבת קוד? תנו לו את השורה הזו. בקובץ שהיא מפנה אליו יש כל מה שהוא צריך: הממשק, הפורמטים והכללים.
 
 <AgentPrompt />
 
-## The developer kit
+## ערכת הפיתוח {#the-developer-kit}
 
-The developer kit builds Android extensions in Kotlin or Java. Its `kavx` command line compiles an extension against
-Kav's own API, turns it into a dex and checks it the way Kav does (`kavx check`), builds every extension in your
-repository into one bundle file (`kavx bundle`), reads a bundle the way Kav does (`kavx verify`), and makes your
-source's Add to Kav link (`kavx link`). It has a Kotlin starter, five Android samples (a speed card with the GPS and a
-notification, map pins, a planner with route rules and a stop board, a Home and a tab, and a crash test), and a template
-for your source with a workflow that builds the bundle and attaches it to a GitHub Release. Extensions can only be tried
-on a phone or an emulator with Kav 5 or newer. The kit needs Node.js 22.2 or newer, a JDK, the Android SDK and, for
-Kotlin, the Kotlin compiler. It makes no network calls.
+ערכת הפיתוח בונה תוספי Android בKotlin או בJava. שורת הפקודה `kavx` שלה מקמפלת תוסף מול הממשק של Kav עצמה, הופכת אותו
+לdex ובודקת אותו כמו שKav בודקת (`kavx check`), בונה את כל התוספים שבמאגר שלכם לקובץ חבילה אחד (`kavx bundle`), קוראת
+קובץ חבילה כמו שKav קוראת אותו (`kavx verify`), ויוצרת את הקישור "הוספה לKav" של המקור שלכם (`kavx link`). יש בה תבנית
+התחלה לKotlin, חמש דוגמאות Android (כרטיס מהירות עם GPS והתראה, סימונים על המפה, מתכנן מסלולים עם כללי מסלולים ולוח
+תחנה, מסך בית ולשונית, ובדיקת קריסה), ותבנית למקור שלכם עם תהליך עבודה שבונה את קובץ החבילה ומצרף אותו לגרסה (Release)
+בGitHub. תוסף אפשר לנסות רק בטלפון או באמולטור עם Kav 5 ומעלה. הערכה דורשת Node.js 22.2 ומעלה, JDK, את הAndroid SDK,
+ולKotlin גם את המהדר של Kotlin. היא לא פונה לרשת.
 
-Get it from <a href="https://github.com/ImNoammm/kav-extension-kit">github.com/ImNoammm/kav-extension-kit</a>:
+מורידים אותה מ-<a href="https://github.com/ImNoammm/kav-extension-kit">github.com/ImNoammm/kav-extension-kit</a>:
 
 ```sh
 git clone https://github.com/ImNoammm/kav-extension-kit
@@ -69,82 +66,81 @@ cd kav-extension-kit
 npm link        # puts kavx on your PATH
 ```
 
-- <a href="/docs/extensions/native">Kotlin and Java</a>: building, every API method, the crash guard, logs, trying it
-  on a phone
-- <a href="/docs/extensions/starter">The Kotlin starter</a>
-- <a href="/docs/extensions/hooks">Hooks</a>: every hook, what it's given and what it may answer
-- <a href="/docs/extensions/screens">Screens</a>: cards on Kav's screens, your own pages, settings, a Home, themes
-- <a href="/docs/extensions/format">The bundle format</a>
-- <a href="/docs/extensions/what-riders-see">What riders see</a> about your extension
-- <a href="/docs/extensions/riders-wording">The words a rider meets</a> in Kav, in English and Hebrew
-- <a href="/docs/extensions/testing">Testing</a>, and checking a bundle
-- <a href="/docs/extensions/template">The source template</a>
+- <a href="/en/docs/extensions/native">Kotlin וJava</a>: בנייה, כל פונקציה בממשק, מנגנון ההגנה מקריסות, יומנים ואיך
+  מנסים בטלפון
+- <a href="/en/docs/extensions/starter">תבנית ההתחלה לKotlin</a>
+- <a href="/en/docs/extensions/hooks">הhooks</a>: כל hook, מה הוא מקבל ומה מותר לו לענות
+- <a href="/en/docs/extensions/screens">מסכים</a>: כרטיסים במסכים של Kav, עמודים משלכם, הגדרות, מסך בית וערכות נושא
+- <a href="/en/docs/extensions/format">הפורמט של קובץ החבילה</a>
+- <a href="/en/docs/extensions/what-riders-see">מה המשתמשים רואים</a> על התוסף שלכם
+- <a href="/en/docs/extensions/riders-wording">המילים שהמשתמשים פוגשים</a> בKav, באנגלית ובעברית
+- <a href="/en/docs/extensions/testing">בדיקות</a>, כולל בדיקה של קובץ חבילה
+- <a href="/en/docs/extensions/template">התבנית למקור</a>
 
-## Sharing your source
+המסמכים של ערכת הפיתוח כתובים באנגלית.
 
-Your source is your GitHub repository. Each of its GitHub Releases carries one bundle file (`.kavb`, made with
-`kavx bundle`) with all your extensions, and Kav reads the latest release. Anyone can add your source in Kav from
-Settings › Extensions › Sources, by typing `owner/repo` or `github.com/owner/repo`. To make it one tap, share a link:
+## לשתף את המקור שלכם {#sharing-your-source}
+
+המקור שלכם הוא המאגר שלכם בGitHub. כל גרסה (Release) שלו בGitHub כוללת קובץ חבילה אחד (`.kavb`, שנוצר עם
+`kavx bundle`) עם כל התוספים שלכם, וKav קוראת את הגרסה האחרונה. כל אחד יכול להוסיף את המקור שלכם בKav, בהגדרות ›
+תוספים › מקורות: מקלידים `owner/repo` או `github.com/owner/repo`. כדי שזה ייקח הקשה אחת, שתפו קישור:
 
 ```
 https://kavapp.link/add-source?github=owner/repo
 ```
 
-The same query after `kav://add-source?` opens Kav directly. The kavapp.link link opens [a page on this
-site](/add-source?github=owner/repo), with an Open in Kav button on a phone and a QR code on a computer. The link works
-whether or not your source is on the community list, and Kav checks the source itself whichever way it arrives.
+אותה שאילתה אחרי `kav://add-source?` פותחת ישירות את Kav. הקישור של kavapp.link פותח [דף באתר
+הזה](/add-source?github=owner/repo), עם כפתור "פתיחה בKav" בטלפון וקוד QR במחשב. הקישור עובד גם אם המקור שלכם לא
+ברשימת המקורות מהקהילה, וKav בודקת את המקור בעצמה, לא משנה איך הוא הגיע.
 
-Kav checks your repository for a new release in its background check and when a rider taps Check now. A newer bundle
-replaces the old one: each extension keeps its switch and settings, and one your new bundle no longer has is removed
-with its settings. A rider can also add a bundle file from the phone (Add a bundle file); a source added that way never
-updates.
+Kav בודקת אם יש במאגר שלכם גרסה חדשה בבדיקה שהיא עושה ברקע וכשמקישים על "בדיקה עכשיו". קובץ חבילה חדש יותר מחליף את
+הקודם: כל תוסף שומר על המתג ועל ההגדרות שלו, ותוסף שכבר לא נמצא בקובץ החדש נמחק יחד עם ההגדרות שלו. אפשר גם להוסיף קובץ
+חבילה מהטלפון ("הוספת קובץ חבילה"), ומקור שנוסף ככה אף פעם לא מתעדכן.
 
-### Add to Kav badge {#badge}
+### תג "הוספה לKav" {#badge}
 
-For your README. The badge says only that your source can be added to Kav; it doesn't mean Kav made, reviewed or
-endorses it, so keep it next to your own name, not in place of it.
+לקובץ הREADME שלכם. התג אומר רק שאפשר להוסיף את המקור שלכם לKav. הוא לא אומר שKav יצרה אותו, בחנה אותו או ממליצה
+עליו, אז שימו אותו ליד השם שלכם, לא במקומו.
 
 <BadgeMaker />
 
-The badge is served from kavapp.link; you may also copy `add-to-kav.svg` into your own repository.
+התג נטען מkavapp.link, ואפשר גם להעתיק את `add-to-kav-he.svg` למאגר שלכם.
 
-## The community list
+## רשימת המקורות מהקהילה {#the-community-list}
 
-[Community sources](/community) lists every source that passes Kav's automatic checks, by a script with no person at
-Kav in the loop. To be on it, give your public GitHub repository the `kav-extension` topic, or submit it on that page.
+ב[מקורות מהקהילה](/community) מופיע כל מקור שעובר את הבדיקות האוטומטיות של Kav. סקריפט מוסיף אותו, בלי שאף אדם
+בKav מעורב. כדי להיכנס לרשימה, הוסיפו למאגר הציבורי שלכם בGitHub את הנושא (topic) `kav-extension`, או שלחו את המקור
+בדף ההוא.
 
-## Developer terms {#developer-terms}
+## תנאי המפתחים {#developer-terms}
 
-By publishing an extension for Kav you agree to these.
+כשאתם מפרסמים תוסף לKav, אתם מסכימים לתנאים האלה.
 
-- You are the sole author and publisher of your extension and fully responsible for it, including any claim made
-  about it.
-- You must have the right to use every service, API and piece of data your extension touches, and must follow their
-  terms. Kav gives you no rights to any third-party service.
-- You may not present your extension as made, endorsed or approved by Kav, or use Kav's name or logo as your own
-  branding. "for Kav" in a description is fine.
-- You agree to hold Kav and its maintainer harmless for claims arising from your extension.
-- Kav can block an extension on its security list, remove a directory listing, and change or drop extension points at
-  any time.
+- אתם היוצרים והמפרסמים היחידים של התוסף שלכם, ואחראים לו באופן מלא, כולל לכל טענה שנאמרת עליו.
+- צריכה להיות לכם זכות להשתמש בכל שירות, API ופריט מידע שהתוסף שלכם נוגע בהם, ועליכם לפעול לפי התנאים שלהם. Kav לא
+  נותנת לכם שום זכות בשירות של צד שלישי.
+- אסור לכם להציג את התוסף שלכם כאילו Kav יצרה אותו, ממליצה עליו או אישרה אותו, או להשתמש בשם או בלוגו של Kav כמיתוג
+  שלכם. "for Kav" בתיאור זה בסדר.
+- אתם מסכימים לפטור את Kav ואת מי שמתחזק אותה מאחריות לכל תביעה שנובעת מהתוסף שלכם.
+- Kav יכולה לחסום תוסף ברשימת החסימה האבטחתית שלה, להסיר מקור מרשימת המקורות מהקהילה, ולשנות או לבטל נקודות הרחבה בכל
+  עת.
 
-What Kav itself takes on, and doesn't, is on [Third-party extensions](/third-party-extensions).
+מה Kav עצמה לוקחת על עצמה ומה לא, כתוב ב[תוספים של צד שלישי](/third-party-extensions).
 
-## The security block list
+## רשימת החסימה האבטחתית {#the-security-block-list}
 
-Kav has a switch, on by default, for a signed list of GitHub repositories and bundle files found stealing, spreading
-malware, impersonating someone, or abusing a bug in Kav. It is for those four reasons only, never a legal complaint or a
-dispute; Kav ignores any entry with another reason. Anything on it can't be added; anything already added shows as
-Blocked and stops being used, and Kav says so when it next opens. Kav reads the list from GitHub in its background check
-and at Check now, while the rider has at least one source or extension added. It is a file signed with Kav's key; a list
-that fails to download or to verify leaves the last one in place, and an older list never replaces a newer one. Riders
-can turn it off, and then it isn't applied. The list is published in Kav's own repository on GitHub, and is empty today.
+בKav יש מתג, שפועל כברירת מחדל, לרשימה חתומה של מאגרי GitHub וקובצי חבילה שנתפסו בגניבה, בהפצת תוכנה זדונית, בהתחזות או
+בניצול באג בKav. היא רק לארבע הסיבות האלה, אף פעם לא בגלל תלונה משפטית או מחלוקת, וKav מתעלמת מכל רשומה עם סיבה אחרת.
+אי אפשר להוסיף שום דבר שמופיע בה. מה שכבר נוסף מסומן "חסום" ומפסיק לפעול, וKav אומרת את זה בפעם הבאה שהיא נפתחת. Kav
+קוראת את הרשימה מGitHub בבדיקה שהיא עושה ברקע וכשמקישים על "בדיקה עכשיו", כל עוד נוסף לפחות מקור אחד או תוסף אחד.
+הרשימה היא קובץ חתום במפתח של Kav. אם הורדה או בדיקה של רשימה נכשלת, הרשימה הקודמת נשארת, ורשימה ישנה אף פעם לא מחליפה
+רשימה חדשה יותר. אפשר לכבות אותה, ואז Kav לא חוסמת לפיה. הרשימה מתפרסמת במאגר של Kav עצמה בGitHub, וכרגע היא ריקה.
 
-## Reporting a malicious extension
+## לדווח על תוסף זדוני {#reporting-a-malicious-extension}
 
-Open an issue on [Kav's GitHub](https://github.com/ImNoammm/kav/issues/new) with the source's address, the extension's
-name and what it does, and report it to GitHub too (GitHub has a Report abuse link on the repository). If it is
-dangerous for one of the four reasons above, it goes on the block list.
+פתחו דיווח (issue) ב-[GitHub של Kav](https://github.com/ImNoammm/kav/issues/new) עם הכתובת של המקור, השם של התוסף ומה
+הוא עושה, ודווחו עליו גם לGitHub (בדף המאגר יש קישור Report abuse). אם הוא מסוכן מאחת מארבע הסיבות שלמעלה, הוא נכנס
+לרשימת החסימה.
 
-A problem with how an extension works, or a request about a service it uses, goes to its publisher: every source in Kav
-has **Report an issue**, which opens the publisher's own tracker. Kav closes issues about an extension's behavior with a
-pointer there.
+בעיה באופן שבו תוסף עובד, או בקשה שקשורה לשירות שהוא משתמש בו, מגיעה למפרסם שלו: לכל מקור בKav יש "דיווח על בעיה",
+שפותח את מערכת הדיווחים של המפרסם עצמו. Kav סוגרת דיווחים על ההתנהגות של תוסף ומפנה לשם.

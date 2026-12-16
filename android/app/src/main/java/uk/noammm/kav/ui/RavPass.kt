@@ -159,6 +159,7 @@ internal object RavPass {
     // whoever pays. An extension that takes over paying goes first (the action "pay"), told the ride, or {} for none
     // ({"section"} for another section than the bus's); then Kav's own.
     fun open(ctx: Context, s: Section, ride: PayFor? = null) {
+        LocationAsk.tapped()
         if (LocationAsk.asks(ctx, s) { take(ctx, s, ride) }) return
         take(ctx, s, ride)
     }

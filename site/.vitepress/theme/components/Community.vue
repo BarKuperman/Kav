@@ -27,7 +27,7 @@ const submit = computed(() => {
     '',
     "Nobody at Kav reads this. A script lists the source on its next run if it passes Kav's automatic checks, and its log on GitHub says why if it doesn't.",
     '',
-    '- [ ] I accept the developer terms (https://kavapp.link/docs/extensions#developer-terms).',
+    '- [ ] I accept the developer terms (https://kavapp.link/en/docs/extensions#developer-terms).',
   ].join('\n')
   return `${ISSUES}/new?title=${encodeURIComponent(SUBMIT_TITLE + shown)}&body=${encodeURIComponent(body)}`
 })
@@ -51,7 +51,7 @@ const submit = computed(() => {
             </span>
           </p>
           <div class="kav-source__actions">
-            <a class="kav-button kav-button--primary" :href="withBase((he ? '/he' : '') + '/add-source') + '?' + s.add">{{ t('Add to Kav', 'הוספה לKav') }}</a>
+            <a class="kav-button kav-button--primary" :href="withBase((he ? '' : '/en') + '/add-source') + '?' + s.add">{{ t('Add to Kav', 'הוספה לKav') }}</a>
             <a :href="s.page" rel="noopener nofollow ugc">{{ t('Source code', 'קוד המקור') }}</a>
           </div>
         </div>

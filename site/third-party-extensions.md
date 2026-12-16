@@ -1,60 +1,55 @@
 ---
-title: Third-party extensions
-description: Extensions for Kav are other people's code. What that means for you, and what Kav does and doesn't do.
+title: תוספים של צד שלישי
+description: תוספים לKav הם קוד של אנשים אחרים. מה זה אומר בשבילכם, ומה Kav עושה ומה לא.
 editLink: false
 ---
 
-# Third-party extensions
+# תוספים של צד שלישי
 
-Kav can run extensions: packages that other people make and publish, and that you choose to add. An extension is
-someone else's code. This page says what that means.
+Kav יכולה להפעיל תוספים: חבילות שאנשים אחרים יוצרים ומפרסמים, ושאתם בוחרים להוסיף. תוסף הוא קוד של מישהו אחר. כאן
+כתוב מה זה אומר.
 
-## Not part of Kav
+## לא חלק מKav {#not-part-of-kav}
 
-Extensions are not part of Kav, and are the responsibility of their publishers. Kav does not make, review, test, approve
-or endorse them, and is not affiliated with their publishers or with any company or service an extension connects to.
-Each publisher alone is responsible for what their extension does, for its content, and for having the right to use any
-service it connects to. You add a source and switch on an extension at your own choice and risk. Only add what you
-trust. Kav's own source, github.com/ImNoammm/kav-extensions, is the one exception: Kav makes those extensions, and marks
-them Made by Kav.
+תוספים אינם חלק מKav, והם באחריות המפרסמים שלהם. Kav לא יוצרת, בודקת, בוחנת או מאשרת אותם, ולא ממליצה עליהם,
+ואינה קשורה למפרסמים שלהם או לחברה או לשירות כלשהם שתוסף מתחבר אליהם. כל מפרסם לבדו אחראי למה שהתוסף שלו עושה, לתוכן
+של התוסף, ולכך שיש לו זכות להשתמש בכל שירות שהתוסף מתחבר אליו. אתם מוסיפים מקור ומפעילים תוסף לפי בחירתכם ועל אחריותכם.
+הוסיפו רק מה שאתם סומכים עליו. יוצא דופן אחד הוא המקור של Kav עצמה, github.com/ImNoammm/kav-extensions: את התוספים שבו
+Kav יוצרת, והיא מסמנת אותם "נוצר על ידי Kav".
 
-## What an extension can do
+## מה תוסף יכול לעשות {#what-an-extension-can-do}
 
-When you add a source, Kav shows its picture, name and address, marked Third-party unless it's Kav's own, and adds
-nothing until you tap Add. Each extension then shows in Settings › Extensions with its own switch, off until you switch
-it on. Once you do, it runs at once, whenever it likes, and Kav doesn't ask again. Its page says, under Details, what
-its publisher declares it does: for example that it sees your trip searches, or that it adds to Kav's screens. When the
-source publishes a new version, Kav replaces its extensions by itself, and each one keeps its switch and settings. While
-a trip is under way, Kav waits to replace them.
+כשמוסיפים מקור, Kav מציגה את התמונה, השם והכתובת שלו, עם הסימון "צד שלישי" אם הוא לא של Kav עצמה, ולא מוסיפה כלום עד
+שמקישים על "הוספה". אחר כך כל תוסף מופיע בהגדרות › תוספים עם מתג משלו, כבוי עד שתפעילו אותו. מהרגע שהפעלתם אותו, הוא
+פועל מיד, מתי שהוא רוצה, וKav לא שואלת שוב. בעמוד שלו, תחת "פרטים", כתוב מה המפרסם שלו מצהיר שהוא עושה: למשל שהוא רואה
+את חיפושי המסלולים שלכם, או שהוא מוסיף דברים למסכים של Kav. כשהמקור מפרסם גרסה חדשה, Kav מחליפה את התוספים שלו בעצמה,
+וכל תוסף שומר על המתג ועל ההגדרות שלו. אם אתם באמצע נסיעה, Kav מחכה עם ההחלפה.
 
-Every extension runs its own Android code, with full access: it can do anything Kav can, whatever its page says, and Kav
-tells you so the first time you open Settings › Extensions. It runs inside Kav, and can use your location, the camera,
-notifications and the internet, and read everything Kav keeps on your phone, tickets from Rav-Pass or egg included. Kav can't
-limit or see what it does.
+כל תוסף מריץ קוד Android משלו, עם גישה מלאה: הוא יכול לעשות כל מה שKav יכולה, לא משנה מה כתוב בעמוד שלו, וKav אומרת
+לכם את זה בפעם הראשונה שאתם פותחים את הגדרות › תוספים. הוא רץ בתוך Kav, ויכול להשתמש במיקום שלכם, במצלמה, בהתראות
+ובאינטרנט, ולקרוא את כל מה שKav שומרת בטלפון שלכם, כולל כרטיסים מרב-פס או מegg. Kav לא יכולה להגביל אותו, ולא רואה מה הוא עושה.
 
-What an extension sends, and to whom, is between you and its publisher, not Kav. Kav's [privacy policy](/privacy-policy)
-doesn't cover extensions; it does say what Kav itself sends for them, and what they can reach
-([Extensions](/privacy-policy#extensions)).
+מה שתוסף שולח, ולמי, זה עניין ביניכם לבין המפרסם שלו, לא של Kav. [מדיניות הפרטיות](/privacy-policy) של Kav לא חלה על
+תוספים, אבל כתוב בה מה Kav עצמה שולחת בשבילם, ולאילו דברים יש להם גישה ([תוספים](/privacy-policy#extensions)).
 
-## What Kav does
+## מה Kav עושה {#what-kav-does}
 
-- The first time you open Settings › Extensions or add a source, Kav adds its own source, Kav extensions, with every
-  extension in it off. You can remove it. Kav suggests no other source or extension.
-- Before you add a source, Kav shows its address and whether it's Kav's own, and adds nothing until you confirm. Every
-  extension comes in off, until you switch it on.
-- If an extension's Android code makes Kav close twice within five minutes, Kav turns that extension off the next time
-  it starts, and says which one.
-- Safe mode, in Settings › Extensions, starts Kav with every extension off. Kav turns it on by itself if it closes with
-  an error three times within ten minutes.
-- Kav keeps a [security block list](/docs/extensions#the-security-block-list) of dangerous GitHub sources and bundle
-  files, which you can turn off. It's empty today.
-- The [community list](/community) is made by a script, without anyone at Kav looking at what's on it, and Kav may remove
-  any listing at any time.
+- בפעם הראשונה שאתם פותחים את הגדרות › תוספים או מוסיפים מקור, Kav מוסיפה את המקור שלה, "התוספים של Kav", וכל התוספים
+  שבו כבויים. אפשר להסיר אותו. Kav לא מציעה שום מקור או תוסף אחר.
+- לפני שמוסיפים מקור, Kav מציגה את הכתובת שלו ואם הוא של Kav עצמה, ולא מוסיפה כלום עד שתאשרו. כל תוסף מגיע כבוי, עד
+  שתפעילו אותו.
+- אם קוד הAndroid של תוסף גורם לKav להיסגר פעמיים בתוך חמש דקות, Kav מכבה את התוסף הזה בפעם הבאה שהיא נפתחת, ואומרת
+  איזה תוסף זה.
+- מצב בטוח, בהגדרות › תוספים, פותח את Kav כשכל התוספים כבויים. Kav מפעילה אותו בעצמה אם היא נסגרת בשגיאה שלוש פעמים בתוך
+  עשר דקות.
+- Kav מחזיקה [רשימת חסימה אבטחתית](/docs/extensions#the-security-block-list) של מקורות בGitHub וקובצי חבילה מסוכנים,
+  ואפשר לכבות אותה. כרגע היא ריקה.
+- את [רשימת המקורות מהקהילה](/community) יוצר סקריפט, בלי שמישהו בKav מסתכל על מה שיש בה, וKav רשאית להסיר כל מקור
+  מהרשימה בכל עת.
 
-## A problem with an extension
+## בעיה בתוסף {#a-problem-with-an-extension}
 
-Every source in Kav has **Report an issue**, which goes to its publisher: they made it, and only they can fix it. Kav
-closes issues about an extension's behavior with a pointer there. If an extension is malicious, report it to Kav as well
-([how](/docs/extensions#reporting-a-malicious-extension)).
+לכל מקור בKav יש "דיווח על בעיה", שמגיע למפרסם שלו: הוא יצר אותו, ורק הוא יכול לתקן אותו. Kav סוגרת דיווחים על
+ההתנהגות של תוסף ומפנה לשם. אם תוסף זדוני, דווחו עליו גם לKav ([איך](/docs/extensions#reporting-a-malicious-extension)).
 
-Making an extension? The [developer terms](/docs/extensions#developer-terms) apply to everyone who publishes one.
+כותבים תוסף? [תנאי המפתחים](/docs/extensions#developer-terms) חלים על כל מי שמפרסם תוסף.

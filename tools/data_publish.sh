@@ -17,7 +17,7 @@ STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 
 gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --latest=false --title "Open data" \
-  --notes "Israel's stops, lines, roads and fares as Kav reads them, rebuilt each night: manifest.json names the night and its files, <night>.<file>. What each file holds and its licence: https://kavapp.link/docs/data"
+  --notes "Israel's stops, lines, roads and fares as Kav reads them, rebuilt each night: manifest.json names the night and its files, <night>.<file>. What each file holds and its licence: https://kavapp.link/en/docs/data"
 # The night it replaces, kept beside it for whoever is halfway through it.
 previous=$(gh release download "$TAG" --pattern manifest.json --output - 2>/dev/null | jq -r '.folder' 2>/dev/null || true)
 

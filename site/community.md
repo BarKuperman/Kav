@@ -1,13 +1,13 @@
 ---
-title: Community sources
-description: Extension sources for Kav, listed automatically by a script.
+title: מקורות מהקהילה
+description: מקורות של תוספים לKav, שנוספים לרשימה אוטומטית על ידי סקריפט.
 aside: false
 outline: false
 editLink: false
 ---
 
-# Community sources
+# מקורות מהקהילה
 
-<p class="kav-caption">Listed by a script, with no review by Kav. <a href="/third-party-extensions">About third-party extensions</a></p>
+<p class="kav-caption">סקריפט מוסיף אותם, בלי בדיקה של Kav. <a href="/third-party-extensions">על תוספים של צד שלישי</a></p>
 
 <Community />

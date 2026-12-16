@@ -412,7 +412,8 @@ private fun SavedTripBell(entry: SavedTrips.Entry, onClick: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val revision = uk.noammm.kav.SavedTripReminders.revision.intValue
     val rule = remember(entry.id, revision) { uk.noammm.kav.SavedTripReminders.rule(ctx, entry.id) }
-    val active = rule != null && uk.noammm.kav.SavedTripReminders.allowed(ctx) && rule.next > 0
+    val active = rule != null && uk.noammm.kav.SavedTripReminders.allowed(ctx) &&
+        uk.noammm.kav.data.SavedTripReminderTimes.on(rule.next, rule.repeat)
     val label = if (rule == null) T("Set reminder for ${entry.journey.toLabel}", "הגדרת תזכורת ל${entry.journey.toLabel}")
         else T("Edit reminder for ${entry.journey.toLabel}", "עריכת תזכורת ל${entry.journey.toLabel}")
     Column(horizontalAlignment = Alignment.CenterHorizontally) {

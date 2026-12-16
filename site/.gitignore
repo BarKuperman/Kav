@@ -8,12 +8,12 @@ docs/live-sources.md
 docs/planner.md
 docs/predictor.md
 docs/training.md
-he/docs/self-hosting.md
-he/docs/api.md
-he/docs/live-sources.md
-he/docs/planner.md
-he/docs/predictor.md
-he/docs/training.md
+en/docs/self-hosting.md
+en/docs/api.md
+en/docs/live-sources.md
+en/docs/planner.md
+en/docs/predictor.md
+en/docs/training.md
 # Copied from server/selfhost/setup/static/ by scripts/sync-docs.mjs.
 public/js/qrcode.js
 # Written by scripts/community.mjs.

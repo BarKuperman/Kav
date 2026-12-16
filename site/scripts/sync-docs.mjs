@@ -1,4 +1,5 @@
-// Copies the repo's own Markdown into docs/ before every build, so the site never keeps a second copy of them.
+// Copies the repo's own Markdown into the site's docs before every build (English into en/docs/, Hebrew into docs/),
+// so the site never keeps a second copy of them.
 // Links between these files become site links; links to anything else in the repo go to it on GitHub.
 import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync } from 'node:fs'
 import { dirname, join, normalize, posix } from 'node:path'
@@ -10,7 +11,7 @@ const repo = process.env.KAV_REPO || join(site, '..')
 const GITHUB = 'https://github.com/ImNoammm/kav/blob/main/'
 const RAW = 'https://raw.githubusercontent.com/ImNoammm/kav/main/'
 
-// Repo file -> page under docs/, in sidebar order.
+// Repo file -> page under docs/ (and en/docs/), in sidebar order.
 export const DOCS = [
   ['server/selfhost/README.md', 'self-hosting'],
   ['server/API.md', 'api'],
@@ -31,7 +32,7 @@ function link(target, from, hebrew = false) {
   const [path, hash = ''] = target.split('#')
   const file = posix.normalize(posix.join(posix.dirname(from), path))
   const page = PAGES.get(file)
-  if (page) return `${hebrew ? '/he' : ''}/docs/${page}${hash ? '#' + hash : ''}`
+  if (page) return `${hebrew ? '' : '/en'}/docs/${page}${hash ? '#' + hash : ''}`
   if (/\.(png|jpe?g|gif|svg|webp)$/i.test(file)) return RAW + file
   return GITHUB + file + (hash ? '#' + hash : '')
 }
@@ -70,20 +71,20 @@ let missing = 0
 for (const [file, page] of DOCS) {
   const source = join(repo, file)
   if (!existsSync(source)) {
-    console.warn(`sync-docs: ${file} is missing, docs/${page}.md left out`)
+    console.warn(`sync-docs: ${file} is missing, en/docs/${page}.md left out`)
     missing++
     continue
   }
   const markdown = readFileSync(source, 'utf8')
   const title = (markdown.match(/^#\s+(.+)$/m) || [, page])[1].trim()
   const front = `---\ntitle: ${JSON.stringify(title)}\neditLink: true\nsource: ${JSON.stringify(file)}\n---\n\n`
-  writeFileSync(join(site, 'docs', page + '.md'), front + convert(markdown, file))
+  writeFileSync(join(site, 'en', 'docs', page + '.md'), front + convert(markdown, file))
   const hebrewFile = file.replace(/\.md$/, '.he.md')
   if (existsSync(join(repo, hebrewFile))) {
     const hebrew = readFileSync(join(repo, hebrewFile), 'utf8')
     const title = (hebrew.match(/^#\s+(.+)$/m) || [, page])[1].trim()
     const front = `---\ntitle: ${JSON.stringify(title)}\neditLink: true\nsource: ${JSON.stringify(hebrewFile)}\n---\n\n`
-    writeFileSync(join(site, 'he', 'docs', page + '.md'), front + convert(hebrew, file, true))
+    writeFileSync(join(site, 'docs', page + '.md'), front + convert(hebrew, file, true))
   }
 }
 console.log(`sync-docs: ${DOCS.length - missing} of ${DOCS.length} docs copied from ${normalize(repo)}`)

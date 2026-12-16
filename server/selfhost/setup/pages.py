@@ -16,7 +16,7 @@ S = None  # server.py, set as it starts
 STEPS = ("live", "address", "access", "parts", "review")
 STEP_NAMES = ("Live buses", "Address", "Who may use it", "Parts", "Ready")
 REPO = "https://github.com/ImNoammm/kav"
-DOCS = "https://kavapp.link/docs/self-hosting"  # the guide; each part of this page links its own section
+DOCS = "https://kavapp.link/en/docs/self-hosting"  # the guide; each part of this page links its own section
 
 
 def esc(v):

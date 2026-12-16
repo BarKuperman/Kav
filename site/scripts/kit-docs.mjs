@@ -1,12 +1,14 @@
 // Copies the extension kit's docs, its Kotlin starter and its source template onto this site, under
-// docs/extensions/, so the developer page links here and not to the kit's repository. The kit lives outside Kav's
-// repository, so the pages are written once and committed; run this again when the kit changes:
+// en/docs/extensions/ (they are in English only), so the developer page links here and not to the kit's repository.
+// The kit lives outside Kav's repository, so the pages are written once and committed; run this again when the kit
+// changes:
 //
 //   node scripts/kit-docs.mjs <kit checkout>      (or KAV_KIT=<kit checkout>)
 //
 // Links between the docs become site links, and the API's package is written as Kav 5 names it (kav.kavapp.api).
 // It also writes the file for a developer's AI agent: everything above and the API's own sources in one plain file,
-// public/docs/extensions/agent.txt (and the same as a page, docs/extensions/agent.md), and the API jar beside it.
+// public/docs/extensions/agent.txt (and the same as a page, en/docs/extensions/agent.md), and the API jar beside it.
+// Those two are files, not pages, so they stay at /docs/extensions/ in no language.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -14,7 +16,7 @@ import { fileURLToPath } from 'node:url'
 const site = join(dirname(fileURLToPath(import.meta.url)), '..')
 const kit = process.argv[2] || process.env.KAV_KIT
 if (!kit || !existsSync(join(kit, 'docs'))) throw new Error('give the kit checkout: node scripts/kit-docs.mjs <kit>')
-const out = join(site, 'docs', 'extensions')
+const out = join(site, 'en', 'docs', 'extensions')
 mkdirSync(out, { recursive: true })
 
 // Kit doc -> page, in the order the developer page lists them.
@@ -30,7 +32,7 @@ const DOCS = [
 const PAGES = new Map([...DOCS, ['../starter-kotlin', 'starter'], ['../template', 'template']])
 
 // What the template's README points to beside it, as this site has it.
-const OTHER = { 'add-to-kav.svg': '/img/add-to-kav.svg', LICENSE: '/docs/license' }
+const OTHER = { 'add-to-kav.svg': '/img/add-to-kav.svg', LICENSE: '/en/docs/license' }
 
 // HTML a doc may really mean; any other <word> is a placeholder like <folder>, escaped so Vue doesn't read it.
 const HTML = new Set(['a', 'img', 'br', 'p', 'div', 'span', 'details', 'summary', 'sub', 'sup', 'kbd', 'b', 'i', 'em',
@@ -45,7 +47,7 @@ function link(target) {
   const [path, hash = ''] = target.split('#')
   if (path.startsWith('../samples/')) return `https://github.com/ImNoammm/kav-extension-kit/blob/main/${path.slice(3)}${hash ? '#' + hash : ''}`
   const page = PAGES.get(path.replace(/^\.\//, '').replace(/\/$/, ''))
-  return page ? `/docs/extensions/${page}${hash ? '#' + hash : ''}` : (OTHER[path] ?? target)
+  return page ? `/en/docs/extensions/${page}${hash ? '#' + hash : ''}` : (OTHER[path] ?? target)
 }
 
 function prose(text) {
@@ -126,7 +128,7 @@ const api = readdirSync(apiDir).filter((f) => f.endsWith('.java')).sort()
 const agent = [
   '# Building a Kav extension',
   '',
-  `Everything an AI coding agent needs to build an extension for Kav, the Android transit app for Israel, in one file. Nothing else is needed. The same file as a page: ${SITE}/docs/extensions/agent. Covers API levels 3 to 5. API 5 requires Kav 5.2 or newer (minKav 48).`,
+  `Everything an AI coding agent needs to build an extension for Kav, the Android transit app for Israel, in one file. Nothing else is needed. The same file as a page: ${SITE}/en/docs/extensions/agent. Covers API levels 3 to 5. API 5 requires Kav 5.2 or newer (minKav 48).`,
   '',
   '## What a Kav extension is',
   '',
@@ -170,7 +172,7 @@ const agent = [
   '',
   '## Publishing: the source template',
   '',
-  nested(readFileSync(join(kit, 'template', 'README.md'), 'utf8').replace(/^#\s+.+\n+/, '')).replace(/\]\(add-to-kav\.svg\)/, `](${SITE}/img/add-to-kav.svg)`).replace(/\]\(LICENSE\)/, `](${SITE}/docs/license)`),
+  nested(readFileSync(join(kit, 'template', 'README.md'), 'utf8').replace(/^#\s+.+\n+/, '')).replace(/\]\(add-to-kav\.svg\)/, `](${SITE}/img/add-to-kav.svg)`).replace(/\]\(LICENSE\)/, `](${SITE}/en/docs/license)`),
   '',
   codeBlock('.github/workflows/release.yml', join(kit, 'template', '.github/workflows/release.yml')),
   '',
@@ -178,4 +180,4 @@ const agent = [
 writeFileSync(join(publicDir, 'agent.txt'), agent)
 page('agent', 'For your agent', `> This page as plain text, to give an AI coding agent: <a href="${RAW}">${SITE}${RAW}</a>\n\n${convert(agent.replace(/^# .+\n/, '# For your agent\n'))}`)
 
-console.log(`kit-docs: ${DOCS.length} docs, the starter and the template written to docs/extensions/`)
+console.log(`kit-docs: ${DOCS.length} docs, the starter and the template written to en/docs/extensions/`)

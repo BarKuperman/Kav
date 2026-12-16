@@ -1,6 +1,6 @@
 ---
-title: For developers
-description: Israel's stops, lines, roads and fares as free files to download.
+title: למפתחים
+description: תחנות, קווים, תוואים, מחירים, עומס וצי אוטובוסים בישראל, בקבצים חופשיים להורדה.
 ---
 
 <script setup lang="ts">
@@ -23,14 +23,14 @@ function date(value: unknown, time = false) {
   if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 19) !== value.slice(0, 19)) return ''
   const instant = time ? new Date(value) : parsed
   if (!Number.isFinite(instant.getTime())) return ''
-  return new Intl.DateTimeFormat('en-GB', {
+  return new Intl.DateTimeFormat('he-IL', {
     day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
     ...(time ? { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'short' } as const : {}),
   }).format(instant)
 }
 
 function freshness(name: string) {
-  const fallback = 'Every night'
+  const fallback = 'בכל לילה'
   const entry = manifest.value.files?.find((file) => file?.name === name)
   if (!Array.isArray(entry?.sources)) return fallback
   // Track data needs the extract's own date, not the timetable's.
@@ -51,67 +51,64 @@ onMounted(async () => {
 })
 </script>
 
-# For developers
 
-Kav reads Israel's public transport data every night and puts right what it can. You can build on that too:
+# למפתחים
 
-- **Everything that can be a file is a free download**: stops, lines, their roads, operators, the official fares, how busy lines usually are and bus types.
-  You can fetch these files straight from the addresses below, from your app or your server.
-  No API key or account required.
-- **Live data** (arrivals at stops, bus positions, alerts) isn't open as an API: see [Live data](#live-data).
+בכל לילה Kav קוראת את נתוני התחבורה הציבורית בישראל ומתקנת בהם מה שאפשר. אפשר לבנות על זה גם בפרויקט שלכם:
 
-## The files
+- **כל מה שאפשר לשים בקובץ זמין להורדה בחינם**: תחנות, קווים והתוואי שלהם, מפעילים, המחירים הרשמיים, כמה עמוסים הקווים בדרך כלל וסוגי האוטובוסים.
+  אפשר להוריד את הקבצים ישר מהכתובות שלמטה, מהאפליקציה או מהשרת שלכם, בלי מפתח API ובלי חשבון.
+- **נתונים בזמן אמת** (הגעות לתחנות, מיקומי אוטובוסים והתראות) לא פתוחים כAPI. פרטים ב[נתונים בזמן אמת](#live-data).
 
-From the Ministry of Transport's timetable, Tel Aviv's weekend lines and OpenStreetMap, at:
+## הקבצים {#the-files}
 
-- `https://kavapp.link/data/v1/<file>`, on Kav's site
-- `https://github.com/ImNoammm/kav/releases/download/data/manifest.json` on GitHub, which names the night: each of its
-  files is beside it as `<night>.<file>`, for example `20261113T235802Z.stops.csv.gz`
+הנתונים מגיעים מלוח הזמנים של משרד התחבורה, מקווי סוף השבוע של תל אביב ומOpenStreetMap, ונמצאים בכתובות:
+
+- `https://kavapp.link/data/v1/<file>`, באתר של Kav
+- `https://github.com/ImNoammm/kav/releases/download/data/manifest.json`, בGitHub. המניפסט אומר מאיזה לילה הוא,
+  והקבצים שלו נמצאים לידו בשם `<night>.<file>`, למשל `20261113T235802Z.stops.csv.gz`
 
 <p>
-  Every file is rebuilt every night.
-  <template v-if="timetablePublished">Files built from the Ministry of Transport's timetable come from the one published {{ timetablePublished }}.</template>
-  <span v-if="lastBuilt">{{ ' ' }}Last built: {{ lastBuilt }}</span>
+  כל הקבצים נבנים מחדש בכל לילה.
+  <template v-if="timetablePublished">הקבצים שנבנים מלוח הזמנים של משרד התחבורה מגיעים מהגרסה שפורסמה ב-{{ timetablePublished }}.</template>
+  <span v-if="lastBuilt">{{ ' ' }}הבנייה האחרונה: {{ lastBuilt }}</span>
 </p>
 
-| File | What's in it | Size | License | Data from |
+| קובץ | מה יש בו | גודל | רישיון | תאריך המקור |
 | --- | --- | --- | --- | --- |
-| [`stops.csv.gz`](https://kavapp.link/data/v1/stops.csv.gz) | Every stop and station: code, names in Hebrew, English and Arabic, city, platform, position, the routes that call there | 2.1 MB | CC BY 4.0 | {{ freshness('stops.csv.gz') }} |
-| [`routes.csv.gz`](https://kavapp.link/data/v1/routes.csv.gz) | Every route (a line one way): operator, number, where it goes from and to, direction, kind, color | 0.4 MB | CC BY 4.0, `color` GPL-3.0 | {{ freshness('routes.csv.gz') }} |
-| [`operators.csv.gz`](https://kavapp.link/data/v1/operators.csv.gz) | Every operator, with its English name and color | 1 KB | CC BY 4.0, `color` GPL-3.0 | {{ freshness('operators.csv.gz') }} |
-| [`roads.geojson.gz`](https://kavapp.link/data/v1/roads.geojson.gz) | The road each bus, light rail and cable car route takes | 28 MB | CC BY 4.0 | {{ freshness('roads.geojson.gz') }} |
-| [`rail-roads.geojson.gz`](https://kavapp.link/data/v1/rail-roads.geojson.gz) | The trains' roads, along OpenStreetMap's tracks | 0.4 MB | ODbL 1.0 | {{ freshness('rail-roads.geojson.gz') }} |
-| [`fares.csv.gz`](https://kavapp.link/data/v1/fares.csv.gz) | The official fare between every pair of stops the ministry prices | 2.9 MB | CC BY 4.0 | {{ freshness('fares.csv.gz') }} |
-| [`fares.json.gz`](https://kavapp.link/data/v1/fares.json.gz) | What each fare is for, whole-line fares, day passes, and the rules | 13 KB | CC BY 4.0 | {{ freshness('fares.json.gz') }} |
-| [`busy.csv.gz`](https://kavapp.link/data/v1/busy.csv.gz) | Kav's usual busyness level per route, direction and hour of the week | Varies | Data.gov.il terms | {{ freshness('busy.csv.gz') }} |
-| [`fleet.csv.gz`](https://kavapp.link/data/v1/fleet.csv.gz) | Bus size, seats, year and power, keyed by number plate | Varies | Data.gov.il terms | {{ freshness('fleet.csv.gz') }} |
-| [`manifest.json`](https://kavapp.link/data/v1/manifest.json) | When the files were built, from what, and each one's size and sha256 | 5 KB | | {{ freshness('manifest.json') }} |
+| [`stops.csv.gz`](https://kavapp.link/data/v1/stops.csv.gz) | כל תחנה, כולל תחנות מרכזיות ותחנות רכבת: קוד, שמות בעברית, באנגלית ובערבית, עיר, רציף, מיקום והמסלולים שעוצרים בה | 2.1 MB | CC BY 4.0 | {{ freshness('stops.csv.gz') }} |
+| [`routes.csv.gz`](https://kavapp.link/data/v1/routes.csv.gz) | כל מסלול (קו בכיוון אחד): מפעיל, מספר, מאיפה ולאן, כיוון, סוג וצבע | 0.4 MB | CC BY 4.0, `color` GPL-3.0 | {{ freshness('routes.csv.gz') }} |
+| [`operators.csv.gz`](https://kavapp.link/data/v1/operators.csv.gz) | כל מפעיל, עם השם שלו באנגלית והצבע שלו | 1 KB | CC BY 4.0, `color` GPL-3.0 | {{ freshness('operators.csv.gz') }} |
+| [`roads.geojson.gz`](https://kavapp.link/data/v1/roads.geojson.gz) | התוואי של כל מסלול אוטובוס, רכבת קלה ורכבל | 28 MB | CC BY 4.0 | {{ freshness('roads.geojson.gz') }} |
+| [`rail-roads.geojson.gz`](https://kavapp.link/data/v1/rail-roads.geojson.gz) | תוואי הרכבות, לאורך המסילות של OpenStreetMap | 0.4 MB | ODbL 1.0 | {{ freshness('rail-roads.geojson.gz') }} |
+| [`fares.csv.gz`](https://kavapp.link/data/v1/fares.csv.gz) | המחיר הרשמי בין כל שתי תחנות שהמשרד קבע להן מחיר | 2.9 MB | CC BY 4.0 | {{ freshness('fares.csv.gz') }} |
+| [`fares.json.gz`](https://kavapp.link/data/v1/fares.json.gz) | למה משמש כל תעריף, תעריפים לכל הקו, חופשי יומי והכללים | 13 KB | CC BY 4.0 | {{ freshness('fares.json.gz') }} |
+| [`busy.csv.gz`](https://kavapp.link/data/v1/busy.csv.gz) | רמת העומס הרגילה לפי Kav, לכל מסלול, כיוון ושעה בשבוע | משתנה | תנאי Data.gov.il | {{ freshness('busy.csv.gz') }} |
+| [`fleet.csv.gz`](https://kavapp.link/data/v1/fleet.csv.gz) | גודל האוטובוס, מושבים, שנה והנעה, לפי מספר רישוי | משתנה | תנאי Data.gov.il | {{ freshness('fleet.csv.gz') }} |
+| [`manifest.json`](https://kavapp.link/data/v1/manifest.json) | מתי נבנו הקבצים, מאיזה מקור, והגודל והsha256 של כל קובץ | 5 KB | | {{ freshness('manifest.json') }} |
 
-A file's sha256 in the manifest changes only when its content does, so the manifest tells you whether there is anything new to download.
+הsha256 של קובץ במניפסט משתנה רק כשהתוכן שלו משתנה, אז מהמניפסט יודעים אם יש משהו חדש להוריד.
 
-### Staying up to date
+### להישאר מעודכנים {#staying-up-to-date}
 
-1. Fetch [`manifest.json`](https://kavapp.link/data/v1/manifest.json) at most once a day.
-2. Compare each file's sha256 with the one you have.
-3. Download only the files that changed.
-4. For a matching set, use the night's own addresses: `https://kavapp.link/data/v1/<folder>/<file>`.
-   The manifest's `folder` names the night; the last two nights stay available.
-5. The same manifest is mirrored on [GitHub](https://github.com/ImNoammm/kav/releases/download/data/manifest.json).
+1. מורידים את [`manifest.json`](https://kavapp.link/data/v1/manifest.json) לכל היותר פעם ביום.
+2. משווים את הsha256 של כל קובץ למה שכבר יש אצלכם.
+3. מורידים רק את הקבצים שהשתנו.
+4. כדי שכל הקבצים יהיו מאותו לילה, משתמשים בכתובות של הלילה עצמו: `https://kavapp.link/data/v1/<folder>/<file>`.
+   השדה `folder` במניפסט הוא השם של הלילה, ושני הלילות האחרונים נשארים זמינים.
+5. אותו מניפסט נמצא גם ב-[GitHub](https://github.com/ImNoammm/kav/releases/download/data/manifest.json).
 
-If your app has many users, fetch from your own server and pass the files on, rather than fetching from every user's phone.
-For heavy use, take the same files from the [GitHub copy](https://github.com/ImNoammm/kav/releases/download/data/manifest.json).
+אם לאפליקציה שלכם יש הרבה משתמשים, עדיף להוריד את הקבצים לשרת שלכם ולהעביר אותם משם, במקום שכל טלפון יוריד אותם לבד.
+בשימוש כבד, קחו את אותם קבצים מה[עותק בGitHub](https://github.com/ImNoammm/kav/releases/download/data/manifest.json).
 
-Only `rail-roads.geojson.gz` holds OpenStreetMap data. The stops are where the ministry's timetable puts them (Tel
-Aviv's, for its weekend lines' own stops).
+רק ב-`rail-roads.geojson.gz` יש נתונים מOpenStreetMap. התחנות נמצאות איפה שלוח הזמנים של המשרד שם אותן (או של תל אביב, בתחנות של קווי סוף השבוע שלה).
 
-Every data file is gzipped. CSV files are UTF-8 with a header row; read columns by name, not by their position.
-GeoJSON follows RFC 7946, so coordinates are longitude first. Codes and ids are the ministry's own, the same ones its
-live feed and [Kav's API](/docs/api) use.
+כל קובצי הנתונים דחוסים בgzip. קובצי הCSV הם UTF-8 עם שורת כותרות. קראו עמודות לפי השם שלהן, לא לפי המיקום.
+הGeoJSON לפי RFC 7946, אז קו האורך בא ראשון. הקודים והמזהים הם של המשרד, אותם שמופיעים בנתוני זמן האמת שלו וב[API של Kav](/docs/api).
 
-The files are under `/data/v1/`, and the manifest's `format` and `version` (`kav-open-data`, `1`) say which layout they
-are in.
+הקבצים נמצאים תחת `/data/v1/`, והשדות `format` ו-`version` במניפסט (`kav-open-data`, `1`) אומרים באיזה מבנה הם.
 
-### manifest.json
+### manifest.json {#manifestjson}
 
 ```json
 {"format": "kav-open-data", "version": 1, "built": "2026-11-13T23:58:02+00:00", "folder": "20261113T235802Z",
@@ -124,15 +121,14 @@ are in.
  "licences": {"CC-BY-4.0": {"name": "Creative Commons Attribution 4.0", "url": "https://creativecommons.org/licenses/by/4.0/"}}}
 ```
 
-- `files`: each file with its size, sha256, rows (features for GeoJSON), `licence`, the credit that license asks for
-  (its own sources'), where it comes from and what Kav changed.
-- `sources`: the ministry's timetable as it was that night (`published` is the time inside its zip, `from` and `to` the
-  days its calendars cover), the OpenStreetMap extract the trains were matched on (its sha256), and the others used.
-- `folder`: the night. Its files are also at `https://kavapp.link/data/v1/<folder>/<file>`, the night's own address,
-  cached for a year; the plain addresses give the latest night, its files cached for an hour and its `manifest.json`
-  and signature for five minutes. The last two nights are kept, on Kav's site and on GitHub.
+- `files`: כל קובץ עם הגודל, הsha256, מספר השורות (בGeoJSON, מספר הfeatures), הרישיון, הקרדיט שהרישיון דורש (למקורות של הקובץ), מאיפה הוא מגיע ומה Kav שינתה בו.
+- `sources`: לוח הזמנים של המשרד כמו שהיה באותו לילה (`published` הוא הזמן שבתוך הzip שלו, ו-`from` ו-`to` הם הימים שהלוח מכסה),
+  קובץ הOpenStreetMap שהרכבות הותאמו אליו (והsha256 שלו), ושאר המקורות.
+- `folder`: הלילה. הקבצים שלו נמצאים גם ב-`https://kavapp.link/data/v1/<folder>/<file>`, הכתובת הקבועה של הלילה, עם מטמון לשנה.
+  הכתובות הרגילות נותנות את הלילה האחרון: הקבצים במטמון לשעה, ו-`manifest.json` והחתימה לחמש דקות.
+  שני הלילות האחרונים נשמרים, באתר של Kav ובGitHub.
 
-`manifest.json.sig` beside it is the manifest's ECDSA P-256 SHA-256 signature, in base64. To check a download:
+ליד המניפסט יש `manifest.json.sig`: חתימת ECDSA P-256 SHA-256 שלו, בbase64. ככה בודקים הורדה:
 
 ```sh
 curl -sO https://kavapp.link/data/v1/manifest.json -sO https://kavapp.link/data/v1/manifest.json.sig
@@ -142,202 +138,173 @@ openssl dgst -sha256 -verify kav-data.pem -signature manifest.sig manifest.json
 jq -r '.files[] | "\(.sha256)  \(.name)"' manifest.json | sha256sum --check
 ```
 
-On GitHub the signature is `<folder>.manifest.json.sig`, beside `<folder>.manifest.json`, the same manifest under
-the night's own name. While `manifest.json` is being switched to a new night it may be missing for a moment: ask again.
+בGitHub החתימה היא `<folder>.manifest.json.sig`, ליד `<folder>.manifest.json`, שהוא אותו מניפסט בשם של הלילה. בזמן המעבר ללילה חדש `manifest.json` יכול להיעלם לרגע. אם זה קורה, מבקשים שוב.
 
-The data key's [public half](https://kavapp.link/data/public-key.b64) is also installed with the pull job. Pin a copy from a trusted installation before verifying future downloads.
+[המפתח הציבורי של הנתונים](https://kavapp.link/data/public-key.b64) מותקן גם יחד עם משימת המשיכה. שמרו עותק שלו מהתקנה שאתם סומכים עליה, ובדקו מולו את ההורדות הבאות.
 
-### How a night is checked
+### מה בודקים בכל לילה {#how-a-night-is-checked}
 
-Before a night is signed and published, the gate (`tools/open_data.py check`) checks that:
+לפני שלילה נחתם ומתפרסם, `tools/open_data.py check` בודק ש:
 
-- the manifest has every field of its type, in its range and of its shape, by the same list of rules Kav's site
-  applies before it takes a night, and names the nine files;
-- each file matches its size and sha256, has the columns this version writes, and its measured row count matches
-  the manifest and has at least about seven tenths of the rows of 13 November 2026's (15 November for busy and fleet);
-- both GeoJSON files parse as FeatureCollections of LineStrings with finite coordinate pairs;
-- no file has under 90% of last night's rows or bytes;
-- every route, operator, road and fare a file names is in the others, the roads cover 95% of the ministry's lines and
-  of its trains, and 75% of the stops have a line calling at them;
-- every stop is in Israel or the West Bank: within 2 km of [Natural Earth](https://www.naturalearthdata.com)'s
-  outline, whose lines are good to about a kilometer and a half;
-- against last night's stops, none moved more than 1 km, and no more than 0.1% of them more than 50 m. The
-  ministry's own feed, night to night from 16 July to 13 November 2026, moved one stop 751 m at most, and never more
-  than 0.026% of the stops over 50 m in a night.
+- במניפסט יש כל שדה, מהסוג, בטווח ובמבנה הנכונים, לפי אותה רשימת כללים שהאתר של Kav בודק לפני שהוא מקבל לילה, ומופיעים בו תשעת הקבצים;
+- כל קובץ תואם לגודל ולsha256 שלו, יש בו את העמודות שהגרסה הזאת כותבת, מספר השורות שנספר בו תואם למניפסט, ויש בו לפחות בערך שבע עשיריות מהשורות של 13 בנובמבר 2026 (של 15 בנובמבר בעומס ובצי האוטובוסים);
+- שני קובצי הGeoJSON נקראים כFeatureCollections של LineStrings, וכל זוגות הקואורדינטות בהם הם מספרים סופיים;
+- אף קובץ לא ירד מתחת ל-90% מהשורות או מהבתים של הלילה הקודם;
+- כל מסלול, מפעיל, תוואי ומחיר שמופיעים בקובץ אחד נמצאים גם בשאר הקבצים, התוואים מכסים 95% מהקווים של המשרד ומהרכבות שלו, ול-75% מהתחנות יש קו שעוצר בהן;
+- כל תחנה נמצאת בישראל או בגדה המערבית: עד 2 קילומטר מקו הגבול של [Natural Earth](https://www.naturalearthdata.com), שהדיוק שלו הוא בערך קילומטר וחצי;
+- לעומת התחנות של הלילה הקודם, אף תחנה לא זזה יותר מקילומטר, ולא יותר מ-0.1% מהתחנות זזו יותר מ-50 מטר.
+  בנתונים של המשרד עצמו, מלילה ללילה בין 16 ביולי ל-13 בנובמבר 2026, תחנה זזה לכל היותר 751 מטר,
+  ואף פעם לא זזו בלילה אחד יותר מ-0.026% מהתחנות יותר מ-50 מטר.
 
-Without last night's files to compare with, nothing is published but the very first night. A real drop or move goes
-through only when a person runs it by hand.
+בלי הקבצים של הלילה הקודם להשוואה לא מתפרסם כלום, חוץ מהלילה הראשון ממש. ירידה או תזוזה אמיתית עוברת רק כשמישהו מריץ את הפרסום ידנית.
 
-The gate catches Kav's own pipeline going wrong, or a broken feed. It doesn't check that the ministry's data is right:
-the files keep the ministry's own stop positions, fares and timetable, so a stop it puts in the wrong place within
-those bounds, a wrong fare or a wrong trip passes, as does any change smaller than the bounds.
+הבדיקה תופסת תקלה בתהליך של Kav עצמה, או מקור נתונים שבור. היא לא בודקת שהנתונים של המשרד נכונים: הקבצים שומרים את מיקומי התחנות, המחירים ולוח הזמנים של המשרד כמו שהם. לכן תחנה שהמשרד שם במקום הלא נכון בתוך הגבולות האלה, מחיר שגוי או נסיעה שגויה יעברו את הבדיקה, וכך גם כל שינוי שקטן מהגבולות.
 
-### stops.csv.gz
+### stops.csv.gz {#stopscsvgz}
 
-One row for each of the ministry's stops and stations, and the few stops of Tel Aviv's weekend lines that aren't the
-ministry's.
+שורה לכל תחנה של המשרד, כולל תחנות מרכזיות ותחנות רכבת, וגם לכמה תחנות של קווי סוף השבוע של תל אביב שלא שייכות למשרד.
 
-| Column | What it is |
+| עמודה | מה יש בה |
 | --- | --- |
-| `stop_id` | The ministry's GTFS `stop_id`. The weekend lines' own stops are 9,000,000 and up |
-| `code` | The number on the stop's sign, which the live feed and Kav's API use. A bus station's platforms share their station's |
-| `name_he`, `name_en`, `name_ar` | The stop's name, and the ministry's English and Arabic for it (empty where it has none) |
-| `street_he`, `city_he`, `city_en` | Taken out of the ministry's `stop_desc` |
-| `platform` | A bus station platform's number |
-| `lat`, `lon` | Where the ministry's timetable puts the stop (Tel Aviv's, for its weekend lines' own stops) |
-| `location_type`, `parent_station` | As GTFS has them: `1` is a station |
-| `route_ids` | Every route that calls at the stop, space separated (`routes.csv.gz`) |
+| `stop_id` | ה-`stop_id` של המשרד בGTFS. התחנות של קווי סוף השבוע מתחילות מ-9,000,000 |
+| `code` | המספר שעל שלט התחנה, שמופיע בנתוני זמן האמת ובAPI של Kav. לרציפים בתחנה מרכזית יש את הקוד של התחנה |
+| `name_he`, `name_en`, `name_ar` | שם התחנה, והשמות שהמשרד נתן לה באנגלית ובערבית (ריק אם אין) |
+| `street_he`, `city_he`, `city_en` | נלקחים מתוך `stop_desc` של המשרד |
+| `platform` | מספר הרציף בתחנה מרכזית |
+| `lat`, `lon` | איפה שלוח הזמנים של המשרד שם את התחנה (של תל אביב, בתחנות של קווי סוף השבוע שלה) |
+| `location_type`, `parent_station` | כמו בGTFS: `1` היא תחנה |
+| `route_ids` | כל המסלולים שעוצרים בתחנה, עם רווח ביניהם (`routes.csv.gz`) |
 
 ```csv
 stop_id,code,name_he,name_en,name_ar,street_he,city_he,city_en,platform,lat,lon,location_type,parent_station,route_ids
 1,38831,בי''ס בר לב/בן יהודה,Bar Lev School/Ben Yehuda,مدرسة بار ليڤ/بن يهودا,בן יהודה 74,כפר סבא,Kfar Saba,,32.183985,34.917554,0,,26993
 ```
 
-### routes.csv.gz
+### routes.csv.gz {#routescsvgz}
 
-One row for each route: a line, one way, one variant, as the ministry's timetable has them, and Tel Aviv's weekend lines
-(9,000,000 and up).
+שורה לכל מסלול: קו אחד, בכיוון אחד ובחלופה אחת, כמו בלוח הזמנים של המשרד. גם קווי סוף השבוע של תל אביב נמצאים כאן (מ-9,000,000 ומעלה).
 
-| Column | What it is |
+| עמודה | מה יש בה |
 | --- | --- |
-| `route_id` | The ministry's GTFS `route_id`, the route in its live feed and in Kav's API |
-| `agency_id`, `operator_he` | Who runs it (`operators.csv.gz`) |
-| `number` | The line's number on the bus. Trains have none |
-| `name_he` | The ministry's own name for the route |
-| `from_he`, `from_city_he`, `to_he`, `to_city_he` | Where it starts and ends, read out of that name as Kav shows it |
-| `from_en`, `from_city_en`, `to_en`, `to_city_en` | The same in the ministry's English, where it has it |
-| `headsign_he` | The destination its trips most often show |
-| `mot_line_id`, `direction`, `variant` | The ministry's catalog number for the line (shared by both ways and every variant), the direction and the variant, from its `route_desc`. A train route has only the first |
-| `type` | The GTFS route type as Kav reads it: `3` bus, `0` light rail, `2` train, `5` cable car, `7` the Carmelit, `711` shuttle, `715` on demand bus, `8` share taxi |
-| `kind` | The same in a word: `bus`, `light_rail`, `train`, `cable_car`, `funicular`, `shuttle`, `on_demand_bus`, `share_taxi` |
-| `mot_color` | The ministry's own `route_color` (hex, no `#`), where it gives one |
-| `color` | The color Kav draws the line in (hex, no `#`): the mode's for trains, light rail and the rest, else the operator's |
+| `route_id` | ה-`route_id` של המשרד בGTFS, אותו מסלול בנתוני זמן האמת שלו ובAPI של Kav |
+| `agency_id`, `operator_he` | מי מפעיל אותו (`operators.csv.gz`) |
+| `number` | מספר הקו שעל האוטובוס. לרכבות אין |
+| `name_he` | השם שהמשרד נתן למסלול |
+| `from_he`, `from_city_he`, `to_he`, `to_city_he` | המוצא והיעד, כמו שKav קוראת אותם מהשם ומציגה אותם |
+| `from_en`, `from_city_en`, `to_en`, `to_city_en` | אותו דבר באנגלית של המשרד, אם יש |
+| `headsign_he` | היעד שמופיע הכי הרבה בנסיעות שלו |
+| `mot_line_id`, `direction`, `variant` | מספר הקו בקטלוג של המשרד (אותו מספר לשני הכיוונים ולכל החלופות), הכיוון והחלופה, מתוך `route_desc`. למסלול רכבת יש רק את הראשון |
+| `type` | סוג המסלול בGTFS, כמו שKav קוראת אותו: `3` אוטובוס, `0` רכבת קלה, `2` רכבת, `5` רכבל, `7` הכרמלית, `711` שאטל, `715` אוטובוס בהזמנה, `8` מונית שירות |
+| `kind` | אותו סוג במילה: `bus`, `light_rail`, `train`, `cable_car`, `funicular`, `shuttle`, `on_demand_bus`, `share_taxi` |
+| `mot_color` | ה-`route_color` של המשרד (hex בלי `#`), אם יש |
+| `color` | הצבע שKav מציירת בו את הקו (hex בלי `#`): ברכבות, ברכבת הקלה ובשאר, הצבע של סוג התחבורה, ואחרת הצבע של המפעיל |
 
 ```csv
 route_id,agency_id,operator_he,number,name_he,from_he,from_city_he,to_he,to_city_he,from_en,from_city_en,to_en,to_city_en,headsign_he,mot_line_id,direction,variant,type,kind,mot_color,color
 6768,3,אגד,550,מלון יפה נוף-ערד<->קניון איילון-בני ברק-2#,מלון יפה נוף,ערד,קניון איילון,בני ברק,Yefe Nof Hotel,Arad,Ayalon Mall,Bnei Brak,בני ברק_קניון איילון,10550,2,#,3,bus,,018369
 ```
 
-### operators.csv.gz
+### operators.csv.gz {#operatorscsvgz}
 
-`agency_id`, `name_he`, `name_en`, `url`, `phone`, `color`: the ministry's operators, with the English names and colors
-Kav uses. The operators' colors are Sammy Zaionz's.
+`agency_id`, `name_he`, `name_en`, `url`, `phone`, `color`: המפעילים של המשרד, עם השמות באנגלית והצבעים שKav משתמשת בהם. צבעי המפעילים הם של Sammy Zaionz.
 
-### roads.geojson.gz and rail-roads.geojson.gz
+### `roads.geojson.gz` ו-`rail-roads.geojson.gz` {#roadsgeojsongz-and-rail-roadsgeojsongz}
 
-A FeatureCollection with one LineString for each road, to five decimals (about a meter). Each feature lists every route
-whose trips most often take that road.
+FeatureCollection עם LineString אחד לכל תוואי, בדיוק של חמש ספרות אחרי הנקודה (בערך מטר). בכל feature מופיעים כל המסלולים שרוב הנסיעות שלהם עוברות בתוואי הזה.
 
 ```json
 {"type": "Feature", "properties": {"route_ids": ["317"], "number": "24", "agency_id": 14, "type": 3},
  "geometry": {"type": "LineString", "coordinates": [[35.229, 33.09026], [35.22905, 33.09015], ...]}}
 ```
 
-The ministry's timetable has no roads for trains. `rail-roads.geojson.gz` has them, made by matching its trains to
-OpenStreetMap's tracks with [pfaedle](https://github.com/ad-freiburg/pfaedle). That makes it OpenStreetMap data, under
-its own license.
+בלוח הזמנים של המשרד אין תוואים לרכבות. הם נמצאים ב-`rail-roads.geojson.gz`, שנבנה מהתאמה של הרכבות למסילות של OpenStreetMap עם [pfaedle](https://github.com/ad-freiburg/pfaedle). לכן אלה נתונים של OpenStreetMap, ברישיון של OpenStreetMap.
 
-### fares.csv.gz and fares.json.gz
+### `fares.csv.gz` ו-`fares.json.gz` {#farescsvgz-and-faresjsongz}
 
-The fare files are the ministry's published prices, as data; Kav's files and API do not sell tickets or take payment.
+קובצי המחירים הם המחירים שהמשרד פרסם, כנתונים. הקבצים והAPI של Kav לא מוכרים כרטיסים ולא גובים תשלום.
 
-`fares.csv.gz` is the ministry's fare table as Kav reads it: `from_code`, `to_code` (stop codes), `fare_id` and
-`price_agorot` (100 agorot to a shekel).
+`fares.csv.gz` הוא טבלת המחירים של המשרד כמו שKav קוראת אותה: `from_code`, `to_code` (קודי תחנות), `fare_id` ו-`price_agorot` (100 אגורות לשקל).
 
 ```csv
 from_code,to_code,fare_id,price_agorot
 140,60270,202,1450
 ```
 
-`fares.json.gz` says what to do with it:
+`fares.json.gz` מסביר מה עושים עם הטבלה:
 
-- `products`: each fare id with its price, `kind` (`bus` covers buses, light rail and cable cars), the distance it is
-  for (`up_to_km`), `includes_changes_minutes` (90 for the fare up to 15 km, which includes more rides) and whether it
-  is Eilat's, without VAT.
-- `route_fares`: lines with one fare for the whole line, by route id.
-- `day_passes`: the day passes by distance, for buses alone (`bus`) or with trains (`rail`).
-- `app_day_starts`: the time the app starts a new fare day, at the top level.
-- `unsure_stops`: stops that have moved since their fares were set, whose distances Kav doesn't trust.
-- `rules`: the rules, in words, from the price control order. The prices are the regular full fares: discounts by
-  the rider's profile (students, senior citizens and others) are not in these files.
+- `products`: כל מזהה תעריף עם המחיר שלו, `kind` (`bus` כולל אוטובוסים, רכבת קלה ורכבלים), המרחק שהוא מתאים לו (`up_to_km`),
+  `includes_changes_minutes` (90 בתעריף של עד 15 קילומטר, שכולל נסיעות המשך), והאם הוא של אילת, בלי מע"מ.
+- `route_fares`: קווים עם מחיר אחד לכל הקו, לפי מזהה מסלול.
+- `day_passes`: החופשי היומי לפי מרחק, לאוטובוסים בלבד (`bus`) או גם לרכבות (`rail`).
+- `app_day_starts`: השעה שבה האפליקציה מתחילה יום חדש לחישוב המחיר. השדה נמצא ברמה העליונה של הקובץ.
+- `unsure_stops`: תחנות שזזו מאז שנקבעו המחירים שלהן, ולכן Kav לא סומכת על המרחקים שלהן.
+- `rules`: הכללים במילים, מצו הפיקוח על המחירים. אלה המחירים המלאים הרגילים: הנחות לפי פרופיל נוסע (סטודנטים, אזרחים ותיקים ואחרים) לא נמצאות בקבצים האלה.
 
-### busy.csv.gz
+### busy.csv.gz {#busycsvgz}
 
-`route_id`, `direction`, `day`, `hour`, `level`: one row per route and hour Kav can describe, in Israel local time.
-`route_id` and `direction` match `routes.csv.gz`. `day` is Sunday `0` through Saturday `6`; `hour` is `0` through `23`.
-Weekdays share the server's weekday profile. `level` is exactly the server's value: `3` one of its busiest hours,
-`2` about average, `1` one of its quieter hours, `q` a quiet day, `0` too little to say. A missing kind of day has no rows.
-These compare a line with its own hours, using boardings per scheduled trip; they do not say how full a bus is.
+`route_id`, `direction`, `day`, `hour`, `level`: שורה לכל מסלול ושעה שKav יכולה לתאר, בשעון ישראל.
+`route_id` ו-`direction` תואמים ל-`routes.csv.gz`. `day` הוא מיום ראשון `0` עד שבת `6`, ו-`hour` מ-`0` עד `23`.
+כל ימי החול חולקים את פרופיל ימי החול של השרת. `level` הוא בדיוק הערך של השרת: `3` אחת השעות העמוסות של הקו,
+`2` בערך ממוצע, `1` אחת השעות השקטות שלו, `q` יום שקט, `0` אין מספיק נתונים. לסוג יום שאין עליו נתונים אין שורות.
+ההשוואה היא בין השעות של אותו קו, לפי עליות לכל נסיעה מתוכננת. היא לא אומרת כמה האוטובוס מלא.
 
-The source is the ministry's [monthly boarding counts](https://data.gov.il/dataset/tikufim-2021), combined with the
-saved daily timetables Kav's server uses. Fridays and Saturdays currently have no levels: October has too few days
-on the winter clock. November's counts, expected in early December, may fill them once the server has enough data.
-The manifest records the count month's dates and a fingerprint and date range for the saved timetables.
+המקור הוא [ספירות התיקופים החודשיות](https://data.gov.il/dataset/tikufim-2021) של המשרד, יחד עם לוחות הזמנים היומיים השמורים שהשרת של Kav משתמש בהם.
+כרגע אין רמות לשישי ולשבת: באוקטובר יש מעט מדי ימים בשעון חורף. הספירות של נובמבר, שצפויות בתחילת דצמבר,
+עשויות להשלים אותן כשיהיו לשרת מספיק נתונים. המניפסט שומר את התאריכים של חודש הספירה, וטביעת אצבע וטווח תאריכים של לוחות הזמנים השמורים.
 
-### fleet.csv.gz
+### fleet.csv.gz {#fleetcsvgz}
 
-`plate`, `size`, `seats`, `year`, `power`: one row per number plate in the ministry's
-[bus fleet dataset](https://data.gov.il/dataset/bus_fleet), cleaned by Kav's server.
-`size` is `bus`, `midibus`, `minibus` or `articulated`; `power` is `diesel`, `electric` or `gas`.
-Unknown size and power are empty; unknown or invalid seats and year are `0`. Buses with no known attributes are omitted.
-Plates are included as digit strings. There is no make, model or accessibility field.
+`plate`, `size`, `seats`, `year`, `power`: שורה לכל מספר רישוי ב[מאגר צי האוטובוסים](https://data.gov.il/dataset/bus_fleet) של המשרד, אחרי ניקוי בשרת של Kav.
+`size` הוא `bus`, `midibus`, `minibus` או `articulated`, ו-`power` הוא `diesel`, `electric` או `gas`.
+גודל והנעה לא ידועים נשארים ריקים, ומושבים ושנה לא ידועים או לא תקינים הם `0`. אוטובוסים שלא ידוע עליהם כלום לא נכללים.
+מספרי הרישוי נשמרים כמחרוזות של ספרות. אין שדה ליצרן, לדגם או לנגישות.
 
-### Line punctuality
+### איחורים בקווים {#line-punctuality}
 
-Kav's app shows how late a line usually runs. There is no punctuality file.
+האפליקציה של Kav מראה כמה קו מאחר בדרך כלל. אין קובץ של איחורים.
 
-### What isn't here
+### מה לא נמצא כאן {#what-isnt-here}
 
-- **Kav's planner's own corrections to stop positions.** The one it makes puts a stop where OpenStreetMap has it, so
-  these files keep to the ministry's positions.
-- **Israel Railways' own timetable**, which Kav's planner uses to put the next days' trains right. Kav reads it from the
-  service behind the railway's website, which isn't published as open data.
+- **תיקוני המיקום שהמתכנן של Kav עושה לתחנות.** התיקון שלו מזיז תחנה למקום שבו היא מופיעה בOpenStreetMap, אז הקבצים האלה נשארים עם המיקומים של המשרד.
+- **לוח הזמנים של רכבת ישראל עצמה**, שהמתכנן של Kav משתמש בו כדי לתקן את הרכבות של הימים הקרובים.
+  Kav קוראת אותו מהשירות שמאחורי האתר של הרכבת, והוא לא מתפרסם כנתונים פתוחים.
 
-## Licences
+## רישיונות {#licences}
 
-- **Stops, routes, operators, roads and fares**: Kav publishes them under
-  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), but for one column: the `color` column in `routes.csv.gz`
-  and `operators.csv.gz` is the operator and line colors from Kav's source code, contributed by Sammy Zaionz, and is
-  under that code's license, GPL-3.0; everything else in those two files is under CC BY 4.0. That is Kav's license for its own work on the data; it
-  doesn't speak for the ministry. Credit each file as its `credit` in the manifest says: the ministry, Tel Aviv-Yafo
-  Municipality for the files with its weekend lines (stops, routes, operators, roads), Sammy Zaionz for the operators'
-  colors (routes and operators), and Kav. The ministry
-  publishes its timetable under [terms of use](https://www.gov.il/he/pages/gtfs_general_transit_feed_specifications) of
-  its own, which also apply to what comes from it: it takes no responsibility for the data, and may change the terms.
-  Tel Aviv's open data may be shared and adapted for any purpose, with credit
-  ([its terms](https://opendatasource.tel-aviv.gov.il/en/Pages/FAQ.aspx)).
-- **`rail-roads.geojson.gz`** holds OpenStreetMap data, the tracks the trains were matched to, so it is under the
-  [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), © OpenStreetMap contributors
-  ([copyright](https://www.openstreetmap.org/copyright)), with the ministry and Kav credited too. What follows depends on
-  what you make with it:
-  - A database made from it (changed, extended, or a substantial part of it taken into another) that you share or use
-    in public must be under the ODbL too (section 4.4), and you must offer it, or the changes you made, in machine
-    readable form (section 4.6). Using such a database for something public counts as using it in public (4.4 c).
-  - Something produced from it, such as a map image or the lines an app draws, needs a notice that it contains
-    information from OpenStreetMap, available under the ODbL (section 4.3), and isn't itself bound to the ODbL
-    (section 4.5 b). OSMF's [produced work guideline](https://osmfoundation.org/wiki/Licence/Community_Guidelines/Produced_Work_-_Guideline)
-    draws the line: a result meant for taking the data back out is a database.
-- **`busy.csv.gz` and `fleet.csv.gz`**: the ministry's data is under the
-  [Data.gov.il database use license](https://data.gov.il/terms-of-use), listed as `data-gov-il` in the manifest.
-  It permits copying, redistribution, technical changes and derived works for commercial and non-commercial use,
-  with source credit. Credit: Israel Ministry of Transport, data.gov.il; Kav (kavapp.link).
-  The busy file also uses the ministry's timetable under its [GTFS terms](https://www.gov.il/he/pages/gtfs_general_transit_feed_specifications).
-  These are Kav's processed files, supplied as is, without state endorsement. The portal prohibits misleading use
-  and privacy infringement; its full terms and exclusions apply. Neither file is labeled CC BY by Kav.
-- **Kav's code**, including the generator (`tools/open_data.py`): [GPL-3.0](/docs/license).
+- **תחנות, מסלולים, מפעילים, תוואים ומחירים**: Kav מפרסמת אותם ברישיון [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/),
+  חוץ מעמודה אחת: העמודה `color` ב-`routes.csv.gz` וב-`operators.csv.gz` היא צבעי המפעילים והקווים מקוד המקור של Kav,
+  שתרם Sammy Zaionz, והיא ברישיון של הקוד, GPL-3.0. כל השאר בשני הקבצים האלה ברישיון CC BY 4.0.
+  זה הרישיון של Kav על העבודה שלה על הנתונים, והוא לא מדבר בשם המשרד. תנו קרדיט לכל קובץ כמו שכתוב ב-`credit` שלו במניפסט:
+  המשרד, עיריית תל אביב-יפו בקבצים עם קווי סוף השבוע שלה (תחנות, מסלולים, מפעילים ותוואים), Sammy Zaionz על צבעי המפעילים
+  (מסלולים ומפעילים), וKav. המשרד מפרסם את לוח הזמנים שלו לפי [תנאי שימוש](https://www.gov.il/he/pages/gtfs_general_transit_feed_specifications)
+  משלו, שחלים גם על מה שמגיע ממנו: המשרד לא לוקח אחריות על הנתונים, ויכול לשנות את התנאים.
+  את הנתונים הפתוחים של תל אביב מותר לשתף ולעבד לכל מטרה, עם קרדיט ([התנאים שלה](https://opendatasource.tel-aviv.gov.il/en/Pages/FAQ.aspx)).
+- **`rail-roads.geojson.gz`** מכיל נתונים של OpenStreetMap, המסילות שהרכבות הותאמו אליהן, ולכן הוא ברישיון
+  [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), © תורמי OpenStreetMap
+  ([זכויות יוצרים](https://www.openstreetmap.org/copyright)), עם קרדיט גם למשרד ולKav. מה שנובע מזה תלוי במה שתעשו איתו:
+  - בסיס נתונים שנעשה ממנו (ששיניתם, הרחבתם, או שהעברתם חלק משמעותי ממנו לבסיס אחר), שאתם משתפים או משתמשים בו בפומבי,
+    חייב להיות גם הוא ברישיון ODbL (סעיף 4.4), ואתם צריכים להציע אותו, או את השינויים שעשיתם, בפורמט שמחשב יכול לקרוא (סעיף 4.6).
+    שימוש בבסיס נתונים כזה בשביל משהו ציבורי נחשב שימוש בפומבי (4.4 c).
+  - משהו שמופק ממנו, כמו תמונת מפה או הקווים שאפליקציה מציירת, צריך הודעה שהוא מכיל מידע מOpenStreetMap שזמין ברישיון ODbL (סעיף 4.3).
+    הוא עצמו לא כפוף לODbL (סעיף 4.5 b). [ההנחיה של OSMF לתוצרים](https://osmfoundation.org/wiki/Licence/Community_Guidelines/Produced_Work_-_Guideline)
+    מסמנת את הגבול: תוצר שנועד לכך שיוציאו ממנו את הנתונים בחזרה הוא בסיס נתונים.
+- **`busy.csv.gz` ו-`fleet.csv.gz`**: הנתונים של המשרד כפופים ל[רישיון השימוש במאגרי Data.gov.il](https://data.gov.il/terms-of-use),
+  שמופיע במניפסט כ-`data-gov-il`. הוא מתיר העתקה, הפצה מחדש, שינויים טכניים ויצירות נגזרות, לשימוש מסחרי ולא מסחרי,
+  עם קרדיט למקור. הקרדיט: משרד התחבורה בישראל, data.gov.il; Kav (kavapp.link).
+  קובץ העומס משתמש גם בלוח הזמנים של המשרד, לפי [תנאי הGTFS שלו](https://www.gov.il/he/pages/gtfs_general_transit_feed_specifications).
+  אלה קבצים שKav עיבדה, והם מסופקים כמו שהם, בלי חסות של המדינה. data.gov.il אוסר שימוש מטעה ופגיעה בפרטיות,
+  וכל התנאים והחריגים שלו חלים. Kav לא מסמנת אף אחד משני הקבצים כCC BY.
+- **הקוד של Kav**, כולל הסקריפט שמייצר את הקבצים (`tools/open_data.py`): [GPL-3.0](/docs/license).
 
-The files are made as they are. Check anything that matters against the ministry's own.
+הקבצים מסופקים כמו שהם. כל דבר שחשוב לכם, בדקו מול הנתונים של המשרד עצמו.
 
-## Live data
+## נתונים בזמן אמת {#live-data}
 
-A live-data API from Kav's server, with arrivals at stops, bus positions and line alerts, is not open. If you would use
-it, write to [noam@kavapp.link](mailto:noam@kavapp.link) and say what you're building and roughly how many requests
-you'd need.
+הAPI לנתונים בזמן אמת של השרת של Kav, עם הגעות לתחנות, מיקומי אוטובוסים והתראות על קווים, לא פתוח. אם הייתם משתמשים בו, כתבו ל-[noam@kavapp.link](mailto:noam@kavapp.link) מה אתם בונים ובערך כמה בקשות תצטרכו.
 
-## Your own server, for heavy use
+## שרת משלכם, לשימוש כבד {#your-own-server-for-heavy-use}
 
-Everything Kav's server does, trip planning included, runs on a machine of yours, with no limits but the machine's: see
-[Self-hosting](/docs/self-hosting). Its planner for all of Israel needs about 6 GB of memory running and 22 GB while it
-rebuilds at night ([what you need](/docs/self-hosting#what-you-need)), and live buses need
-[your own key from the ministry](/docs/self-hosting#a-key-from-the-ministry-of-transport). Your server answers the same
-[API](/docs/api), so code written against Kav's works against yours.
+כל מה שהשרת של Kav עושה, כולל תכנון מסלולים, רץ גם על מחשב שלכם, בלי שום מגבלה חוץ מהמגבלות של המחשב: [הרצה על השרת שלי](/docs/self-hosting).
+המתכנן לכל ישראל צריך בערך 6 GB זיכרון כשהוא רץ ו-22 GB כשהוא נבנה מחדש בלילה ([מה צריך](/docs/self-hosting#what-you-need)),
+ולאוטובוסים בזמן אמת צריך [מפתח משלכם מהמשרד](/docs/self-hosting#a-key-from-the-ministry-of-transport).
+השרת שלכם עונה לאותו [API](/docs/api), אז קוד שכתבתם מול Kav עובד גם מולו.

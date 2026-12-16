@@ -1,87 +1,83 @@
 ---
-title: How Kav works
-description: The app, Kav's server, and where every piece of data comes from.
+title: איך Kav עובדת
+description: האפליקציה, השרת ומאיפה מגיע כל נתון.
 ---
 
-# How Kav works
+# איך Kav עובדת
 
-Kav is an Android app and an optional server. The app does most of its work on the phone, and asks outside services only
-for what it can't know itself: where the buses are now, and trips planned against live data.
+Kav היא אפליקציה לאנדרואיד, ולצידה שרת שלא חייבים להשתמש בו. רוב העבודה קורית בטלפון עצמו. לשירותים בחוץ האפליקציה
+פונה רק בשביל מה שהיא לא יכולה לדעת לבד: איפה האוטובוסים נמצאים עכשיו, ומסלולים שמתוכננים לפי מה שקורה בזמן אמת.
 
-## On the phone
+## בטלפון {#on-the-phone}
 
-- **The map** is a vector map of Israel from OpenStreetMap (the Protomaps build, about 176 MB), downloaded once from
-  GitHub if you keep it on the phone, and read from there as you look until then, drawn with MapLibre. Kept, it works
-  without signal. The satellite view loads from Esri when you use it.
-- **The timetable** for the coming week, compiled every night by GitHub Actions from the Ministry of Transport, Tel Aviv's
-  Na'im weekend service and Ramat Gan's Sababus service via HopOn and downloaded in the background. Departure boards, line pages and timetables read it, with or without
-  signal.
-- **Your places**, favorites, recent trips and settings never leave the phone, except in a `.kav` backup you save
-  yourself.
-- **Paying** opens Rav-Pass or egg. On Android 11 or newer, the separate Kav payments app reads tickets from the app
-  you chose and draws the button back to Kav. It passes the tickets to Kav on the phone.
-  See the [privacy policy](/privacy-policy#tickets-from-rav-pass).
+- **המפה**: מפה וקטורית של ישראל מOpenStreetMap (הגרסה של Protomaps, בערך 176MB). אם שומרים אותה בטלפון היא יורדת פעם אחת מGitHub,
+  ועד אז נטענת משם בזמן הצפייה. MapLibre מצייר אותה. כשהיא שמורה, היא עובדת גם בלי קליטה. תצוגת הלוויין נטענת מEsri כשפותחים אותה.
+- **לוח הזמנים** לשבוע הקרוב: GitHub Actions בונה אותו כל לילה מנתוני משרד התחבורה, נעים בסופ״ש של תל אביב וסבבוס של רמת גן דרך HopOn.
+  הוא יורד ברקע. לוחות
+  היציאות, דפי הקווים ולוחות הזמנים עובדים ממנו, עם קליטה ובלי.
+- **המקומות שלכם**, המועדפים, הנסיעות האחרונות וההגדרות לא יוצאים מהטלפון, חוץ מגיבוי `.kav` שאתם שומרים בעצמכם.
+- **תשלום** פותח את רב-פס או את egg. בAndroid 11 ומעלה, האפליקציה הנפרדת תשלומי Kav קוראת כרטיסים מהאפליקציה שבחרתם
+  ומציגה את כפתור החזרה לKav. היא מעבירה את הכרטיסים לKav בתוך הטלפון. עוד על כך ב[מדיניות הפרטיות](/privacy-policy#tickets-from-rav-pass).
 
-## Sources you pick
+## מקורות שאתם בוחרים {#sources-you-pick}
 
-Planning, live buses and timetables are three separate choices in Settings. Each can be Kav's server or
-your own server. Only the providers you picked are ever asked. The [privacy policy](/privacy-policy) lists what each one gets.
+תכנון מסלולים, אוטובוסים בזמן אמת ולוח הזמנים הם שלוש בחירות נפרדות בהגדרות. בכל אחת בוחרים את השרת של Kav או את
+השרת שלכם, וKav פונה רק למה שבחרתם. ב[מדיניות הפרטיות](/privacy-policy) כתוב בדיוק מה כל אחד מקבל.
 
-Place search is a separate choice: Google or OpenStreetMap through Photon. Both respect private search.
-GovMap provides house-number fallback and two online map choices. The standard offline map can show 3D buildings
-when tilted. Supported Nothing phones also offer Glyph alerts and trip progress in Settings.
+חיפוש מקומות הוא בחירה נפרדת: Google, או OpenStreetMap דרך Photon. שניהם עובדים עם החיפוש הפרטי. GovMap משלים מספרי
+בתים שלא נמצאו, ונותן עוד שתי מפות שנטענות מהאינטרנט. המפה הרגילה, שעובדת בלי אינטרנט, מראה בניינים בתלת-ממד כשמטים
+אותה. בטלפונים של Nothing שתומכים בזה אפשר גם להפעיל בהגדרות התראות Glyph והתקדמות של הנסיעה.
 
-## Line alerts
+## התראות על קווים {#line-alerts}
 
-Detours, delays and moved stops on your rides are a choice of their own (Settings › Privacy › Detours
-and alerts), off until you turn them on:
+עיקופים, עיכובים ותחנות שזזו בקווים שאתם נוסעים בהם הם בחירה נפרדת (הגדרות › פרטיות › עיקופים
+והתראות), והם כבויים עד שמפעילים אותם:
 
-- **Google**: Google Maps, asked from your phone about each ride of a trip you open, at most every five minutes. Google
-  sees the stops you board and leave each ride at, and your IP address. Kav shows only alerts that name your line.
-- **Kav**: Kav's server sends Israel's whole list from the Ministry of Transport's own feed, with the notices in English
-  too, translated on the server. Your lines are found in it on your phone, so the server never learns your trip.
-- **My own**: your own server, from the source you set it up with ([Self-hosting](/docs/self-hosting#line-alerts)).
+- **Google**: הטלפון שואל את Google Maps על כל קטע נסיעה במסלול שפתחתם, לכל היותר פעם בחמש דקות. Google רואה באיזו
+  תחנה אתם עולים ובאיזו אתם יורדים בכל קטע, ואת כתובת הIP שלכם. Kav מראה רק התראות שמזכירות את הקו שלכם.
+- **Kav**: השרת של Kav שולח את כל ההתראות בארץ, ישר מהנתונים של משרד התחבורה, יחד עם תרגום לאנגלית שנעשה בשרת.
+  הטלפון מוצא ביניהן את הקווים שלכם, אז השרת לא יודע לאן אתם נוסעים.
+- **שרת משלי**: השרת שלכם, מהמקור שהגדרתם בו ([הרצה על השרת שלי](/docs/self-hosting#line-alerts)).
 
-## How busy
+## עומס {#how-busy}
 
-How busy the next bus or train usually is at that hour, on trips, in navigation and on a line's page. Kav uses Rav-Kav
-tap counts by default. In Settings › Privacy › Live times and trips, choose Custom and set How busy to Kav, Google or Off.
-If you choose Google, Kav asks Google Maps from your phone about the stop you board at, at most every ten minutes, so
-Google sees that stop and your IP address. It's Google's prediction for the line at that hour, not a count of who's on board.
+כמה עמוס בדרך כלל האוטובוס או הרכבת הבאים בשעה הזאת. רואים את זה בנסיעות, בניווט ובדף של כל קו. כברירת מחדל Kav
+משתמשת בספירת תיקופי רב-קו. בהגדרות › פרטיות › זמן אמת ומסלולים, בוחרים ב"מותאם אישית" ואז תחת "עומס" בוחרים Kav,
+Google או "כבוי". אם בחרתם בGoogle, הטלפון שלכם שואל את Google Maps על התחנה שבה אתם עולים, לכל היותר פעם בעשר
+דקות, אז Google רואה את התחנה הזאת ואת כתובת הIP שלכם. זו התחזית של Google לקו בשעה הזאת, לא ספירה של מי שנמצא באוטובוס.
 
-## Your own proxy
+## פרוקסי משלכם {#your-own-proxy}
 
-Settings › Privacy › Proxy sends everything Kav asks for through an HTTP or SOCKS5 proxy of yours: Kav's
-server, Google, the planners, the maps, and the pages Kav shows (they can log in to an HTTP proxy, not to a SOCKS5 one).
-Addresses on your own network are never sent to it. Save and try checks it carries a request before you rely on it.
+בהגדרות › פרטיות › פרוקסי אפשר להעביר את כל מה שKav מבקשת דרך פרוקסי HTTP או SOCKS5 משלכם: השרת של Kav,
+Google, המתכננים, המפות והדפים שKav מציגה (הדפים יכולים להתחבר עם סיסמה לפרוקסי HTTP, אבל לא לSOCKS5). כתובות
+ברשת המקומית שלכם אף פעם לא עוברות דרכו. הכפתור "שמירה ובדיקה" בודק שבקשה באמת עוברת דרכו, לפני שסומכים עליו.
 
-## Kav's server
+## השרת של Kav {#kavs-server}
 
-Kav's own server is a few Docker containers behind Cloudflare:
+השרת של Kav הוא כמה קונטיינרים של Docker, מאחורי Cloudflare:
 
-- **Live buses** (`server/live.py`, plain Python). It reads the Ministry of Transport's real-time feed (SIRI) for the
-  whole country every 15 seconds while the app is in use (every minute otherwise), keeps it in memory, and answers the app by line, stop or area.
-  It also records when each bus passed each stop, kept for ten weeks, for the predictor.
-- **Trip planner**: OpenTripPlanner, rebuilt every night from the ministry's timetable and OpenStreetMap, on Kav's own
-  predicted times, with a second one on the ministry's official times beside it.
-- **Predictor**: Kav's own arrival times, every 30 seconds, from a model trained on that history. They replace the
-  ministry's estimates in the app and the planner. See [A predictor of your own](/docs/predictor).
-- **Shared trips**: links like `share.kavapp.link/Ab3dE7f`, kept until they expire.
+- **אוטובוסים בזמן אמת** (`server/live.py`, Python פשוט). הוא קורא את הנתונים בזמן אמת של משרד התחבורה (SIRI) לכל
+  הארץ, כל 15 שניות כשמשתמשים באפליקציה (ופעם בדקה כשלא), מחזיק אותם בזיכרון ועונה לאפליקציה לפי קו, תחנה או אזור.
+  הוא גם רושם מתי כל אוטובוס עבר בכל תחנה, ושומר את זה עשרה שבועות בשביל חיזוי הזמנים.
+- **תכנון מסלולים**: OpenTripPlanner, שנבנה מחדש כל לילה מלוח הזמנים של המשרד ומOpenStreetMap, ומתכנן לפי הזמנים
+  שKav חוזה. לידו רץ מתכנן נוסף שעובד לפי הזמנים הרשמיים של המשרד.
+- **חיזוי זמנים**: זמני ההגעה של Kav עצמה, כל 30 שניות, ממודל שאומן על ההיסטוריה הזאת. הם מחליפים את ההערכות של
+  המשרד באפליקציה ובתכנון. עוד על זה ב[זמני הגעה משלכם](/docs/predictor).
+- **נסיעות ששיתפתם**: קישורים כמו `share.kavapp.link/Ab3dE7f`, שנשמרים עד שפג התוקף שלהם.
 
-The app signs every request to the server, so it answers official Kav builds only. Requests reach it without your IP
-address, and it keeps no log of them.
+האפליקציה חותמת על כל בקשה לשרת, אז הוא עונה רק לגרסאות הרשמיות של Kav. הבקשות מגיעות אליו בלי כתובת הIP שלכם,
+והוא לא שומר עליהן לוג.
 
-## Addresses
+## כתובות {#addresses}
 
-| Address | What's there |
+| כתובת | מה יש שם |
 | --- | --- |
-| `kavapp.link` | This website |
-| `api.kavapp.link` | The server's API, for the app |
-| `share.kavapp.link` | Shared trip links, and the page someone without Kav sees |
-| `kav.noammm.uk` | The server's first address, kept working for every copy of Kav already installed |
+| `kavapp.link` | האתר הזה |
+| `api.kavapp.link` | הAPI של השרת, בשביל האפליקציה |
+| `share.kavapp.link` | קישורים לנסיעות ששיתפתם, והדף שרואה מי שאין לו Kav |
+| `kav.noammm.uk` | הכתובת הראשונה של השרת. היא ממשיכה לעבוד בשביל כל Kav שכבר מותקנת |
 
-## Running your own
+## להריץ על השרת שלכם {#running-your-own}
 
-Every part of the server runs on a machine of yours, from one install command, and the app can use it in place of
-Kav's. Start with [Self-hosting](/docs/self-hosting), then [Server API](/docs/api) if you want to write a part
-yourself.
+את כל חלקי השרת אפשר להתקין על מחשב שלכם בפקודה אחת, והאפליקציה יכולה לעבוד מולו במקום מול השרת של Kav. מתחילים
+ב[הרצה על השרת שלי](/docs/self-hosting), ואם רוצים לכתוב חלק בעצמכם, ממשיכים ל[API של השרת](/docs/api).

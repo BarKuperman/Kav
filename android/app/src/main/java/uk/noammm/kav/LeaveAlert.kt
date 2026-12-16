@@ -45,15 +45,16 @@ internal fun leaveAlert(journey: ActiveJourney, current: Int, fix: Fix?, now: Lo
     return TripAlert(
         key, T("Time to leave", "הגיע הזמן לצאת"),
         T("Line $line leaves at $time from $name", "קו $line יוצא ב-$time מ$name"),
-        T("Time to leave for line $line", "הגיע הזמן לצאת לקו $line"),
+        T("Time to leave for line $line", "הגיע הזמן לצאת לקו $line"), board,
     )
 }
 
 // Whether the leave alert (key leave-<leg>) still applies: the trip is at its start or on the walk to the first stop, and
-// the bus hasn't left. Past that the alert is taken down, as a replan alert is once the route is switched.
-internal fun leaveStillDue(journey: ActiveJourney, current: Int, now: Long): Boolean {
+// the bus hasn't left: the plan's own, or the one the alert named (until, the time it gave; boarding). Past that the
+// alert is taken down, as a replan alert is once the route is switched.
+internal fun leaveStillDue(journey: ActiveJourney, current: Int, now: Long, until: Long = 0): Boolean {
     val p = leavePlan(journey.trip) ?: return false
     val step = journey.steps().getOrNull(current) ?: return false
     if (step !is Step.Start && !(step is Step.Walk && step.toLeg == p.legIndex)) return false
-    return boardsAt(p, journey.resolved, journey.chosen) > now
+    return boardsAt(p, journey.resolved, journey.chosen) > now || until > now
 }
