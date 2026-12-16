@@ -79,13 +79,22 @@ internal fun EntranceAskHost() {
 internal object LocationAsk {
     // Where the tap goes on once answered.
     var pending by mutableStateOf<(() -> Unit)?>(null)
+    // Pay anyway was the answer: it holds for the tap it was given for, also once an extension that took the tap hands it
+    // back to Kav's own paying (RavPass.own). The next Pay tap asks again (tapped).
+    private var anyway = false
+
+    fun tapped() { anyway = false }
 
     // True when it asks instead of the tap going on.
-    fun asks(ctx: Context, s: RavPass.Section, next: () -> Unit): Boolean {
-        if (s != RavPass.Section.BUS || uk.noammm.kav.canLocate(ctx)) return false
+    fun asks(ctx: Context, s: RavPass.Section, next: () -> Unit): Boolean = asks(uk.noammm.kav.canLocate(ctx), s, next)
+
+    internal fun asks(located: Boolean, s: RavPass.Section, next: () -> Unit): Boolean {
+        if (s != RavPass.Section.BUS || located || anyway) return false
         pending = next
         return true
     }
+
+    fun payAnyway(next: () -> Unit) { anyway = true; pending = null; next() }
 }
 
 @Composable
@@ -126,7 +135,7 @@ internal fun LocationAskHost() {
         }, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(K.gap2))
         KavButton(T("Pay anyway", "תשלום בכל זאת"), onClick = {
-            close { LocationAsk.pending = null; next() }
+            close { LocationAsk.payAnyway(next) }
         }, modifier = Modifier.fillMaxWidth(), style = ButtonStyle.Secondary)
     }
 }
