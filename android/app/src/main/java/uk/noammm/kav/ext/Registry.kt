@@ -74,11 +74,13 @@ class Registry(val dir: File) {
 
     var revision = 0L
         private set
-    private var list: List<Installed> = emptyList()
+    // Replaced whole by commit, never changed in place: a reader takes the list as it is without the lock, which a change
+    // holds while it writes a whole package to disk (put), so a screen reading it never waits for that.
+    @Volatile private var list: List<Installed> = emptyList()
 
-    val installed: List<Installed> @Synchronized get() = list
+    val installed: List<Installed> get() = list
 
-    @Synchronized fun get(identity: String) = list.firstOrNull { it.identity == identity }
+    fun get(identity: String) = list.firstOrNull { it.identity == identity }
 
     init { open() }
 
@@ -104,9 +106,9 @@ class Registry(val dir: File) {
     }
 
     // The folder the extension's saved data is in.
-    @Synchronized fun stateDir(identity: String): File? = get(identity)?.let { File(states, stateKey(it.identity)) }
+    fun stateDir(identity: String): File? = get(identity)?.let { File(states, stateKey(it.identity)) }
 
-    @Synchronized fun packageDir(identity: String): File? = get(identity)?.let { File(pkgs, it.sha256) }
+    fun packageDir(identity: String): File? = get(identity)?.let { File(pkgs, it.sha256) }
 
     // An installed extension's own picture (Manifest.icon), or null when it names none.
     fun iconFile(identity: String): File? = get(identity)?.manifest?.icon?.takeIf { it.isNotEmpty() }?.let { File(packageDir(identity) ?: return null, it) }?.takeIf { it.isFile }
