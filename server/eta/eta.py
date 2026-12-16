@@ -90,6 +90,18 @@ def history_files(folders):
     return files
 
 
+def load_day(path):
+    """A day's history file as load_history reads it, from its .gz when live.py's Recorder has put the day away since
+    the folder was listed: it does that just after midnight, on a thread of its own, and removes the .tsv only once
+    the .gz is whole."""
+    try:
+        return I.load_history([path])
+    except FileNotFoundError:
+        if path.endswith(".gz") or not os.path.exists(path + ".gz"):
+            raise
+        return I.load_history([path + ".gz"])
+
+
 def medians(files, day, look_back=LOOK_BACK, off=I.HOLIDAYS):
     """The lab's history medians (features.medians) as they join onto `day`'s own rows, from only the days that can
     count: the earlier days of its kind that weren't holidays, and only the columns the medians need. A route's medians
@@ -103,7 +115,7 @@ def medians(files, day, look_back=LOOK_BACK, off=I.HOLIDAYS):
         d = datetime.date.fromisoformat(name)
         # A day's last buses are recorded in the next day's file.
         if d in wanted or d - datetime.timedelta(days=1) in wanted:
-            frames.append(I.load_history([files[name]]).filter(pl.col("service").is_in(wanted))
+            frames.append(load_day(files[name]).filter(pl.col("service").is_in(wanted))
                           .select(pl.col("route").cast(pl.Int32), "service", "start_sec", "order", "took"))
     past = pl.concat(frames, rechunk=False)
     med = lambda name: [pl.col("took").median().alias(name), pl.len().alias("n_" + name)]
@@ -831,6 +843,14 @@ def peak_gb():
     return round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6, 2)
 
 
+def prepare(day):
+    """A service day's Day, from the history as it is now, logged once it's ready."""
+    t = time.time()
+    made = Day(day, history_files([HISTORY, BACKFILL]))
+    log("day", day, "ready in %.0f s:" % (time.time() - t), made.plan.height, "planned stops, peak", peak_gb(), "GB")
+    return made
+
+
 PACK_VERSION = 1  # the model pack format this reads (server/PREDICTOR.md)
 INPUTS = ("live3", "live5")  # the feature sets this feeds a model: inputs.py, and motion.py for live5
 
@@ -885,6 +905,9 @@ def main():
         except Exception as e:  # the times go out without their second look
             log("nudge not read:", repr(e))
     days, recorded, logged = {}, Recorded(), 0
+    # A new day is prepared on a thread of its own, one day at a time, so the rounds for the day still on the road go on
+    # meanwhile; until it's ready, its buses keep the ministry's times, as any trip not handed over does.
+    preparing, making = {}, ThreadPoolExecutor(1)
     motion = {}  # each bus's recent places, for its speed (with_speed)
     special = set()  # the special days listed so far (special_days()); the list only grows
     tracks = V.Tracks()  # and a minute apart, for a motion model's inputs
@@ -896,13 +919,15 @@ def main():
         try:
             active = service_days(start)
             for day in active:
-                if day not in days:
-                    t = time.time()
-                    days[day] = Day(day, history_files([HISTORY, BACKFILL]))
-                    log("day", day, "ready in %.0f s:" % (time.time() - t), days[day].plan.height, "planned stops, peak",
-                        peak_gb(), "GB")
+                if day not in days and day not in preparing:
+                    preparing[day] = making.submit(prepare, day)
+            for day in sorted(preparing):
+                # With no day ready (just started) the round waits for one, as it has nothing else to go by.
+                if preparing[day].done() or not any(d in days for d in active):
+                    days[day] = preparing.pop(day).result()
             for day in [d for d in days if d not in active]:
                 del days[day]
+            ready = [d for d in active if d in days]
             special |= special_days()
             files = history_files([HISTORY])
             names = sorted({(d + datetime.timedelta(days=k)).isoformat() for d in active for k in (0, 1)})
@@ -915,7 +940,7 @@ def main():
             status["placed"] = None if where is None else where.height
             made, rail_made, started = [], [], []
             if rows is not None:
-                for day in active:
+                for day in ready:
                     of_day = rows.filter(pl.col("service") == day)
                     # The bus model's: a run that named a stop twice under one journey kept, and the runs the timetable doesn't
                     # have timed by its nearest planned trip.
@@ -944,10 +969,10 @@ def main():
             rail_made = pl.concat(rail_made) if rail_made else None
             status["just set out"] = 0 if started is None else started.select(I.RUN).unique().height
             status["rail predictions"] = 0 if rail_made is None else rail_made.height
-            buses = set().union(*(days[d].buses for d in active))
+            buses = set().union(*(days[d].buses for d in ready))
             given = handing(made, started, rail_made, buses, inputs=nudge is not None)
             if given is not None:
-                routes = buses.union(*(days[d].rail[a] for d in active for a in RAIL_HANDOVER))
+                routes = buses.union(*(days[d].rail[a] for d in ready for a in RAIL_HANDOVER))
                 status["journeys handed over"] = hand_over(given, routes, start, nudge)
             status.update(rows=0 if rows is None else rows.height, predictions=0 if made is None else made.height,
                           buses=0 if made is None else made.select(I.RUN).unique().height, seconds=round(time.time() - start, 2),
