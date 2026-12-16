@@ -139,6 +139,12 @@ export default defineConfig({
       writeFileSync(out, forward('/' + page.replace(/(?:index)?\.md$/, ''), kit ? 'en' : 'he'))
     }
   },
+  // Every page shows Hebrew (the language link at least), so the Hebrew font is asked for with the page instead of
+  // after the CSS: text set in it is in place at the first paint and doesn't move when the font arrives.
+  transformHead({ assets }) {
+    const font = assets.find((file) => /\/heebo-hebrew-wght-normal\.[\w-]+\.woff2$/.test(file))
+    return font ? [['link', { rel: 'preload', href: font, as: 'font', type: 'font/woff2', crossorigin: '' }]] : []
+  },
   sitemap: {
     hostname: 'https://kavapp.link',
     transformItems: (items) => items.filter((item) => !unlisted.has(item.url)),
