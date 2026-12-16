@@ -75,8 +75,13 @@ export default defineConfig({
     ['meta', { name: 'theme-color', content: '#000000', media: '(prefers-color-scheme: dark)' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:site_name', content: 'Kav' }],
-    ['meta', { property: 'og:image', content: 'https://kavapp.link/img/icon-512.png' }],
-    ['meta', { name: 'twitter:card', content: 'summary' }],
+    // The link preview: the last frame of Kav's trailer (.github/trailer.jpg), wide enough for WhatsApp and Telegram to
+    // show it large.
+    ['meta', { property: 'og:image', content: 'https://kavapp.link/img/preview.jpg' }],
+    ['meta', { property: 'og:image:type', content: 'image/jpeg' }],
+    ['meta', { property: 'og:image:width', content: '1280' }],
+    ['meta', { property: 'og:image:height', content: '720' }],
+    ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
   ],
   transformPageData(page, { siteConfig }) {
     const path = '/' + page.relativePath.replace(/(?:index)?\.md$/, '')
@@ -107,6 +112,9 @@ export default defineConfig({
       ['meta', { property: 'og:description', content: page.frontmatter.description || page.description || DESCRIPTION }],
       ['meta', { property: 'og:url', content: `https://kavapp.link${path}` }],
       ['meta', { property: 'og:locale', content: hebrew ? 'he_IL' : 'en_US' }],
+      ['meta', { property: 'og:image:alt', content: hebrew
+        ? 'הסמל של Kav, ומתחתיו: Free. Open source. No ads, ever.'
+        : "Kav's icon, above the words: Free. Open source. No ads, ever." }],
     )
     // On the home pages, what search engines read as the site's name (Kav, and קו in Hebrew) and as the app.
     if (file === 'index.md') page.frontmatter.head.push(['script', { type: 'application/ld+json' }, JSON.stringify({
