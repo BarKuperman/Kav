@@ -118,9 +118,7 @@ internal fun SavedTripReminderSheet(entry: SavedTrips.Entry, onDismiss: () -> Un
                     val today = Times.date(seconds)
                     val calendar = java.util.Calendar.getInstance(TimeZone.getTimeZone(Times.zone)).apply { timeInMillis = seconds * 1000 }
                     android.app.DatePickerDialog(ctx, { _, y, m, d ->
-                        val date = java.time.LocalDate.of(y, m + 1, d)
-                        val start = Times.on(date, java.time.LocalTime.MIDNIGHT)
-                        load(maxOf(start, seconds + 60))
+                        load(Times.searchFrom(java.time.LocalDate.of(y, m + 1, d), entry.journey.trip.dep, seconds))
                     }, today.year, today.monthValue - 1, today.dayOfMonth).apply { datePicker.minDate = calendar.timeInMillis }.show()
                 }, style = ButtonStyle.Plain)
             }

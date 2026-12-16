@@ -19,6 +19,10 @@ internal object SavedTripReminderTimes {
         }.first { canSet(it, minutes, now) }
     }
     fun matches(planned: Long, anchor: Long): Boolean = planned > 0 && planned / 60 == anchor / 60
+    // Where a search of another date starts: the kept trip's own time of day on that date, as a repeating reminder looks
+    // for its next departure (nextWeekday), and never in the past. From midnight the planner answers the night's first
+    // rides, which a daytime trip is never among.
+    fun searchFrom(date: LocalDate, trip: Long, now: Long): Long = maxOf(on(date, time(trip)), now + 60)
     fun at(departure: Long, minutes: Int): Long = departure - minutes * 60L
     fun canSet(departure: Long, minutes: Int, now: Long): Boolean = minutes in 1..1440 && at(departure, minutes) > now
     // The picker's one candidate a reminder can actually be set for becomes the chosen departure on its own;

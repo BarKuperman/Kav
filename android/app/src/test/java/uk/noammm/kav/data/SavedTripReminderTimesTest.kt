@@ -20,6 +20,15 @@ class SavedTripReminderTimesTest {
         assertTrue(t.due(departure, 15, reminder))
     }
 
+    @Test fun anotherDateIsSearchedFromTheTripsOwnTimeOfDay() {
+        val trip = at("2026-12-14", "07:35")
+        val now = at("2026-12-16", "11:00")
+        // Tomorrow: from 07:35, not from midnight, where the planner answers the night's first rides.
+        assertEquals(at("2026-12-17", "07:35"), t.searchFrom(LocalDate.parse("2026-12-17"), trip, now))
+        // Today, with that time already gone: from now on, never in the past.
+        assertEquals(now + 60, t.searchFrom(LocalDate.parse("2026-12-16"), trip, now))
+    }
+
     @Test fun autoPickSelectsASingleChoiceOnly() {
         val now = at("2026-12-14", "07:00")
         val only = at("2026-12-14", "07:35")
