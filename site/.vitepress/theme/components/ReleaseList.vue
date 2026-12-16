@@ -24,7 +24,9 @@ onUpdated(reveal)
         </h3>
         <time :datetime="release.date">{{ day(release.date, he ? 'he-IL' : 'en-US') }}</time>
       </header>
-      <div class="kav-release__notes" v-html="release.notes" />
+      <!-- The notes are GitHub's, written in English: on the Hebrew page they keep English's direction and are read in an
+           English voice. -->
+      <div class="kav-release__notes" v-html="release.notes" :lang="he ? 'en' : undefined" :dir="he ? 'ltr' : undefined" />
       <p class="kav-release__links">
         <a v-if="release.apk" :href="release.apk.url">{{ release.apk.name }}</a>
         <span v-if="release.apk" class="kav-muted"> · {{ megabytes(release.apk.size) }} · </span>

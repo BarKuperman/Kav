@@ -338,6 +338,14 @@
   margin-top: 12px;
 }
 
+/* English notes on the Hebrew page: their lists indent from the left, as in English. */
+/*rtl:ignore*/
+.vp-doc .kav-release__notes[dir='ltr'] ul,
+.vp-doc .kav-release__notes[dir='ltr'] ol {
+  padding-left: 1.25rem;
+  padding-right: 0;
+}
+
 .vp-doc .kav-release__links {
   margin: 12px 0 0;
   font-size: 15px;
