@@ -267,26 +267,26 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
             }
             Unfolding(kind == LineAlert.Kind.LEAVE) { walkRow() }
             if (numbers.isEmpty()) {
-                Heading(T("Trains to", "רכבות אל"))
+                ChoiceHeading(T("Trains to", "רכבות אל"))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(K.gap2), verticalArrangement = Arrangement.spacedBy(K.gap2)) {
                     ends.forEach { e ->
                         KavChip(net.stopName(e), e in toward, { toward = if (e in toward) toward - e else toward + e }, check = true)
                     }
                 }
-            } else Heading(T("Lines", "קווים"))
+            } else ChoiceHeading(T("Lines", "קווים"))
             if (numbers.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(K.gap2), verticalArrangement = Arrangement.spacedBy(K.gap2)) {
                 numbers.forEach { n ->
                     KavChip(n, n in lines, { lines = if (n in lines) lines - n else lines + n }, Modifier.semantics { contentDescription = T("Line $n", "קו $n") }, check = true)
                 }
             }
-            Heading(T("Days", "ימים"))
+            ChoiceHeading(T("Days", "ימים"))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (d in 0..6) DayToggle(dayName(d), days and (1 shl d) != 0, Modifier.weight(1f)) { days = days xor (1 shl d) }
             }
             // What the kind asks for comes and goes as the kind is chosen.
             Unfolding(kind == LineAlert.Kind.LAST) {
                 Column {
-                    Heading(T("Minutes before", "כמה דקות לפני"))
+                    ChoiceHeading(T("Minutes before", "כמה דקות לפני"))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (m in listOf(10, 15, 20, 30, 45)) DayToggle("$m", warnMin == m, Modifier.weight(1f)) { warnMin = m }
                     }
@@ -303,7 +303,7 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
             }
             Unfolding(kind != LineAlert.Kind.LAST) {
                 Column {
-                    Heading(T("Hours", "שעות"))
+                    ChoiceHeading(T("Hours", "שעות"))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(K.gap2)) {
                         TimeButton(T("From", "משעה"), from, editing == 0, Modifier.weight(1f)) { edit(0) }
                         TimeButton(T("Until", "עד שעה"), to, editing == 1, Modifier.weight(1f)) { edit(1) }
@@ -393,13 +393,13 @@ internal fun AlertSheet(model: KavModel, net: Net, stop: Int, onDismiss: () -> U
 }
 
 @Composable
-private fun Heading(text: String) {
+internal fun ChoiceHeading(text: String) {
     Text(text, style = K.type.caption, modifier = Modifier.padding(top = K.gap5, bottom = K.gap2))
 }
 
 // A part of the sheet that is there for some choices only: it opens and closes in place with the sheet's own motion.
 @Composable
-private fun Unfolding(shown: Boolean, content: @Composable () -> Unit) {
+internal fun Unfolding(shown: Boolean, content: @Composable () -> Unit) {
     AnimatedVisibility(
         shown,
         enter = expandVertically(spring(dampingRatio = 1f, stiffness = 500f)) + fadeIn(tween(200, delayMillis = 60)),
@@ -429,7 +429,7 @@ private suspend fun measuredWalk(ctx: android.content.Context, to: Pair<Double, 
 
 // A day of the week, as a chip is: filled with the accent while chosen. Seven share a row, so no chip's padding.
 @Composable
-private fun DayToggle(label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun DayToggle(label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val fill by animateColorAsState(if (on) K.accent else K.fill, tween(150), label = "dayFill")
     val ink by animateColorAsState(if (on) K.onAccent else K.textSecondary, tween(150), label = "dayInk")
     Box(

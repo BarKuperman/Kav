@@ -1,46 +1,70 @@
-@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-
 package uk.noammm.kav.ui
 
 import android.Manifest
+import android.app.Activity
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uk.noammm.kav.LineAlerts
 import uk.noammm.kav.SavedTripReminders
 import uk.noammm.kav.data.SavedTripDeparture
 import uk.noammm.kav.data.SavedTripReminderTimes as Times
 import uk.noammm.kav.data.SavedTrips
-import java.text.SimpleDateFormat
+import java.time.temporal.ChronoUnit
+import java.util.Calendar
 import java.util.Date
-import java.util.TimeZone
 
 private val minuteOptions = listOf(5, 10, 15, 30)
 
+// What the picker shows for a day once its search is done: the departures a reminder can be set for, and whether the
+// timetable couldn't be checked.
+private data class Departures(val day: Int, val times: List<Long>, val failed: Boolean)
+
+// A reminder before a saved trip's departure, built as Line alerts is: the departure and the next reminder in one group,
+// tapping the departure unfolds a day and that day's matching departures under it, then the minutes as one row of
+// toggles and the weekday repeat as a switch.
 @Composable
 internal fun SavedTripReminderSheet(entry: SavedTrips.Entry, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
     val saved = remember(entry.id) { SavedTripReminders.rule(ctx, entry.id) }
     var seconds by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
     LaunchedEffect(Unit) { while (true) { delay(1000); seconds = System.currentTimeMillis() / 1000 } }
@@ -51,10 +75,15 @@ internal fun SavedTripReminderSheet(entry: SavedTrips.Entry, onDismiss: () -> Un
     }
     var minuteText by remember(entry.id) { mutableStateOf((saved?.minutes ?: 15).toString()) }
     var custom by remember(entry.id) { mutableStateOf(saved?.minutes?.let { it !in minuteOptions } == true) }
+    // Other was tapped, so its field takes the keyboard; reopened with its own minutes, it waits for a tap.
+    var typing by remember(entry.id) { mutableStateOf(false) }
     var repeat by remember(entry.id) { mutableStateOf(saved?.repeat == true) }
     var picking by remember(entry.id) { mutableStateOf(false) }
-    var options by remember(entry.id) { mutableStateOf<SavedTripDeparture.Result?>(null) }
-    var loading by remember(entry.id) { mutableStateOf(false) }
+    // The day the picker looks at, today being 0, and the search asked for it (the day and its attempt, so Try again
+    // asks again); found holds the last answer with the search it answers.
+    var day by remember(entry.id) { mutableIntStateOf(0) }
+    var attempt by remember(entry.id) { mutableIntStateOf(0) }
+    var found by remember(entry.id) { mutableStateOf<Pair<Pair<Int, Int>, SavedTripDeparture.Result>?>(null) }
     var savingError by remember(entry.id) { mutableStateOf(false) }
     var allowed by remember { mutableStateOf(SavedTripReminders.allowed(ctx)) }
     var exact by remember { mutableStateOf(LineAlerts.exactAllowed(ctx)) }
@@ -69,91 +98,131 @@ internal fun SavedTripReminderSheet(entry: SavedTrips.Entry, onDismiss: () -> Un
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = SavedTripReminders.allowed(ctx) }
+    // Android asks for the permission no more once it was refused twice: then neither before the tap nor after it does it
+    // ask for an explanation, and Allow notifications opens the settings instead.
+    var explainedBefore by remember { mutableStateOf(false) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        allowed = SavedTripReminders.allowed(ctx)
+        if (!granted && !explainedBefore && !explains(ctx)) openNotificationSettings(ctx)
+    }
     val minutes = minuteText.toIntOrNull() ?: 0
     val validTime = minutes in 1..1440 && Times.canSet(departure, minutes, seconds)
     val validDay = !repeat || departure == 0L || Times.repeatsOn(Times.date(departure))
     val server = saved?.server?.takeIf { it.isNotEmpty() } ?: SavedTripDeparture.plannerAddress(entry.journey)
     val showPending = departure == 0L && saved?.repeat == true
     val editPending = showPending && repeat && minutes in 1..1440
-    fun load(whenSec: Long) {
-        loading = true; options = null
-        scope.launch {
-            try {
-                options = withContext(Dispatchers.IO) { SavedTripDeparture.search(entry.journey, whenSec, server) }
-            } finally { loading = false }
-        }
+    val asked = day to attempt
+    val loading = picking && found?.first != asked
+    // Today is searched from a minute from now; another day from the trip's own time of day on it.
+    LaunchedEffect(picking, asked) {
+        if (!picking || found?.first == asked) return@LaunchedEffect
+        val from = if (day == 0) seconds + 60 else Times.searchFrom(Times.date(seconds).plusDays(day.toLong()), entry.journey.trip.dep, seconds)
+        val result = withContext(Dispatchers.IO) { SavedTripDeparture.search(entry.journey, from, server) }
+        found = asked to result
     }
-    fun choice() {
-        picking = true
-        if (!loading && options == null) load(seconds + 60)
+    val date = Times.date(seconds).plusDays(day.toLong())
+    val result = found?.takeIf { it.first == asked }?.second
+    val original = entry.journey.trip.dep.takeIf { entry.journey.trip.rides.isNotEmpty() && it > seconds && Times.date(it) == date }
+    val choices = (listOfNotNull(original) + (result as? SavedTripDeparture.Result.Found)?.routes.orEmpty().map { it.trip.dep })
+        .distinctBy { it / 60 }.filter { it > seconds && (!repeat || Times.repeatsOn(Times.date(it))) }.sorted()
+    // One matching departure a reminder can still be set for needs no tap: it becomes the chosen one.
+    // Zero or several settable ones are the rider's to pick (never while a departure is already chosen,
+    // so reopening the row still shows the list).
+    LaunchedEffect(choices, loading, minutes, picking) {
+        val only = if (picking && !loading) Times.autoPick(choices, minutes, seconds) else null
+        if (picking && departure == 0L && only != null) { departure = only; picking = false; savingError = false }
     }
-    Sheet(onDismiss) { close ->
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(K.gap3)) {
+    BottomSheet(onDismiss, scrolls = true, animateSize = false) { close ->
         SheetHeader(T("Trip reminder", "תזכורת לנסיעה"), { close(onDismiss) }, entry.journey.toLabel)
-        ListRow(T("Planned departure", "יציאה מתוכננת"), value = if (departure > 0) reminderTime(departure) else T("Choose", "בחירה"),
-            // Beside a date and time the title takes a second line rather than being cut.
-            onClick = { choice() }, titleMaxLines = 2)
-        if (picking) {
-            val original = entry.journey.trip.dep.takeIf { entry.journey.trip.rides.isNotEmpty() && it > seconds }
-            val found = (options as? SavedTripDeparture.Result.Found)?.routes.orEmpty().map { it.trip.dep }
-            val choices = (listOfNotNull(original) + found).distinctBy { it / 60 }.filter { it > seconds && (!repeat || Times.repeatsOn(Times.date(it))) }.sorted()
-            // One matching departure a reminder can still be set for needs no tap: it becomes the chosen one.
-            // Zero or several settable ones are the rider's to pick (never while a departure is already chosen,
-            // so reopening the row still shows the list).
-            LaunchedEffect(choices, loading, minutes) {
-                val only = if (!loading) Times.autoPick(choices, minutes, seconds) else null
-                if (picking && departure == 0L && only != null) { departure = only; picking = false; savingError = false }
-            }
-            if (departure == 0L && choices.size > 1) NoteCard(T("Several departures match. Choose one.", "נמצאו כמה יציאות מתאימות. בחרו אחת."))
-            choices.forEach { candidate ->
-                ListRow(reminderTime(candidate), onClick = { departure = candidate; picking = false; savingError = false }, chevron = false)
-            }
-            if (loading) LoadingPulse(T("Finding matching departures", "מחפשים יציאות מתאימות"), Modifier.fillMaxWidth().padding(top = K.gap2, bottom = K.gap2))
-            else if (options == SavedTripDeparture.Result.Unavailable) NoteCard(T("Couldn't check the timetable. Try again.", "לא הצלחנו לבדוק את לוח הזמנים. נסו שוב."))
-            else if (choices.isEmpty()) NoteCard(T("No matching departure found for this search.", "לא נמצאה יציאה מתאימה בחיפוש הזה."))
-            if (!loading) {
-                if (options == SavedTripDeparture.Result.Unavailable) KavButton(T("Try again", "נסו שוב"), { load(seconds + 60) }, style = ButtonStyle.Secondary)
-                if (SavedTripDeparture.canSearch(entry.journey)) KavButton(T("Search another date", "חיפוש בתאריך אחר"), {
-                    val today = Times.date(seconds)
-                    val calendar = java.util.Calendar.getInstance(TimeZone.getTimeZone(Times.zone)).apply { timeInMillis = seconds * 1000 }
-                    android.app.DatePickerDialog(ctx, { _, y, m, d ->
-                        load(Times.searchFrom(java.time.LocalDate.of(y, m + 1, d), entry.journey.trip.dep, seconds))
-                    }, today.year, today.monthValue - 1, today.dayOfMonth).apply { datePicker.minDate = calendar.timeInMillis }.show()
-                }, style = ButtonStyle.Plain)
+        Spacer(Modifier.height(K.gap3))
+        ListGroup {
+            row {
+                Column {
+                    ListRow(T("Departure", "יציאה"), value = if (departure > 0) departureLabel(departure, seconds) else T("Choose", "בחירה"),
+                        onClick = {
+                            // Opened on the chosen departure's own day.
+                            if (!picking && departure > 0) day = ChronoUnit.DAYS.between(Times.date(seconds), Times.date(departure)).toInt().coerceIn(0, 14)
+                            picking = !picking
+                        },
+                        // It unfolds the picker in place rather than opening a page, as Line alerts' hours do.
+                        chevron = false)
+                    Unfolding(validTime && validDay) {
+                        Column {
+                            Separator()
+                            ListRow(T("Next reminder", "התזכורת הבאה"), value = departureLabel(Times.at(departure, minutes), seconds))
+                        }
+                    }
+                }
             }
         }
-        Text(T("How many minutes before departure?", "כמה דקות לפני היציאה?"), style = K.type.bodyStrong)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            minuteOptions.forEach { m -> KavChip(m.toString(), selected = !custom && minutes == m, onClick = { custom = false; minuteText = m.toString(); savingError = false }) }
-            KavChip(T("Other", "אחר"), custom, { custom = true })
+        Unfolding(picking) {
+            Column {
+                if (SavedTripDeparture.canSearch(entry.journey)) Row(
+                    Modifier.fillMaxWidth().padding(top = K.gap3).clip(K.capsule).background(K.fill),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Step(true, day > 0, T("Previous day", "היום הקודם")) { day-- }
+                    ChangingText(dayLabel(Calendar.getInstance(ISRAEL).apply { timeInMillis = seconds * 1000 }, day), Modifier.weight(1f)) {
+                        Text(it, style = K.type.body, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                    }
+                    Step(false, day < 14, T("Next day", "היום הבא")) { day++ }
+                }
+                DayDepartures(
+                    if (loading) null else Departures(day, choices, result == SavedTripDeparture.Result.Unavailable),
+                    departure, seconds,
+                    onPick = { departure = it; picking = false; savingError = false },
+                    onRetry = { attempt++ },
+                )
+            }
         }
-        if (custom) OutlinedTextField(minuteText, { minuteText = it.filter(Char::isDigit).take(4); savingError = false },
-            label = { Text(T("Minutes (1 to 1440)", "דקות (1 עד 1440)")) }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), isError = minutes !in 1..1440)
-        SwitchRow(T("Repeat Sunday to Thursday", "חזרה בימים א׳ עד ה׳"), repeat) { repeat = it; savingError = false }
-        if (repeat) NoteCard(T("On days without a matching departure, Kav skips the reminder.", "אם אין יציאה מתאימה באותו יום, לא תישלח תזכורת."))
-        if (departure > 0L && !validTime && minutes in 1..1440) NoteCard(T("That reminder time has passed. Pick a later departure or fewer minutes.", "מועד התזכורת כבר עבר. בחרו יציאה מאוחרת יותר או פחות דקות."))
-        if (!validDay) NoteCard(T("Choose a departure from Sunday to Thursday for a repeating reminder.", "לתזכורת שחוזרת בכל שבוע, בחרו יציאה בימים א׳ עד ה׳."))
-        if (repeat && !SavedTripDeparture.canSearch(entry.journey)) NoteCard(T("Kav can't check this route for future days.", "לKav אין אפשרות לבדוק את המסלול הזה לימים הבאים."))
-        if (validTime && validDay) Text(T("Next reminder: ", "התזכורת הבאה: ") + reminderTime(Times.at(departure, minutes)), style = K.type.body)
-        if (showPending) NoteCard(if (saved?.unverified == true) T("The next departure couldn't be verified yet.", "לא ניתן עדיין לאמת את היציאה הבאה.")
+        ChoiceHeading(T("Minutes before", "כמה דקות לפני"))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            minuteOptions.forEach { m ->
+                DayToggle("$m", !custom && minutes == m, Modifier.weight(1f)) { custom = false; minuteText = "$m"; savingError = false }
+            }
+            DayToggle(T("Other", "אחר"), custom, Modifier.weight(1f)) { custom = true; typing = true }
+        }
+        Unfolding(custom) {
+            KavField(minuteText, { minuteText = it.filter(Char::isDigit).take(4); savingError = false },
+                T("Minutes (1 to 1440)", "דקות (1 עד 1440)"), Modifier.padding(top = K.gap2), autoFocus = typing, keyboard = KeyboardType.Number)
+        }
+        Note(custom && minuteText.isNotEmpty() && minutes !in 1..1440, T("Choose from 1 to 1440 minutes.", "בחרו בין 1 ל-1440 דקות."))
+        ListGroup(Modifier.padding(top = K.gap5)) {
+            row {
+                SwitchRow(T("Repeat Sun to Thu", "חזרה בימים א׳ עד ה׳"), repeat,
+                    info = T("On days without a matching departure, Kav skips the reminder.", "אם אין יציאה מתאימה באותו יום, לא תישלח תזכורת.")) {
+                    repeat = it; savingError = false
+                }
+            }
+        }
+        Note(departure > 0L && !validTime && minutes in 1..1440, T("That reminder time has passed. Pick a later departure or fewer minutes.", "מועד התזכורת כבר עבר. בחרו יציאה מאוחרת יותר או פחות דקות."))
+        Note(!validDay, T("Choose a departure from Sunday to Thursday for a repeating reminder.", "לתזכורת שחוזרת בכל שבוע, בחרו יציאה בימים א׳ עד ה׳."))
+        Note(repeat && !SavedTripDeparture.canSearch(entry.journey), T("Kav can't check this route for future days.", "לKav אין אפשרות לבדוק את המסלול הזה לימים הבאים."))
+        Note(showPending, if (saved?.unverified == true) T("The next departure couldn't be verified yet.", "לא ניתן עדיין לאמת את היציאה הבאה.")
             else T("Waiting for the next matching departure.", "ממתינים ליציאה המתאימה הבאה."))
-        if (!allowed) {
-            NoteCard(T("Android notifications are blocked. Turn them on to schedule a reminder.", "ההתראות חסומות בAndroid. הפעילו אותן כדי לקבוע תזכורת."))
-            KavButton(T("Allow notifications", "לאפשר התראות"), {
-                if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
-                    ask.launch(Manifest.permission.POST_NOTIFICATIONS)
-                else openNotificationSettings(ctx)
-            }, style = ButtonStyle.Secondary, wide = true)
-            KavButton(T("Open notification settings", "פתיחת הגדרות ההתראות"), { openNotificationSettings(ctx) }, style = ButtonStyle.Plain, wide = true)
-        } else if (!exact) {
-            NoteCard(T("Android may delay the reminder without exact alarm access.", "בלי הרשאה לשעונים מעוררים, Android עלולה לעכב את התזכורת."))
-            KavButton(T("Allow exact alarms", "לאפשר שעונים מעוררים"), {
-                runCatching { ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + ctx.packageName))) }
-            }, style = ButtonStyle.Plain, wide = true)
+        Unfolding(!allowed) {
+            Column {
+                NoteCard(T("Android notifications are blocked. Turn them on to schedule a reminder.", "ההתראות חסומות בAndroid. הפעילו אותן כדי לקבוע תזכורת."),
+                    Modifier.padding(top = K.gap3))
+                KavButton(T("Allow notifications", "לאפשר התראות"), {
+                    if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        explainedBefore = explains(ctx)
+                        ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else openNotificationSettings(ctx)
+                }, Modifier.padding(top = K.gap2), style = ButtonStyle.Secondary, wide = true)
+            }
         }
-        if (savingError) NoteCard(T("Couldn't save the reminder. Check the time and notification permission.", "לא הצלחנו לשמור את התזכורת. בדקו את השעה ואת הרשאת ההתראות."))
+        Unfolding(allowed && !exact) {
+            Column {
+                NoteCard(T("Android may delay the reminder without exact alarm access.", "בלי הרשאה לשעונים מעוררים, Android עלולה לעכב את התזכורת."),
+                    Modifier.padding(top = K.gap3))
+                KavButton(T("Allow exact alarms", "לאפשר שעונים מעוררים"), {
+                    runCatching { ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + ctx.packageName))) }
+                }, style = ButtonStyle.Plain, wide = true)
+            }
+        }
+        Note(savingError, T("Couldn't save the reminder. Check the time and notification permission.", "לא הצלחנו לשמור את התזכורת. בדקו את השעה ואת הרשאת ההתראות."))
+        Spacer(Modifier.height(K.gap5))
         KavButton(T("Save reminder", "שמירת התזכורת"), {
             val ok = if (editPending) SavedTripReminders.updatePending(ctx, entry.id, minutes)
                 else SavedTripReminders.save(ctx, entry.id, SavedTripReminders.Rule(departure, minutes, repeat, server = server))
@@ -161,15 +230,67 @@ internal fun SavedTripReminderSheet(entry: SavedTrips.Entry, onDismiss: () -> Un
         }, enabled = allowed && (editPending || (validTime && validDay && (!repeat || (SavedTripDeparture.canSearch(entry.journey) && server.isNotEmpty())))), wide = true)
         if (saved != null) KavButton(T("Remove reminder", "הסרת התזכורת"), {
             SavedTripReminders.remove(ctx, entry.id); close(onDismiss)
-        }, style = ButtonStyle.Destructive, wide = true)
+        }, Modifier.padding(top = K.gap2), style = ButtonStyle.Destructive, wide = true)
+    }
+}
+
+// The chosen day's matching departures, a tap picking one; while a day is searched, Kav's pulse in the room the last
+// answer took, so stepping between days doesn't move what is under it.
+@Composable
+private fun DayDepartures(shown: Departures?, chosen: Long, now: Long, onPick: (Long) -> Unit, onRetry: () -> Unit) {
+    val density = LocalDensity.current
+    var room by remember { mutableIntStateOf(0) }
+    AnimatedContent(
+        shown,
+        Modifier.fillMaxWidth(),
+        transitionSpec = {
+            (fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(150)))
+                .using(SizeTransform { _, _ -> spring(dampingRatio = 1f, stiffness = 500f) })
+        },
+        label = "departures",
+    ) { day ->
+        if (day == null) Box(
+            Modifier.fillMaxWidth().heightIn(min = with(density) { room.toDp() }).padding(vertical = K.gap3),
+            contentAlignment = Alignment.Center,
+        ) { LoadingPulse(T("Finding matching departures", "מחפשים יציאות מתאימות")) }
+        else Column(Modifier.fillMaxWidth().onSizeChanged { room = it.height }) {
+            if (day.times.isNotEmpty()) ListGroup(Modifier.padding(top = K.gap3)) {
+                day.times.forEach { t ->
+                    row {
+                        ListRow(
+                            if (Times.date(t) == Times.date(now).plusDays(day.day.toLong())) clockFormat().format(Date(t * 1000)) else departureLabel(t, now),
+                            onClick = { onPick(t) }, chevron = false,
+                            trailing = { if (t == chosen) Icon(Icons.Rounded.Check, contentDescription = null, tint = K.accentInk, modifier = Modifier.size(20.dp)) },
+                        )
+                    }
+                }
+            }
+            if (day.failed) {
+                NoteCard(T("Couldn't check the timetable. Try again.", "לא הצלחנו לבדוק את לוח הזמנים. נסו שוב."), Modifier.padding(top = K.gap3))
+                KavButton(T("Try again", "נסו שוב"), onRetry, Modifier.padding(top = K.gap2), style = ButtonStyle.Secondary)
+            } else if (day.times.isEmpty()) NoteCard(T("No matching departure on this day.", "אין יציאה מתאימה ביום הזה."), Modifier.padding(top = K.gap3))
         }
     }
 }
 
-internal fun reminderTime(epoch: Long): String {
-    val date = SimpleDateFormat("EEE, d MMM", T.locale).apply { timeZone = TimeZone.getTimeZone(Times.zone) }
-    val at = Date(epoch * 1000)
-    return date.format(at) + " · " + clockFormat().format(at)
+// A note the rider must read before saving, unfolding with the gap above it so it takes the gap away with it.
+@Composable
+private fun Note(shown: Boolean, text: String) {
+    Unfolding(shown) { NoteCard(text, Modifier.padding(top = K.gap3)) }
+}
+
+// A departure or a reminder as the sheet writes it: the clock alone today, the day before it on any other.
+private fun departureLabel(epoch: Long, now: Long): String {
+    val clock = clockFormat().format(Date(epoch * 1000))
+    val days = ChronoUnit.DAYS.between(Times.date(now), Times.date(epoch)).toInt()
+    return if (days == 0) clock else dayLabel(Calendar.getInstance(ISRAEL).apply { timeInMillis = now * 1000 }, days) + " · " + clock
+}
+
+// Whether Android would explain the notification permission before asking for it again.
+private fun explains(ctx: android.content.Context): Boolean {
+    var c = ctx
+    while (c !is Activity && c is ContextWrapper) c = c.baseContext
+    return Build.VERSION.SDK_INT >= 33 && (c as? Activity)?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true
 }
 
 private fun openNotificationSettings(ctx: android.content.Context) {

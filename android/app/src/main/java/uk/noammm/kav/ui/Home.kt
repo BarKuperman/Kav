@@ -70,7 +70,6 @@ internal fun HomeScreen(
     var editSaved by remember { mutableStateOf(false) }
     val savedTrips = model.savedTrips
     var reminderFor by remember { mutableStateOf<SavedTrips.Entry?>(null) }
-    reminderFor?.let { SavedTripReminderSheet(it) { reminderFor = null } }
     androidx.activity.compose.BackHandler(allTrips || allSaved) { allTrips = false; allSaved = false }
     androidx.compose.animation.AnimatedContent(
         targetState = allTrips to allSaved, modifier = Modifier.fillMaxSize(),
@@ -315,6 +314,8 @@ internal fun HomeScreen(
 
     // Follow's sheet, from the on-bus card in the list above (OnBus.kt).
     OnBusSheet(model)
+    // A saved trip's reminder, from its bell.
+    reminderFor?.let { SavedTripReminderSheet(it) { reminderFor = null } }
     if (creating) FavouriteEditor(
         existing = null,
         onSave = { name, icon ->
