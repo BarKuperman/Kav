@@ -327,7 +327,7 @@ private fun boardingSpotNear(ride: Transit.Leg, r: Transit.Resolved, now: Long, 
     if (start == end || fix.distanceTo(end) < 60 + fix.slack) return false
     if (r.stop(ride.toStop)?.point?.let { fix.distanceTo(it) < 45 + fix.slack } == true) return false
     return r.boarding.values.any {
-        it.lineId == ride.lineId && now - it.sampleUtc in 0L until uk.noammm.kav.data.KavLive.FRESH_S.toLong() &&
+        it.lineId == ride.lineId && now - it.sampleUtc < uk.noammm.kav.data.KavLive.FRESH_S &&
             fix.distanceTo(it.lat to it.lon) < NEAR_BUS_M
     }
 }

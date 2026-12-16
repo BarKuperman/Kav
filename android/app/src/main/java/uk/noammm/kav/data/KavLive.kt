@@ -153,7 +153,12 @@ object KavLive {
     // The trip's buses where the server last saw them, for what runs outside the screen; nothing when it's off or away.
     fun tripSpots(trip: Transit.Itinerary, r: Transit.Resolved): Map<String, Spot> {
         if (!enabled) return emptyMap()
-        val routes = tripRoutes(trip, r)
+        // With the routes of its buses on their way that came without a position: the route's own answer can have one
+        // for them (tripPosition).
+        val rides = trip.rides.flatMap { it.options }.filter { !r.isTrain(it) }
+        val unplaced = (rides.mapNotNull { r.arrival(it) } + rides.flatMap { r.liveFor(it) })
+            .filter { !it.hasLocation && it.status != 3 && it.vehicleStatus == 0 }.mapNotNull { routeOf(it.vehicleId) }
+        val routes = (tripRoutes(trip, r) + unplaced).distinct()
         if (routes.isEmpty()) return emptyMap()
         return try { ask(routes).spots } catch (e: java.io.IOException) { emptyMap() }
     }
@@ -1246,7 +1251,7 @@ object KavLive {
         val route = routeOf(a.vehicleId) ?: return a
         if (a.status == 3 || a.vehicleStatus != 0 || KavPlan.routeOf(a.lineId) != route || a.vehicleId.endsWith("_")) return a
         val s = spots[a.vehicleId] ?: return a
-        if (s.at <= 0L || now - s.at !in 0L until FRESH_S.toLong() ||
+        if (s.at <= 0L || now - s.at >= FRESH_S ||
             s.lat == 0.0 || s.lon == 0.0 || s.lat !in -90.0..90.0 || s.lon !in -180.0..180.0) return a
         return a.movedTo(s.lat, s.lon, s.at, s.bearing, s.speed, tracked = true)
     }
