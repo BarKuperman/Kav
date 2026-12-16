@@ -72,7 +72,9 @@ class Registry(val dir: File) {
     private val states = File(dir, "state")
     private val stage = File(dir, "stage")
 
-    var revision = 0L
+    // Raised only after list holds the new packages, and volatile like it: a reader without the lock that sees a revision
+    // also sees its list (Hooks.refresh reads both and keeps the revision it applied).
+    @Volatile var revision = 0L
         private set
     // Replaced whole by commit, never changed in place: a reader takes the list as it is without the lock, which a change
     // holds while it writes a whole package to disk (put), so a screen reading it never waits for that.
@@ -192,8 +194,8 @@ class Registry(val dir: File) {
         step("record-written")
         if (!tmp.renameTo(file)) throw java.io.IOException("couldn't replace the registry")
         syncDir(dir)
-        revision++
         list = next
+        revision++
         step("committed")
     }
 
