@@ -73,7 +73,7 @@ Fails:
 Right: in the Share sheet's Options, "Link expires after" sits alone over its control, with the explanation behind its (i).
 
 **In code.** A switch that stands alone is its own title: put it in a `ListGroup` with no header, and give its
-explanation to the row (`ToggleRow(info = …)`, `ListRow(info = …)`). Use a header (`SectionHeader`, `InfoHeader`) only
+explanation to the row (`ToggleRow(info = ...)`, `ListRow(info = ...)`). Use a header (`SectionHeader`, `InfoHeader`) only
 as section 3.1 allows.
 
 ### 2.2 As short as it can be
@@ -109,7 +109,7 @@ until the rider taps it. Open, it is a quiet card, never loose gray text on the 
 **The test.** Open the screen fresh. Any sentence visible that explains instead of naming or stating is a fail,
 unless 2.4 allows it. Any explanation drawn as bare text outside a card is a fail.
 
-**In code.** `InfoHeader(title, info)` for a section; `ListRow(info = …)` / `ToggleRow(info = …)` for a row that stands
+**In code.** `InfoHeader(title, info)` for a section; `ListRow(info = ...)` / `ToggleRow(info = ...)` for a row that stands
 alone. Both use the same `InfoButton` and open the same `InfoNote`. Never draw your own (i), and never put an
 explanation in a `ListGroup` footer, a row subtitle or a bare `Text`. Each (i) is closed every time its page opens.
 
@@ -122,7 +122,7 @@ Text that is not behind an (i) must be one of:
 - something the rider must know before acting and couldn't guess: a cost ("Up to 6 MB a day"), a loss that can't be
   undone ("Importing replaces what is here"), a thing that needs them now ("Action required").
 
-A switch never explains what off means, and never explains what on means when its title says it. No "Off: …" lines.
+A switch never explains what off means, and never explains what on means when its title says it. No "Off: ..." lines.
 
 **The test.** For each visible sentence, name which of the three it is. If you can't, it goes behind the (i) or out.
 
@@ -137,7 +137,7 @@ fits the limit in 2.2.
 
 ### 2.6 Nothing is cut off
 
-No text ends in "…" and no text is clipped by its box, in either language, at the default font size and one size up.
+No text ends in "..." and no text is clipped by its box, in either language, at the default font size and one size up.
 
 **The test.** Look for an ellipsis or a letter cut by an edge. Either is a fail. So is a segmented control whose
 labels were shrunk until they are hard to read: shorten the word.
@@ -170,7 +170,7 @@ style.
 | Level | Style | Component |
 |---|---|---|
 | A tab's own name | `K.type.largeTitle` | `ScreenHeader(title)` |
-| A pushed screen, a sheet | `K.type.title` | `ScreenHeader(title, back = …)`, `SheetHeader` |
+| A pushed screen, a sheet | `K.type.title` | `ScreenHeader(title, back = ...)`, `SheetHeader` |
 | A card's title | `K.type.headline` | first line of a `KavCard` |
 | A section over its card | `K.type.header` | `SectionHeader`, `InfoHeader` |
 | A row | `K.type.body` | `ListRow` |
@@ -220,11 +220,11 @@ frame and fully there in the next, or at one place and then another, fails.
 | One content replaces another | `AnimatedContent` with a fade (`tween(220, delayMillis = 60)` in, `tween(150)` out) and a `SizeTransform` on the same spring |
 | A row comes, goes or moves in a list | `Modifier.listMotion()` on keyed items (`uniqueKeys`); a first appearance in a column: `popIn` |
 | Something moves within its parent | `Modifier.glide()` |
-| A color changes | `animateColorAsState(…, tween(150 to 250))`; a switch's glyph: `toggleInk` |
+| A color changes | `animateColorAsState(..., tween(150 to 250))`; a switch's glyph: `toggleInk` |
 | A page is pushed or popped | `forward()` / `backward()`; between chips: `sideways(next)` |
 | A screen over the tabs | `modalIn()` / `modalOut()` |
 | A sheet | `BottomSheet` |
-| The look, the glass, the accent | `K.restyle { … }` |
+| The look, the glass, the accent | `K.restyle { ... }` |
 | The language | `T.switchTo` (inside `LanguageSwitch`) |
 | A press | the component's own (`KavButton` scales to .97) |
 
@@ -290,7 +290,7 @@ shows a loading state when the phone already had something true to show.
 
 ### 5.2 Never a sentence about loading
 
-No line of text whose job is to say that Kav is working ("Checking times…", "Preparing the link…", "Asking …").
+No line of text whose job is to say that Kav is working ("Checking times...", "Preparing the link...", "Asking ...").
 
 In order of choice:
 
@@ -300,7 +300,7 @@ In order of choice:
 3. A whole screen or a whole card with nothing yet: `LoadingPulse` / `LoadingBlock` / `LoadingScreen`, centered,
    with one short label.
 
-**The test.** Search the screen for words like loading, checking, asking, preparing, looking, with or without "…".
+**The test.** Search the screen for words like loading, checking, asking, preparing, looking, with or without "...".
 Outside a `LoadingPulse`, each is a fail. A loading state drawn as a gray box, or a spinner in the middle of a page,
 is a fail.
 
@@ -427,9 +427,9 @@ different corners on one screen is a fail.
   (`ModeGlyph`, `WalkGlyph`, `AgencyMark`, `TabGlyph`).
 - Sizes: 18 dp in a chip or beside text, 20 dp at a row's end, 24 dp in an icon button or at a row's start.
 - An action everyone knows (back, close, share, settings, add, refresh, report, Street View, reset) is an icon button
-  with no words: `KavIconButton(icon, label, …)`, the label spoken, not shown. Never a worded button and an icon for
+  with no words: `KavIconButton(icon, label, ...)`, the label spoken, not shown. Never a worded button and an icon for
   the same action side by side.
-- An action not everyone knows has words: `KavButton(label, icon = …)`.
+- An action not everyone knows has words: `KavButton(label, icon = ...)`.
 - Another app or service is shown by its own real icon, never a redrawn one.
 - One meaning, one icon, everywhere (the signal mark for live, the same mark struck through for scheduled).
 - No icon as decoration: an icon either tells the rows apart or it goes.
@@ -439,7 +439,7 @@ different corners on one screen is a fail.
 ### 8.3 Color
 
 - Colors come from `K` only: `K.bg`, `K.surface`, `K.surfaceRaised`, `K.fill`, `K.separator`, `K.text`,
-  `K.textSecondary`, `K.textTertiary`. A `Color(0x…)` in a screen is a fail. The only exceptions are operators' and
+  `K.textSecondary`, `K.textTertiary`. A `Color(0x...)` in a screen is a fail. The only exceptions are operators' and
   modes' own colors (`ModePlate`) and what is drawn on a map (`MapInk`).
 - `K.accent` is for what can be tapped and what is chosen, nothing else. Accent as text is `K.accentInk`.
 - `K.realtime` (green) is for a time or place measured live, nothing else. Scheduled is `K.scheduled`. A warning is
@@ -462,10 +462,10 @@ Each job has one component. Use it; don't build a second.
 | Round icon button, Back | `KavIconButton`, `BackButton` |
 | A choice among a few | `KavChip`; exclusive, two to five: `KavSegmented` |
 | On or off | `KavSwitch` inside `ToggleRow` / `SwitchRow` |
-| Rows that belong together | `ListGroup { row { ListRow(…) } }`; in a lazy list `Modifier.groupItem()` |
+| Rows that belong together | `ListGroup { row { ListRow(...) } }`; in a lazy list `Modifier.groupItem()` |
 | A card | `KavCard` |
 | A screen's, a sheet's, a section's title | `ScreenHeader`, `SheetHeader`, `SectionHeader` / `InfoHeader` |
-| An explanation | `InfoHeader`, `ListRow(info = …)` |
+| An explanation | `InfoHeader`, `ListRow(info = ...)` |
 | A note that must be seen | `NoteCard` |
 | A text field | `KavField` |
 | A sheet, a popup | `BottomSheet`, `Popup` |
@@ -506,7 +506,7 @@ A part with fewer than three controls doesn't get a row of its own: it joins the
 - A preview is on screen together with the options it previews, right next to them, and changes with them,
   animated. A preview of one control sits directly under that control.
 - A change takes effect at once. A Save button only where something must be tried first (a server, a proxy).
-- Text follows section 2: no "Off: …", no paragraph, explanations behind the (i).
+- Text follows section 2: no "Off: ...", no paragraph, explanations behind the (i).
 
 **The test.** For each page: any header that fails 3.1; any switch whose subtitle describes the switch; any option
 shown that can't be used; any preview that scrolls away from its options; any explanation visible without a tap.
@@ -515,7 +515,7 @@ shown that can't be used; any preview that scrolls away from its options; any ex
 
 ### 11.1 Layout
 
-Use start and end, never left and right: `padding(start = …)`, `Alignment.Start`, `Arrangement.Start`. A row's order
+Use start and end, never left and right: `padding(start = ...)`, `Alignment.Start`, `Arrangement.Start`. A row's order
 flips by itself; don't flip it by hand. In a list of options the first is at the start in both languages.
 
 Drawn by hand on a `Canvas`: mirror with `mirrorX()` or the `layoutDirection`, as `Modifier.groupItem` and
@@ -533,7 +533,7 @@ map stay as they are.
 
 ### 11.3 Words
 
-- Every text is written in both languages: `T("English", "עברית")`. A count: `T.count(…)`.
+- Every text is written in both languages: `T("English", "עברית")`. A count: `T.count(...)`.
 - Hebrew is written as Hebrew, not translated: everyday words, short, the way an Israeli would write it from scratch.
   Actions as a noun or an infinitive ("הורדה", "מחיקה"), the rider addressed in the plural ("אתם"). Kav takes
   feminine verbs ("Kav שומרת").
@@ -665,7 +665,7 @@ Text
 3. Is every explanation behind an (i), closed, and within its limit? (2.2, 2.3)
 4. Can you say of every visible sentence that it is a name, a state, or something the rider must know before
    acting? (2.4)
-5. Is no text cut, clipped or ended with "…", in English and in Hebrew? (2.6)
+5. Is no text cut, clipped or ended with "...", in English and in Hebrew? (2.6)
 6. Does the Hebrew read as written by an Israeli, and the English as American English? (2.7, 11.3)
 
 Motion and loading

@@ -140,7 +140,7 @@ GitHub builds every APK there from the code in this repo, and you can check the
 one you downloaded with the [GitHub CLI](https://cli.github.com):
 
 ```sh
-gh attestation verify kav-5.2.apk --repo ImNoammm/kav
+gh attestation verify kav-5.5.apk --repo ImNoammm/kav
 ```
 
 ### If Play Protect blocks installation
@@ -292,7 +292,7 @@ your own server (below): Kav's server only answers the APKs from Releases.
   details, and exact house numbers from GovMap; and [@bhl0583273229-collab](https://github.com/bhl0583273229-collab)
   made the next buses widget.
 - Thanks to the amazing team at [HTTP Toolkit](https://httptoolkit.com), who
-  kindly gave Kav a free Pro licence.
+  kindly gave Kav a free Pro license.
 - A huge thanks to [@yair-654](https://github.com/yair-654) for all the support
   for Kav, and for the bug reports and ideas behind a lot of it.
 

@@ -1,4 +1,4 @@
-# MOT feed and everything built from it: no licence attached, so not redistributed
+# MOT feed and everything built from it: no license attached, so not redistributed
 .cache/
 android/app/src/main/assets/*.kav*
 
