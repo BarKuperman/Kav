@@ -1,6 +1,6 @@
 ---
 title: For developers
-description: Israel's stops, lines, roads and fares as free files to download.
+description: "Israel's public transport data for developers: stops, lines, roads and fares as free files to download."
 ---
 
 <script setup lang="ts">

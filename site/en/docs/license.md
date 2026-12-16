@@ -1,6 +1,6 @@
 ---
 title: License
-description: Kav is free software under the GNU General Public License, version 3.
+description: "Kav is free software under the GNU General Public License, version 3. This page also lists the projects and data it is built with."
 ---
 
 # License

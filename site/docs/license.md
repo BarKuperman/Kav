@@ -1,6 +1,6 @@
 ---
 title: רישיון
-description: Kav היא תוכנה חופשית ברישיון GNU General Public License, גרסה 3.
+description: "Kav היא תוכנה חופשית ברישיון GNU General Public License, גרסה 3. בדף גם הפרויקטים והנתונים שהיא בנויה עליהם."
 ---
 
 # רישיון

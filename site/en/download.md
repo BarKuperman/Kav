@@ -1,6 +1,6 @@
 ---
 title: Download
-description: "Download Kav (קו), the free public transport app for Israel, for Android: live buses, trip planning and an offline map. As an APK, or through F-Droid or Obtainium."
+description: "Download Kav (קו), the free public transport app for Israel, for Android: live buses, trip planning and an offline map. As an APK, or via F-Droid or Obtainium."
 aside: false
 editLink: false
 ---

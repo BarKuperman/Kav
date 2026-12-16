@@ -1,6 +1,6 @@
 ---
 title: Privacy policy
-description: What Kav sends, to whom, and what it keeps.
+description: "Kav's privacy policy: no ads, no account, no analytics. Every place the app talks to, what each one gets, and what Kav keeps."
 editLink: false
 ---
 

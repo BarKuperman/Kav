@@ -1,6 +1,6 @@
 ---
 title: How Kav works
-description: The app, Kav's server, and where every piece of data comes from.
+description: "How Kav works: what the app does on the phone, what Kav's server does, and where every piece of data comes from, from live buses to the map."
 ---
 
 # How Kav works

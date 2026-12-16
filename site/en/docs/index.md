@@ -1,6 +1,6 @@
 ---
 title: Docs
-description: How Kav works, how to build it, and how to run your own server.
+description: "Docs for Kav, the open source public transport app for Israel: how it works, how to build it, and how to run your own server."
 ---
 
 # Docs

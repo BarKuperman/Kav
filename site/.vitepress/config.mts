@@ -6,6 +6,33 @@ import { he, searchHebrew } from './he'
 const GITHUB = 'https://github.com/ImNoammm/kav'
 const DESCRIPTION = 'Public transport in Israel, without the ads, the account or the tracking.'
 
+// What search results show for the pages copied in at build time (the server's docs by sync-docs.mjs, the extension
+// kit's by kit-docs.mjs), which carry no description of their own. Each says what its page says.
+const DOC_DESCRIPTIONS: Record<string, string> = {
+  'docs/api.md': 'הAPI של השרת של Kav, גרסה 1: כל מה שהאפליקציה שואלת את השרת, בשביל מי שמריץ עותק של השרת של Kav או כותב שרת משלו.',
+  'en/docs/api.md': "Kav's server API, version 1: everything the Kav app asks a server, for anyone running a copy of Kav's server or writing one of their own.",
+  'docs/live-sources.md': 'מאיפה מגיעים האוטובוסים בזמן אמת בKav: השירות של משרד התחבורה, או כל מקור SIRI StopMonitoring משלכם שמחברים לשרת של Kav.',
+  'en/docs/live-sources.md': "Where Kav's live buses come from: the Ministry of Transport's real-time service, or any SIRI StopMonitoring source of your own on Kav's server.",
+  'docs/planner.md': 'להחליף את OpenTripPlanner שהשרת של Kav מתכנן איתו נסיעות במתכנן משלכם: OpenTripPlanner משלכם או מתכנן שכתבתם, ואיך לבדוק אותו.',
+  'en/docs/planner.md': "Swap the OpenTripPlanner that Kav's server plans trips with for a planner of your own: your own OpenTripPlanner or one you wrote, and how to check it.",
+  'docs/predictor.md': 'איך השרת של Kav חוזה מתי כל אוטובוס, רכבת ורכבת קלה יגיעו לכל תחנה, ואיך להריץ במקומו מודל או חיזוי משלכם.',
+  'en/docs/predictor.md': "How Kav's server predicts when each bus, train and light rail is due at each stop, and how to run a model or a predictor of your own in its place.",
+  'docs/self-hosting.md': 'להריץ את השרת של Kav על מחשב שלכם עם Docker Compose: אוטובוסים בזמן אמת, תכנון מסלולים, זמני הגעה ולוח הזמנים השבועי, עם דף הגדרה בדפדפן.',
+  'en/docs/self-hosting.md': "Run your own copy of Kav's server with Docker Compose: live buses, the trip planner, arrival times and the week's timetable, set up from your browser.",
+  'docs/training.md': 'לאמן מודל משלכם לחיזוי זמני ההגעה של Kav, מההיסטוריה של השרת שלכם: מתי כל אוטובוס עבר בכל תחנה. צעד אחרי צעד.',
+  'en/docs/training.md': "Train a model of your own for Kav's arrival time predictor from your server's history of when each bus passed each stop, step by step.",
+  'en/docs/extensions/agent.md': 'Everything an AI coding agent needs to build an extension for Kav, the Android transit app for Israel, in one file.',
+  'en/docs/extensions/format.md': 'The bundle format of Kav extensions: what kavx bundle writes and what Kav reads, every number and rule, taken from Kav\'s own code.',
+  'en/docs/extensions/hooks.md': 'Every hook a Kav extension can provide with Kav.provide, every field Kav hands it and every answer it may give, taken from Kav\'s own code.',
+  'en/docs/extensions/native.md': "Write a Kav extension in Kotlin or Java against Kav's small API: cards on Kav's screens and screens of your own, built by the kit into one bundle.",
+  'en/docs/extensions/riders-wording.md': 'The exact words Kav uses for things, in English and Hebrew, for telling riders how to use your extension.',
+  'en/docs/extensions/screens.md': "What a Kav extension can show on Kav's screens: cards, pages, settings, the Home body, themes and home screen widgets.",
+  'en/docs/extensions/starter.md': "One Kav extension in one Kotlin file, to copy and rename: the Kotlin starter that comes with Kav's developer kit.",
+  'en/docs/extensions/template.md': 'A GitHub repository ready to be a Kav extension source: one extension, a README for riders, and a workflow that builds the bundle for each release.',
+  'en/docs/extensions/testing.md': 'Testing a Kav extension in three steps: an extension is Android code, so it runs only inside Kav.',
+  'en/docs/extensions/what-riders-see.md': 'What Kav tells riders about your extension when they add your source and on its page, and where each of those lines comes from.',
+}
+
 function githubSlug(text: string) {
   return text.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-')
 }
@@ -69,6 +96,9 @@ export default defineConfig({
       for (const [lang, href] of [['he', hebrewPath], ['en', '/en' + hebrewPath], ['x-default', hebrewPath]]) {
         page.frontmatter.head.push(['link', { rel: 'alternate', hreflang: lang, href: `https://kavapp.link${href}` }])
       }
+    }
+    if (!page.frontmatter.description && DOC_DESCRIPTIONS[page.relativePath]) {
+      page.description = page.frontmatter.description = DOC_DESCRIPTIONS[page.relativePath]
     }
     const title = page.frontmatter.title || page.title
     page.frontmatter.head ??= []

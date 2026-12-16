@@ -1,6 +1,6 @@
 ---
 title: Community sources
-description: Extension sources for Kav, listed automatically by a script.
+description: "Extension sources for Kav from the community, listed automatically by a script, with no review by Kav."
 aside: false
 outline: false
 editLink: false
