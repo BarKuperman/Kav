@@ -92,6 +92,14 @@ private fun hereName() = T(HERE[0], HERE[1])
 // was made.
 internal fun placeLabel(label: String): String = if (label in HERE) hereName() else label
 
+// "From" a trip's start in Hebrew. Kav's own words for it take the prefix straight on, as any Hebrew word does
+// ("מהמיקום הנוכחי"); a place's name takes it after a maqaf, and a Latin one straight on (heJoin).
+internal fun fromPlaceHe(label: String): String = when (label) {
+    in HERE -> "מ" + HERE[1]
+    in SAVED_STARTS -> "מנקודת ההתחלה השמורה"
+    else -> heJoin("מ", label, "־")
+}
+
 private fun herePlace(at: Pair<Double, Double>) = Place(hereName(), "", at.first, at.second)
 
 private fun isHere(p: Place?) = p != null && p.name in HERE
