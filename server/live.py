@@ -1146,7 +1146,9 @@ def keep_rail_only():
 # name trips as the ministry's lists do, by the ministry's trip, and find their stops in trip-patterns.json, the ministry's
 # own timetable, which has no copies, so a train run otherwise would have no live times.
 RAIL_COPIES_EVERY = 1800  # the planner asked for its copies again after this
-rail_copies_held = {"copies": {}}
+rail_copies_held = {"copies": {}, "waits": {}}
+RAIL_TRIPS = ("{ routes(transportModes: [RAIL]) { gtfsId trips { gtfsId activeDates stoptimes { stop { code } scheduledArrival "
+              "scheduledDeparture } } } }")
 
 
 def rail_copies(ask=None):
@@ -1155,9 +1157,7 @@ def rail_copies(ask=None):
     day."""
     ask = ask or ask_graphql
     found = {}
-    query = ("{ routes(transportModes: [RAIL]) { gtfsId trips { gtfsId activeDates stoptimes { stop { code } scheduledArrival "
-             "scheduledDeparture } } } }")
-    for r in (ask(query) or {}).get("routes") or []:
+    for r in (ask(RAIL_TRIPS) or {}).get("routes") or []:
         route = r["gtfsId"].split(":", 1)[-1]
         for t in r.get("trips") or []:
             calls = t.get("stoptimes") or []
@@ -1170,11 +1170,31 @@ def rail_copies(ask=None):
     return found
 
 
+def rail_waits(ask=None):
+    """{(route, day, seconds into the day it sets out): its wait at each of its stops, in order, in seconds} for the
+    planner's train trips that wait at a station: Israel Railways' own runs keep a train at some stations a while, and
+    the planner leaves a station that long after a live update has the train get there (train_updates())."""
+    ask = ask or ask_graphql
+    found = {}
+    for r in (ask(RAIL_TRIPS) or {}).get("routes") or []:
+        route = r["gtfsId"].split(":", 1)[-1]
+        for t in r.get("trips") or []:
+            calls = t.get("stoptimes") or []
+            waits = [c["scheduledDeparture"] - (c.get("scheduledArrival") if c.get("scheduledArrival") is not None
+                                                else c["scheduledDeparture"]) for c in calls]
+            if not any(w > 0 for w in waits):
+                continue
+            for d in t.get("activeDates") or []:
+                found[(route, "%s-%s-%s" % (d[:4], d[4:6], d[6:8]), calls[0]["scheduledDeparture"])] = waits
+    return found
+
+
 def keep_rail_copies():
     """rail_copies_held, asked of the planner once per RAIL_COPIES_EVERY: a rebuild brings the next days' copies."""
     while True:
         try:
-            rail_copies_held["copies"] = rail_copies()
+            answer = ask_graphql(RAIL_TRIPS)
+            rail_copies_held.update(copies=rail_copies(lambda query: answer), waits=rail_waits(lambda query: answer))
             time.sleep(RAIL_COPIES_EVERY)
         except Exception as e:
             log("railway copies failing:", e)
@@ -3882,10 +3902,21 @@ class LiveFeed:
             trip = (pb_field(5, line) + pb_field(6, int(directions[line]))
                     + pb_field(2, "%02d:%02d:%02d" % (into // 3600, into // 60 % 60, into % 60))
                     + pb_field(3, day.replace("-", "")))
-            update, last = pb_field(1, trip), None
+            times, last = [], None
             for order in sorted(at):
                 last = at[order] if last is None else max(last + 1, at[order])
-                update += pb_field(2, pb_field(1, order) + pb_field(2, pb_field(2, last)))
+                times.append((order, last))
+            # Without a departure the planner leaves a station the timetable's wait there after the train gets there
+            # (rail_waits()). A train making up that wait would then leave after it reaches the next station, and the
+            # planner turns its whole update down: it leaves as it gets there, the earliest it can, so a plan never has
+            # a rider board it later than it may leave.
+            waits = rail_copies_held["waits"].get((line, day, into)) or ()
+            update = pb_field(1, trip)
+            for k, (order, arrival) in enumerate(times):
+                call = pb_field(1, order) + pb_field(2, pb_field(2, arrival))
+                if k + 1 < len(times) and 0 < order <= len(waits) and arrival + waits[order - 1] > times[k + 1][1]:
+                    call += pb_field(3, pb_field(2, arrival))
+                update += pb_field(2, call)
             update += pb_field(4, seen)
             out[(line, start)] = (seen, min(at), pb_field(2, pb_field(1, f"{line}_{start}_{vehicle}") + pb_field(3, update)))
         return out
