@@ -32,6 +32,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
@@ -193,8 +194,9 @@ internal fun CrowdLevel(crowd: uk.noammm.kav.data.GoogleCrowd.Crowd) {
         t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(1100, easing = androidx.compose.animation.core.LinearEasing)), label = "crowdWaveAt")
     } else null
     val crest = K.textTertiary
+    // Heard once, as said: the words shown under it would otherwise be read again after it.
     Row(
-        Modifier.padding(top = K.gap1).semantics(mergeDescendants = true) { contentDescription = said },
+        Modifier.padding(top = K.gap1).clearAndSetSemantics { contentDescription = said },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
