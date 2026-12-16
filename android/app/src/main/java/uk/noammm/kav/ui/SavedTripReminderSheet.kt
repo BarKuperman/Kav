@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -29,12 +30,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -136,6 +139,8 @@ internal fun SavedTripReminderSheet(entry: SavedTrips.Entry, onDismiss: () -> Un
     BottomSheet(onDismiss, scrolls = true, animateSize = false) { close ->
         SheetHeader(T("Trip reminder", "תזכורת לנסיעה"), { close(onDismiss) }, entry.journey.toLabel)
         Spacer(Modifier.height(K.gap3))
+        // The departure row's mark turns as its picker opens and closes, on the picker's own curve.
+        val turn by animateFloatAsState(if (picking) 180f else 0f, spring(dampingRatio = 1f, stiffness = 500f), label = "departureMark")
         ListGroup {
             row {
                 Column {
@@ -145,8 +150,9 @@ internal fun SavedTripReminderSheet(entry: SavedTrips.Entry, onDismiss: () -> Un
                             if (!picking && departure > 0) day = ChronoUnit.DAYS.between(Times.date(seconds), Times.date(departure)).toInt().coerceIn(0, 14)
                             picking = !picking
                         },
-                        // It unfolds the picker in place rather than opening a page, as Line alerts' hours do.
-                        chevron = false)
+                        // It unfolds the picker in place rather than opening a page: Kav's mark for that, not a chevron.
+                        chevron = false,
+                        trailing = { Icon(Icons.Rounded.ExpandMore, null, tint = K.textTertiary, modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = turn }) })
                     Unfolding(validTime && validDay) {
                         Column {
                             Separator()
