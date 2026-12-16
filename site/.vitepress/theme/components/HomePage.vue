@@ -57,7 +57,7 @@ const features = [
     <section class="kav-hero">
       <img class="kav-hero__icon kav-enter" style="--i: 0" src="/img/icon.svg" alt="" width="128" height="128" />
       <h1 class="kav-hero__title kav-enter" style="--i: 1">Kav</h1>
-      <p class="kav-hero__tagline kav-enter" style="--i: 2">{{ he ? 'תחבורה ציבורית בישראל, בלי\u00a0פרסומות, בלי הרשמה ובלי מעקב.' : 'Public transport in Israel, without the ads, the account or the tracking.' }}</p>
+      <p class="kav-hero__tagline kav-enter" style="--i: 2">{{ he ? 'קו: תחבורה ציבורית בישראל, בלי\u00a0פרסומות, בלי הרשמה ובלי מעקב.' : 'Public transport in Israel, without the ads, the account or the tracking.' }}</p>
       <div class="kav-hero__actions kav-enter" style="--i: 3">
         <DownloadButton caption />
       </div>
