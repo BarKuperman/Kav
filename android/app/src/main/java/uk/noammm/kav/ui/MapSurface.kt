@@ -34,7 +34,11 @@ import kotlin.math.sqrt
 // 120 Hz a pinch showed 119.6 map frames a second with none over 25 ms apart this way, against 104.5 and 6 gaps through
 // the window. Its surface sits under the window, seen through a hole the map punches in it, so none of Compose's
 // alpha, glass or pictures of the screen see the map itself: what follows keeps the look the same on top of that.
-internal const val MAP_ON_SURFACE = true
+// Not on Android 17 and newer: there a sync of the window can hold the surface's frames back, the map's own thread stops
+// in its swap, and MapLibre's surface has the main thread wait for that thread with no limit as the map changes size,
+// leaves the screen or is taken down. Kav froze until Android closed it (5.4.1 on a Pixel 7 and a Xiaomi, both Android
+// 17; 37 of 80 small windows on an Android 17 emulator, none of 79 on Android 15). Through the window nothing waits.
+internal val MAP_ON_SURFACE = android.os.Build.VERSION.SDK_INT < 37
 
 // MapLibre's surface has the main thread wait, with no limit, until the map has drawn at the surface's new size. If
 // Android holds the window's frame for a sync just then (focus coming back, the small window, a first frame), the map's
