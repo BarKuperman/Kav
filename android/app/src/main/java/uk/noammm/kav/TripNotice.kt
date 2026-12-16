@@ -403,8 +403,8 @@ internal fun waitedDeparture(ride: Transit.Leg, wait: Transit.Leg?, r: Transit.R
 
 // Whether the alert given under this key is still about where the trip is, or its step is over and it leaves the shade:
 // "is arriving" and a wait's traffic while the rider waits for that ride and it hasn't left, "get off" and a ride's
-// traffic while on that ride, a turn while walking. A plan that stopped working and a transfer running out aren't about
-// one step, and stay.
+// traffic while on that ride, a turn while walking, a missed bus until the trip sees the rider on that ride after all. A
+// plan that stopped working otherwise and a transfer running out aren't about one step, and stay.
 internal fun alertStillDue(key: String, journey: ActiveJourney, current: Int, now: Long, until: Long = 0): Boolean {
     val leg = key.substringAfter('-').toIntOrNull()
     val steps = journey.steps()
@@ -421,9 +421,16 @@ internal fun alertStillDue(key: String, journey: ActiveJourney, current: Int, no
         key.startsWith("ride-") -> riding()
         key.startsWith(TURN_KEY) -> step is Step.Walk
         key.startsWith("leave-") -> leaveStillDue(journey, current, now, until)
+        key.startsWith(GONE_KEY) -> key.removePrefix(GONE_KEY).substringBefore('-').toIntOrNull()?.let { gone ->
+            val boarded = steps.indexOfFirst { it is Step.Ride && it.legIndex == gone }
+            boarded < 0 || current < boarded
+        } ?: true
         else -> true
     }
 }
+
+// The alert of a bus the rider missed (Replan's "gone" failure), followed by the ride's leg.
+private const val GONE_KEY = "replan-gone-"
 
 // How near a turn its alert comes: a few steps before it.
 private const val TURN_AHEAD_M = 25.0
