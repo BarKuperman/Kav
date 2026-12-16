@@ -251,6 +251,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null && uk.noammm.kav.ext.SafeStart.take(this, intent)) return
+        // The settings files Home's first frame reads (HomeOrder, OldHome, StartNotice, OnBus), read from the disk now on
+        // a thread of their own: the first frame, after the launch screen's animation, finds them read instead of waiting.
+        Thread({
+            for (name in listOf("home-order", "home-look", "notice", "kav_onbus")) runCatching { applicationContext.getSharedPreferences(name, MODE_PRIVATE).all }
+        }, "kav-prefs-ahead").start()
         Openings.count++
         if (savedInstanceState == null) Openings.popups++
         // A new activity after one whose spare map was let go in the background (onTrimMemory) never gets onRestart.
