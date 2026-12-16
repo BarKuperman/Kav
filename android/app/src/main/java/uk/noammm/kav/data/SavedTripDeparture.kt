@@ -22,13 +22,16 @@ internal object SavedTripDeparture {
         return if (start != null && end != null && start != end) start to end else null
     }
 
-    // Same rider's route, not a different direction or an earlier alternative hidden in a grouped result.
+    // Same rider's route, not a different direction or an earlier alternative hidden in a grouped result. A ride several
+    // lines take matches by any line both name: the planner makes whichever leaves first the ride's own line, so the
+    // kept one is often another of them.
     internal fun sameRoute(kept: Transit.Itinerary, candidate: Transit.Itinerary): Boolean {
         val a = kept.rides
         val b = candidate.rides
         return kept.provider == candidate.provider && a.isNotEmpty() && a.size == b.size && a.indices.all { i ->
             a[i].lineId != -1 && a[i].fromStop != -1 && a[i].toStop != -1 &&
-                a[i].lineId == b[i].lineId && a[i].fromStop == b[i].fromStop && a[i].toStop == b[i].toStop
+                a[i].fromStop == b[i].fromStop && a[i].toStop == b[i].toStop &&
+                a[i].options.any { o -> o.lineId != -1 && b[i].options.any { it.lineId == o.lineId } }
         }
     }
 

@@ -18,4 +18,15 @@ class SavedTripDepartureTest {
         val unknown = trip(a.copy(fromStop = -1), b)
         assertFalse(SavedTripDeparture.sameRoute(unknown, unknown))
     }
+
+    @Test fun rideOfSeveralLinesMatchesByAnyOfThem() {
+        val other = a.copy(lineId = 9)
+        val third = a.copy(lineId = 11)
+        val kept = trip(a.copy(alternatives = listOf(a, other)), b)
+        assertTrue(SavedTripDeparture.sameRoute(kept, trip(other.copy(alternatives = listOf(other, a)), b)))
+        assertTrue(SavedTripDeparture.sameRoute(kept, trip(other, b)))
+        assertFalse(SavedTripDeparture.sameRoute(kept, trip(third, b)))
+        assertFalse(SavedTripDeparture.sameRoute(trip(a, b), trip(other, b)))
+        assertFalse(SavedTripDeparture.sameRoute(kept, trip(other.copy(fromStop = 7), b)))
+    }
 }
