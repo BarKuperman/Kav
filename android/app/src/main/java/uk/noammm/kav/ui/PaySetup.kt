@@ -610,8 +610,8 @@ private fun Details(onClose: () -> Unit, onBack: () -> Unit, onAgree: () -> Unit
     }
     KavButton(T("Kav's privacy policy", "מדיניות הפרטיות של Kav"), onClick = {
         runCatching {
-            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(T("https://kavapp.link/privacy-policy#tickets-from-rav-pass",
-                "https://kavapp.link/he/privacy-policy#tickets-from-rav-pass"))).addCategory(Intent.CATEGORY_BROWSABLE))
+            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(T("https://kavapp.link/en/privacy-policy#tickets-from-rav-pass",
+                "https://kavapp.link/privacy-policy#tickets-from-rav-pass"))).addCategory(Intent.CATEGORY_BROWSABLE))
         }
     }, style = ButtonStyle.Plain, modifier = Modifier.padding(top = K.gap2).offset(x = -K.gap4))
     Action(Slot.BUTTON, T("Agree and turn on", "הסכמה והפעלה"), onAgree)

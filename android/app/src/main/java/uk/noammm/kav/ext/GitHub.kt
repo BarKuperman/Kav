@@ -34,15 +34,17 @@ object GitHub {
     const val SITE = "https://github.com"
     private val OWNER = Regex("[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")
     private val REPO = Regex("[A-Za-z0-9._-]{1,100}")
+    // The add-source page on kavapp.link: in Hebrew at the root, in English under /en/.
+    private val ADD_SOURCE_PATHS = setOf("/add-source", "/en/add-source")
 
     // "owner/repo" from what the rider typed or a link: owner/repo, github.com/owner/repo, an https GitHub address, or
-    // an add-source link (kav://add-source?github=owner/repo, https://kavapp.link/add-source?github=...). Null for
-    // anything else.
+    // an add-source link (kav://add-source?github=owner/repo, https://kavapp.link/add-source?github=..., or the English
+    // page's https://kavapp.link/en/add-source?github=...). Null for anything else.
     fun repoOf(text: String): String? {
         val t = text.trim()
         val link = runCatching { URI(t) }.getOrNull()
         if (link != null && ((link.scheme == "kav" && link.host == "add-source") ||
-                (link.scheme == "https" && link.host == "kavapp.link" && link.path?.trimEnd('/') == "/add-source"))) {
+                (link.scheme == "https" && link.host == "kavapp.link" && link.path?.trimEnd('/') in ADD_SOURCE_PATHS))) {
             val q = link.rawQuery.orEmpty().split('&').associate { it.substringBefore('=') to URLDecoder.decode(it.substringAfter('=', ""), "UTF-8") }
             return q["github"]?.let(::plain)
         }
