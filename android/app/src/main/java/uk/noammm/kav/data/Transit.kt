@@ -325,17 +325,22 @@ object Transit {
         val patterns: Map<Int, List<Int>> = emptyMap(),
         // How far each ride runs from the plan, in seconds, by the last stop with a live time for it.
         delays: Map<Long, Long> = emptyMap(),
+        boarding: Map<ArrivalKey, Arrival> = emptyMap(),
     ) {
         private val origin = KavLive.origin
+        private val boardingLocations = boarding
         private val arrivals = live
         private val offsets = delays
         // A source change invalidates the former provider's positions and delays, including on an open journey.
         val live get() = if (origin == KavLive.origin) arrivals else emptyMap()
         val delays get() = if (origin == KavLive.origin) offsets else emptyMap()
+        // Supplemental exact-ID vehicle positions are transient and used only by the current boarding step.
+        internal val boarding get() = if (origin == KavLive.origin) boardingLocations else emptyMap()
 
         fun arrival(ride: Leg): Arrival? = live[ArrivalKey(ride.fromStop, ride.tripId)]
 
-        fun withLive(live: Map<ArrivalKey, Arrival>) = Resolved(lines, stops, routeTypes, live, shapes, pollSecs, patterns, delays)
+        fun withLive(live: Map<ArrivalKey, Arrival>, boarding: Map<ArrivalKey, Arrival> = emptyMap()) =
+            Resolved(lines, stops, routeTypes, live, shapes, pollSecs, patterns, delays, boarding)
 
         // After live times that couldn't be refreshed: only those a vehicle reported in the last two minutes stay live.
         // Kept as they were, a minutes-old time would go on showing as live. The timetable's times, of buses not out
