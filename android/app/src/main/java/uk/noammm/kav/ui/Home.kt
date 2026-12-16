@@ -418,7 +418,9 @@ private fun SavedTripBell(entry: SavedTrips.Entry, onClick: () -> Unit) {
         else T("Edit reminder for ${entry.journey.toLabel}", "עריכת תזכורת ל${entry.journey.toLabel}")
     // TalkBack hears the minutes with the bell, not as part of the trip's row the caption sits in.
     val said = if (active && rule != null) label + ", " + T("${rule.minutes} minutes before", "${rule.minutes} דקות לפני") else label
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    // At the row's end, the bell where every other trip's bell is and its caption under it to the same edge: the caption
+    // is wider than the bell, and centered over it the bell left the column.
+    Column(horizontalAlignment = Alignment.End) {
         KavIconButton(if (active) Icons.Rounded.Notifications else Icons.Rounded.NotificationsNone, said, onClick,
             tint = if (active) K.accentInk else K.textTertiary)
         if (active && rule != null) Text(T("${rule.minutes} min before", "${rule.minutes} דק׳ לפני"), style = K.type.caption, color = K.accentInk,
