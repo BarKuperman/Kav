@@ -23,6 +23,9 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import uk.noammm.kav.KavModel
@@ -147,7 +150,10 @@ private fun WelcomeStep(button: @Composable () -> Unit, logo: SetupLogo) {
     // The language sheet comes over the logo at rest: one still arriving lands at once.
     LaunchedEffect(languages) { if (languages) logo.settle() }
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        Column(
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+                .then(if (languages) Modifier.semantics { hideFromAccessibility() } else Modifier),
+        ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = K.gap4, vertical = K.gap3), horizontalArrangement = Arrangement.End) {
                 KavChip(
                     (T.wanted ?: T.lang).label, selected = false, onClick = { languages = true },
@@ -164,6 +170,7 @@ private fun WelcomeStep(button: @Composable () -> Unit, logo: SetupLogo) {
                     Spacer(Modifier.height(K.gap6))
                     Text(
                         T("Welcome to Kav", "ברוכים הבאים לKav"),
+                        modifier = Modifier.semantics { heading() },
                         style = K.type.largeTitle, textAlign = TextAlign.Center,
                     )
                     Spacer(Modifier.height(K.gap3))
