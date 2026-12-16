@@ -607,7 +607,8 @@ private fun RideStops(l: Transit.Leg, r: Transit.Resolved, opens: Boolean = true
     LaunchedEffect(opens) { if (!opens) open = false }
     val between = l.stops.drop(1).dropLast(1)
     Column(Modifier.fillMaxWidth()
-        .then(if (between.isEmpty() || !opens) Modifier else Modifier.clickable(role = Role.Button) { open = !open })) {
+        .then(if (between.isEmpty() || !opens) Modifier else Modifier.clickable(role = Role.Button,
+            onClickLabel = if (open) T("Hide the stops", "הסתרת התחנות") else T("Show the stops", "הצגת התחנות")) { open = !open })) {
         label()
         // The stops on the way unfold downwards under the ride and fold back into it.
         androidx.compose.animation.AnimatedVisibility(

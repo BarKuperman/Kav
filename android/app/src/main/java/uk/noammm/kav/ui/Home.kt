@@ -416,10 +416,13 @@ private fun SavedTripBell(entry: SavedTrips.Entry, onClick: () -> Unit) {
         uk.noammm.kav.data.SavedTripReminderTimes.on(rule.next, rule.repeat)
     val label = if (rule == null) T("Set reminder for ${entry.journey.toLabel}", "הגדרת תזכורת ל${entry.journey.toLabel}")
         else T("Edit reminder for ${entry.journey.toLabel}", "עריכת תזכורת ל${entry.journey.toLabel}")
+    // TalkBack hears the minutes with the bell, not as part of the trip's row the caption sits in.
+    val said = if (active && rule != null) label + ", " + T("${rule.minutes} minutes before", "${rule.minutes} דקות לפני") else label
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        KavIconButton(if (active) Icons.Rounded.Notifications else Icons.Rounded.NotificationsNone, label, onClick,
+        KavIconButton(if (active) Icons.Rounded.Notifications else Icons.Rounded.NotificationsNone, said, onClick,
             tint = if (active) K.accentInk else K.textTertiary)
-        if (active && rule != null) Text(T("${rule.minutes} min before", "${rule.minutes} דק׳ לפני"), style = K.type.caption, color = K.accentInk)
+        if (active && rule != null) Text(T("${rule.minutes} min before", "${rule.minutes} דק׳ לפני"), style = K.type.caption, color = K.accentInk,
+            modifier = Modifier.clearAndSetSemantics {})
     }
 }
 
