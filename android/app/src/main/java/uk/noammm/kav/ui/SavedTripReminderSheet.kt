@@ -92,7 +92,8 @@ internal fun SavedTripReminderSheet(entry: SavedTrips.Entry, onDismiss: () -> Un
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(K.gap3)) {
         SheetHeader(T("Trip reminder", "תזכורת לנסיעה"), { close(onDismiss) }, entry.journey.toLabel)
         ListRow(T("Planned departure", "יציאה מתוכננת"), value = if (departure > 0) reminderTime(departure) else T("Choose", "בחירה"),
-            onClick = { choice() })
+            // Beside a date and time the title takes a second line rather than being cut.
+            onClick = { choice() }, titleMaxLines = 2)
         if (picking) {
             val original = entry.journey.trip.dep.takeIf { entry.journey.trip.rides.isNotEmpty() && it > seconds }
             val found = (options as? SavedTripDeparture.Result.Found)?.routes.orEmpty().map { it.trip.dep }
