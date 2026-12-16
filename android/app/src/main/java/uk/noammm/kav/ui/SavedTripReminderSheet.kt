@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -107,7 +108,7 @@ internal fun SavedTripReminderSheet(entry: SavedTrips.Entry, onDismiss: () -> Un
             choices.forEach { candidate ->
                 ListRow(reminderTime(candidate), onClick = { departure = candidate; picking = false; savingError = false }, chevron = false)
             }
-            if (loading) NoteCard(T("Finding matching departures…", "מחפשים יציאות מתאימות…"))
+            if (loading) LoadingPulse(T("Finding matching departures", "מחפשים יציאות מתאימות"), Modifier.fillMaxWidth().padding(top = K.gap2, bottom = K.gap2))
             else if (options == SavedTripDeparture.Result.Unavailable) NoteCard(T("Couldn't check the timetable. Try again.", "לא הצלחנו לבדוק את לוח הזמנים. נסו שוב."))
             else if (choices.isEmpty()) NoteCard(T("No matching departure found for this search.", "לא נמצאה יציאה מתאימה בחיפוש הזה."))
             if (!loading) {
