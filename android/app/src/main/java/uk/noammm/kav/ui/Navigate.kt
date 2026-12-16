@@ -59,6 +59,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -1515,8 +1516,10 @@ private fun Card(
     ) {
         // The step coming up takes the accent as the trip reaches it, easing in rather than switching.
         val wash by androidx.compose.animation.animateColorAsState(if (active) K.live.copy(alpha = .18f) else K.live.copy(alpha = 0f), androidx.compose.animation.core.tween(300), label = "stepWash")
-        val ink by androidx.compose.animation.animateColorAsState(if (active) K.accentInk else K.text, androidx.compose.animation.core.tween(300), label = "stepInk")
-        val side by androidx.compose.animation.animateColorAsState(if (active) K.accentInk else K.muted, androidx.compose.animation.core.tween(300), label = "stepSide")
+        // Its words in the accent, deepened in the light look until they read on that wash, not only on a plain card.
+        val bandInk = if (K.light) readable(K.accent, K.live.copy(alpha = .18f).compositeOver(K.surface)) else K.accent
+        val ink by androidx.compose.animation.animateColorAsState(if (active) bandInk else K.text, androidx.compose.animation.core.tween(300), label = "stepInk")
+        val side by androidx.compose.animation.animateColorAsState(if (active) bandInk else K.muted, androidx.compose.animation.core.tween(300), label = "stepSide")
         // One item for TalkBack: the step and its time, distance or distance left.
         Row(
             Modifier.fillMaxWidth().background(wash).semantics(mergeDescendants = true) {}
