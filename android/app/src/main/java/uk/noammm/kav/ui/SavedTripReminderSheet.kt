@@ -135,7 +135,7 @@ internal fun SavedTripReminderSheet(entry: SavedTrips.Entry, onDismiss: () -> Un
         if (repeat) NoteCard(T("On days without a matching departure, Kav skips the reminder.", "אם אין יציאה מתאימה באותו יום, לא תישלח תזכורת."))
         if (departure > 0L && !validTime && minutes in 1..1440) NoteCard(T("That reminder time has passed. Pick a later departure or fewer minutes.", "מועד התזכורת כבר עבר. יש לבחור יציאה מאוחרת יותר או פחות דקות."))
         if (!validDay) NoteCard(T("Choose a Sunday–Thursday departure for a repeating reminder.", "לחזרה שבועית יש לבחור יציאה בימים א׳ עד ה׳."))
-        if (repeat && !SavedTripDeparture.canSearch(entry.journey)) NoteCard(T("Kav can't check this route for future days.", "קו לא יכול לבדוק את המסלול הזה לימים הבאים."))
+        if (repeat && !SavedTripDeparture.canSearch(entry.journey)) NoteCard(T("Kav can't check this route for future days.", "לKav אין אפשרות לבדוק את המסלול הזה לימים הבאים."))
         if (validTime && validDay) Text(T("Next reminder: ", "התזכורת הבאה: ") + reminderTime(Times.at(departure, minutes)), style = K.type.body)
         if (showPending) NoteCard(if (saved?.unverified == true) T("The next departure couldn't be verified yet.", "לא ניתן עדיין לאמת את היציאה הבאה.")
             else T("Waiting for the next matching departure.", "ממתין ליציאה המתאימה הבאה."))
