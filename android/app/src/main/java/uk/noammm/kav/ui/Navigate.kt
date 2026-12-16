@@ -620,6 +620,7 @@ fun NavigateScreen(
                 ) {
                     KavIconButton(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, T("Back to home", "חזרה לבית"), onExit,
                         tint = K.text)
+                    Spacer(Modifier.width(K.gap3))
                     Column(Modifier.weight(1f)) {
                         val arrive = liveArrival(shown, steps, currentStep, r, chosen, fix, now)
                         Text(T("Trip", "נסיעה"), style = K.type.headline)
