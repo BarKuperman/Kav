@@ -380,7 +380,8 @@ private fun icon(glyph: Glyph, tint: Int, px: Int, round: Boolean): Bitmap = ico
     image.asAndroidBitmap()
 }
 
-internal class TripAlert(val key: String, val title: String, val text: String, val spoken: String = title) {
+// until: the time a leave alert's bus leaves, as its text gives it; the alert is kept in the shade no longer (leaveStillDue).
+internal class TripAlert(val key: String, val title: String, val text: String, val spoken: String = title, val until: Long = 0) {
     // A walk's turn, said out loud by its own setting (Prefs.spokenTurns).
     val turn get() = key.startsWith(TURN_KEY)
 }
@@ -404,7 +405,7 @@ internal fun waitedDeparture(ride: Transit.Leg, wait: Transit.Leg?, r: Transit.R
 // "is arriving" and a wait's traffic while the rider waits for that ride and it hasn't left, "get off" and a ride's
 // traffic while on that ride, a turn while walking. A plan that stopped working and a transfer running out aren't about
 // one step, and stay.
-internal fun alertStillDue(key: String, journey: ActiveJourney, current: Int, now: Long): Boolean {
+internal fun alertStillDue(key: String, journey: ActiveJourney, current: Int, now: Long, until: Long = 0): Boolean {
     val leg = key.substringAfter('-').toIntOrNull()
     val steps = journey.steps()
     val step = steps.getOrNull(current.coerceIn(0, maxOf(steps.lastIndex, 0)))
@@ -419,7 +420,7 @@ internal fun alertStillDue(key: String, journey: ActiveJourney, current: Int, no
         key.startsWith("traffic-") -> waiting() || riding()
         key.startsWith("ride-") -> riding()
         key.startsWith(TURN_KEY) -> step is Step.Walk
-        key.startsWith("leave-") -> leaveStillDue(journey, current, now)
+        key.startsWith("leave-") -> leaveStillDue(journey, current, now, until)
         else -> true
     }
 }

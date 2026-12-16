@@ -283,7 +283,7 @@ class TripService : Service() {
         val latest = listOfNotNull(fix, TripBridge.fixNow?.invoke()).maxByOrNull { it.at }
         val now = System.currentTimeMillis() / 1000
         // An alert whose step is over leaves the shade: the bus boarded or gone, the ride got off, the walk done.
-        shownAlert()?.let { shown -> if (!alertStillDue(shown, journey, step, now)) NotificationManagerCompat.from(this).cancel(ALERT_ID) }
+        shownAlert()?.let { (shown, until) -> if (!alertStillDue(shown, journey, step, now, until)) NotificationManagerCompat.from(this).cancel(ALERT_ID) }
         gone = rideGone(gone, journey.steps(), step, journey.resolved, journey.chosen, latest, now)
         val due = listOfNotNull(
             cutLostAlert(journey),
@@ -298,17 +298,17 @@ class TripService : Service() {
         // Getting off a train with its entrance still open in Kav: the exit ticket, one tap away.
         val exit = due.key.startsWith("ride-") && PayEntry.chosen(this) && exitTicketDue(journey, step, TicketStore.kept, now * 1000)
         alert(this, due.title, if (exit) due.text + T(" · Make your exit ticket", " · צרו את כרטיס היציאה") else due.text,
-            if (exit) T("Exit ticket", "כרטיס יציאה") to PayEntry.pay(this, RavPass.Section.TRAIN) else null, due.key)
+            if (exit) T("Exit ticket", "כרטיס יציאה") to PayEntry.pay(this, RavPass.Section.TRAIN) else null, due.key, due.until)
         val spoken = if (due.turn) Prefs.spokenTurns(this) else Prefs.spokenAlerts(this)
         // During a call Speaker decides by itself what may be said, where only the rider hears it.
         if (spoken && (Speaker.mayTalk(this) || Speaker.inCall(this))) Speaker.sayAfterSound(this, due.spoken, due.key)
     }
 
-    // The key of the trip alert in the shade, from the alert itself, so a service started again still knows it; null when
-    // none is there (never given, swiped away or tapped).
-    private fun shownAlert(): String? = runCatching {
+    // The key of the trip alert in the shade and the time its bus leaves (a leave alert's, else 0), from the alert itself,
+    // so a service started again still knows them; null when none is there (never given, swiped away or tapped).
+    private fun shownAlert(): Pair<String, Long>? = runCatching {
         getSystemService(android.app.NotificationManager::class.java).activeNotifications
-            .firstOrNull { it.id == ALERT_ID }?.notification?.extras?.getString(EXTRA_ALERT)
+            .firstOrNull { it.id == ALERT_ID }?.notification?.extras?.let { e -> e.getString(EXTRA_ALERT)?.let { it to e.getLong(EXTRA_UNTIL) } }
     }.getOrNull()
 
     private var arrivedAt = 0L
@@ -409,6 +409,7 @@ class TripService : Service() {
         private const val EXTRA_EXT = "uk.noammm.kav.trip.EXT_ID"
         private const val EXTRA_ID = "uk.noammm.kav.trip.BUTTON"
         private const val EXTRA_ALERT = "uk.noammm.kav.trip.ALERT"
+        private const val EXTRA_UNTIL = "uk.noammm.kav.trip.ALERT_UNTIL"
         private const val PROMOTED = "android.requestPromotedOngoing"
         private const val TICK_MS = 15_000L
         private const val MIN_GAP_MS = 2_000L
@@ -430,7 +431,7 @@ class TripService : Service() {
             NotificationManagerCompat.from(ctx).cancel(ALERT_ID)
         }
 
-        fun alert(ctx: Context, title: String, text: String, action: Pair<String, Intent>? = null, key: String? = null) {
+        fun alert(ctx: Context, title: String, text: String, action: Pair<String, Intent>? = null, key: String? = null, until: Long = 0) {
             if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) return
             ensureAlerts(ctx)
             val n = NotificationCompat.Builder(ctx, ALERTS)
@@ -443,7 +444,7 @@ class TripService : Service() {
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .apply { action?.let { (label, i) -> addAction(0, label, PayEntry.pending(ctx, i, 4)) } }
-                .apply { key?.let { addExtras(Bundle().apply { putString(EXTRA_ALERT, it) }) } }
+                .apply { key?.let { addExtras(Bundle().apply { putString(EXTRA_ALERT, it); putLong(EXTRA_UNTIL, until) }) } }
                 .build()
             runCatching { NotificationManagerCompat.from(ctx).notify(ALERT_ID, n) }
         }
