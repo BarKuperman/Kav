@@ -24,6 +24,10 @@ function forward(to: string, lang: string) {
 `
 }
 
+// Pages that ask search engines not to index them (noindex in their front matter), by their address without the leading
+// slash. The sitemap leaves them out, since a sitemap should list only pages meant to be found.
+const unlisted = new Set<string>()
+
 export default defineConfig({
   lang: 'en',
   // Hebrew at the root, English under /en/. The theme settings below are the English ones; he.ts holds the Hebrew.
@@ -57,6 +61,9 @@ export default defineConfig({
     const translated = existsSync(join(siteConfig.srcDir, file)) && existsSync(join(siteConfig.srcDir, 'en', file))
     page.frontmatter.translated = translated
     page.frontmatter.head ??= []
+    if (page.frontmatter.head.some(([tag, attrs]) => tag === 'meta' && attrs?.name === 'robots' && /noindex/.test(attrs.content))) {
+      unlisted.add(path.slice(1))
+    }
     page.frontmatter.head.push(['link', { rel: 'canonical', href: `https://kavapp.link${path}` }])
     if (translated) {
       for (const [lang, href] of [['he', hebrewPath], ['en', '/en' + hebrewPath], ['x-default', hebrewPath]]) {
@@ -102,12 +109,16 @@ export default defineConfig({
       writeFileSync(out, forward('/' + page.replace(/(?:index)?\.md$/, ''), kit ? 'en' : 'he'))
     }
   },
-  sitemap: { hostname: 'https://kavapp.link' },
+  sitemap: {
+    hostname: 'https://kavapp.link',
+    transformItems: (items) => items.filter((item) => !unlisted.has(item.url)),
+  },
   // Heading ids as GitHub makes them, so the docs' own links (written for GitHub) work here too: "something's" is
   // "somethings", where VitePress's own would make "something-s".
   markdown: { anchor: { slugify: githubSlug }, headers: { slugify: githubSlug } },
   themeConfig: {
-    logo: { src: '/img/icon.svg', alt: '' },
+    // Its size in the page itself, so the bar doesn't move when the picture arrives.
+    logo: { src: '/img/icon.svg', alt: '', width: 28, height: 28 },
     nav: [
       { text: 'Download', link: '/en/download' },
       { text: 'Docs', link: '/en/docs/', activeMatch: '^/en/docs/' },
