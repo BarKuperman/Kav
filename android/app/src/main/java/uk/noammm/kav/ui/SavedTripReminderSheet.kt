@@ -125,12 +125,13 @@ internal fun SavedTripReminderSheet(entry: SavedTrips.Entry, onDismiss: () -> Un
     val original = entry.journey.trip.dep.takeIf { entry.journey.trip.rides.isNotEmpty() && it > seconds && Times.date(it) == date }
     val choices = (listOfNotNull(original) + (result as? SavedTripDeparture.Result.Found)?.routes.orEmpty().map { it.trip.dep })
         .distinctBy { it / 60 }.filter { it > seconds && (!repeat || Times.repeatsOn(Times.date(it))) }.sorted()
-    // One matching departure a reminder can still be set for needs no tap: it becomes the chosen one.
+    // One matching departure a reminder can still be set for needs no tap: it becomes the chosen one, and the picker
+    // stays open with it checked, since nothing folds away without the rider's own tap.
     // Zero or several settable ones are the rider's to pick (never while a departure is already chosen,
     // so reopening the row still shows the list).
     LaunchedEffect(choices, loading, minutes, picking) {
         val only = if (picking && !loading) Times.autoPick(choices, minutes, seconds) else null
-        if (picking && departure == 0L && only != null) { departure = only; picking = false; savingError = false }
+        if (picking && departure == 0L && only != null) { departure = only; savingError = false }
     }
     BottomSheet(onDismiss, scrolls = true, animateSize = false) { close ->
         SheetHeader(T("Trip reminder", "תזכורת לנסיעה"), { close(onDismiss) }, entry.journey.toLabel)
