@@ -450,23 +450,35 @@ private fun clockLabel(t: Long, days: Long): String {
     }
 }
 
+// Each departure's words in the row and what follows them: a comma after all but the last, and the minutes' unit after
+// the last when all are in minutes. The unit is part of that label's own text, so it comes and goes in the same roll as
+// the numbers change (to "N min" or a clock time) instead of at once while they still show the old ones.
+internal fun departRowTexts(labels: List<DepLabel>, allMinutes: Boolean): List<Pair<String, String>> =
+    labels.mapIndexed { i, l ->
+        if (i < labels.lastIndex) (l.text + ",") to "" else l.text to (if (allMinutes) " " + T("min", "דק׳") else "")
+    }
+
 @Composable
 internal fun DepartureTimes(deps: List<Transit.Departure>, now: Long) {
     val (labels, allMinutes) = departLabels(deps, now)
+    val texts = departRowTexts(labels, allMinutes)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(K.gap1), verticalArrangement = Arrangement.spacedBy(K.gap1)) {
         labels.forEachIndexed { index, label ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (index == 0 && depMark(label.dep) != DepMark.NONE) {
                     DepMarkGlyph(label.dep, 12.dp); Spacer(Modifier.width(4.dp))
                 }
+                val (words, unit) = texts[index]
+                val dim = K.dim
                 LiveText(
-                    if (index < labels.lastIndex) label.text + "," else label.text,
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(color = depColour(label.dep), fontWeight = FontWeight.Medium)) { append(words) }
+                        if (unit.isNotEmpty()) withStyle(SpanStyle(color = dim)) { append(unit) }
+                    },
                     style = androidx.compose.material3.LocalTextStyle.current.copy(fontSize = 14.sp),
-                    color = depColour(label.dep), fontWeight = FontWeight.Medium,
                 )
             }
         }
-        if (allMinutes) Text(T("min", "דק׳"), fontSize = 14.sp, color = K.dim)
     }
     // The words for a vehicle held up in traffic, so the ride can take longer than planned too. They open and
     // close under the times instead of pushing what's below in one jump.
