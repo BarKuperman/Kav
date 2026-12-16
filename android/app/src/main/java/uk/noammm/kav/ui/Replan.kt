@@ -375,10 +375,12 @@ internal fun planFailure(
     }
 
     // On a bus, the bus off its road (RIDE_OFF_M). Not beyond the ride's end: the bus went on past the rider's stop
-    // along its own road, which the ride's road doesn't have.
+    // along its own road, which the ride's road doesn't have. Nor on a ride with no road of its own, drawn stop to stop
+    // (KavPlan, OnBoard.along: no more points than stops): the streets between its stops can be farther than that from
+    // the straight line.
     if (live != null && riding != null && live.accuracy <= OFF_WALK_ACCURACY_M && live.speed >= RIDE_OFF_SPEED) {
         val ride = ridden()!!
-        if (legMode(ride, r) == Mode.BUS && ride.shape.size >= 2 &&
+        if (legMode(ride, r) == Mode.BUS && ride.shape.size > ride.stops.size &&
             distanceToPath(live.lat, live.lon, ride.shape) > RIDE_OFF_M + 3 * live.slack &&
             alongPath(live.lat, live.lon, ride.shape) < pathLength(ride.shape) - 1.0) {
             val from = ReplanFrom(live.lat to live.lon, 0, keep, done)
