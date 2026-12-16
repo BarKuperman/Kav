@@ -1515,8 +1515,8 @@ private fun Card(
     ) {
         // The step coming up takes the accent as the trip reaches it, easing in rather than switching.
         val wash by androidx.compose.animation.animateColorAsState(if (active) K.live.copy(alpha = .18f) else K.live.copy(alpha = 0f), androidx.compose.animation.core.tween(300), label = "stepWash")
-        val ink by androidx.compose.animation.animateColorAsState(if (active) K.live else K.text, androidx.compose.animation.core.tween(300), label = "stepInk")
-        val side by androidx.compose.animation.animateColorAsState(if (active) K.live else K.muted, androidx.compose.animation.core.tween(300), label = "stepSide")
+        val ink by androidx.compose.animation.animateColorAsState(if (active) K.accentInk else K.text, androidx.compose.animation.core.tween(300), label = "stepInk")
+        val side by androidx.compose.animation.animateColorAsState(if (active) K.accentInk else K.muted, androidx.compose.animation.core.tween(300), label = "stepSide")
         // One item for TalkBack: the step and its time, distance or distance left.
         Row(
             Modifier.fillMaxWidth().background(wash).semantics(mergeDescendants = true) {}
