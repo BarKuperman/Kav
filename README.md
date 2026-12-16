@@ -8,6 +8,10 @@
   Public transport in Israel, without the ads, the account or the tracking.
 </p>
 
+<p align="center" dir="rtl">
+  קו: תחבורה ציבורית בישראל, בלי פרסומות, בלי הרשמה ובלי מעקב.
+</p>
+
 <p align="center">
   <a href="https://github.com/ImNoammm/kav/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/ImNoammm/kav?label=release&color=C8A8FF"></a>
   <img alt="Android 8.0 or newer" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white">
