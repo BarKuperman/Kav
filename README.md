@@ -42,7 +42,7 @@ you're on the way.
 ## Documentation
 
 Installing, using Kav and running your own server are all covered on
-[kavapp.link](https://kavapp.link/docs/).
+[kavapp.link](https://kavapp.link/en/docs/).
 
 ## What it does
 
@@ -120,12 +120,12 @@ Extensions are Android code other people make for Kav, added from a GitHub
 repository or a bundle file. They can add cards, tabs, map styles, route rules
 and more, each with settings of its own. Kav's own six come in off.
 
-Making one? Start at [kavapp.link/docs/extensions](https://kavapp.link/docs/extensions),
+Making one? Start at [kavapp.link/en/docs/extensions](https://kavapp.link/en/docs/extensions),
 or give your AI agent [the agent file](https://kavapp.link/docs/extensions/agent.txt).
 
 ## Getting it
 
-Grab the APK from [kavapp.link](https://kavapp.link/download) or
+Grab the APK from [kavapp.link](https://kavapp.link/en/download) or
 [Releases](https://github.com/ImNoammm/kav/releases) and open it. It updates
 itself from GitHub's releases.
 

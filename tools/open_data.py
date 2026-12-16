@@ -448,7 +448,7 @@ def build(gtfs, out, naim_path=None, rail_shapes=None, root=HERE, osm_sha256=Non
     # changes and can be cached for good (site/scripts/data-pull.sh).
     manifest = {"format": "kav-open-data", "version": VERSION, "built": built.isoformat(),
                 "folder": built.strftime("%Y%m%dT%H%M%SZ"),
-                "docs": "https://kavapp.link/docs/data", "contact": "noam@kavapp.link",
+                "docs": "https://kavapp.link/en/docs/data", "contact": "noam@kavapp.link",
                 "files": files, "sources": sources,
                 "licences": {k: v for k, v in LICENCES.items()
                              if any(f["licence"] == k or k in f.get("licence_note", "") for f in files)}}
