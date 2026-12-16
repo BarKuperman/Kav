@@ -41,6 +41,9 @@ jobs:
 
       - name: Build
         working-directory: site
+        env:
+          # The releases the pages show (releases.data.ts): without it GitHub refused the build.
+          GITHUB_TOKEN: ${{ github.token }}
         run: npm install --no-package-lock --no-audit --no-fund && npm run build
 
       - uses: actions/upload-artifact@v7

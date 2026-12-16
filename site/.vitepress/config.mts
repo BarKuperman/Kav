@@ -47,11 +47,31 @@ export default defineConfig({
       }
     }
     const title = page.frontmatter.title || page.title
+    const hebrew = page.relativePath.startsWith('he/')
     page.frontmatter.head ??= []
     page.frontmatter.head.push(
       ['meta', { property: 'og:title', content: title && title !== 'Kav' ? `${title} · Kav` : 'Kav' }],
       ['meta', { property: 'og:description', content: page.frontmatter.description || page.description || DESCRIPTION }],
+      ['meta', { property: 'og:url', content: `https://kavapp.link${path}` }],
+      ['meta', { property: 'og:locale', content: hebrew ? 'he_IL' : 'en_US' }],
     )
+    // On the home pages, what search engines read as the site's name (Kav, and קו in Hebrew) and as the app.
+    if (english === 'index.md') page.frontmatter.head.push(['script', { type: 'application/ld+json' }, JSON.stringify({
+      '@context': 'https://schema.org',
+      '@graph': [
+        ...(hebrew ? [] : [{
+          '@type': 'WebSite', name: 'Kav', alternateName: ['קו', 'Kav app', 'קו תחבורה ציבורית'], url: 'https://kavapp.link/',
+        }]),
+        {
+          '@type': 'SoftwareApplication', name: 'Kav', alternateName: 'קו', url: `https://kavapp.link${path}`,
+          description: page.frontmatter.description, applicationCategory: 'TravelApplication',
+          operatingSystem: 'Android 8.0 or newer', downloadUrl: `https://kavapp.link${hebrew ? '/he' : ''}/download`,
+          image: 'https://kavapp.link/img/icon-512.png', inLanguage: ['he', 'en'], isAccessibleForFree: true,
+          license: 'https://www.gnu.org/licenses/gpl-3.0.html', offers: { '@type': 'Offer', price: '0', priceCurrency: 'ILS' },
+          sameAs: [GITHUB],
+        },
+      ],
+    })])
   },
   sitemap: { hostname: 'https://kavapp.link' },
   // Heading ids as GitHub makes them, so the docs' own links (written for GitHub) work here too: "something's" is
