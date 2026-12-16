@@ -219,7 +219,7 @@ internal object SavedTripReminders {
         nm.createNotificationChannel(NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_HIGH)
             .setName(T("Saved trip reminders", "תזכורות לנסיעות שמורות")).build())
         val time = clockFormat().format(Date(departure * 1000))
-        val text = entry.journey.toLabel + " · " + T("Planned departure at $time", "יציאה מתוכננת ב־$time")
+        val text = entry.journey.toLabel + " · " + T("Planned departure at $time", "יציאה מתוכננת בשעה $time")
         val tap = Intent(ctx, MainActivity::class.java).setAction(ACTION_OPEN)
             .setData(android.net.Uri.fromParts("kav-saved-trip", entry.id.toString(), null))
             .putExtra(EXTRA_SAVED_TRIP, entry.id).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)

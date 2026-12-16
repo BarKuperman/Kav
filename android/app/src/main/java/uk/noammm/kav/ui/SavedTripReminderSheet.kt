@@ -103,15 +103,15 @@ internal fun SavedTripReminderSheet(entry: SavedTrips.Entry, onDismiss: () -> Un
                 val only = if (!loading) Times.autoPick(choices, minutes, seconds) else null
                 if (picking && departure == 0L && only != null) { departure = only; picking = false; savingError = false }
             }
-            if (departure == 0L && choices.size > 1) NoteCard(T("Several departures match. Choose one.", "נמצאו כמה יציאות מתאימות. יש לבחור אחת."))
+            if (departure == 0L && choices.size > 1) NoteCard(T("Several departures match. Choose one.", "נמצאו כמה יציאות מתאימות. בחרו אחת."))
             choices.forEach { candidate ->
                 ListRow(reminderTime(candidate), onClick = { departure = candidate; picking = false; savingError = false }, chevron = false)
             }
-            if (loading) NoteCard(T("Finding matching departures…", "מחפש יציאות מתאימות…"))
-            else if (options == SavedTripDeparture.Result.Unavailable) NoteCard(T("Couldn't check the timetable. Try again.", "לא ניתן לבדוק את לוח הזמנים. אפשר לנסות שוב."))
+            if (loading) NoteCard(T("Finding matching departures…", "מחפשים יציאות מתאימות…"))
+            else if (options == SavedTripDeparture.Result.Unavailable) NoteCard(T("Couldn't check the timetable. Try again.", "לא הצלחנו לבדוק את לוח הזמנים. נסו שוב."))
             else if (choices.isEmpty()) NoteCard(T("No matching departure found for this search.", "לא נמצאה יציאה מתאימה בחיפוש הזה."))
             if (!loading) {
-                if (options == SavedTripDeparture.Result.Unavailable) KavButton(T("Try again", "ניסיון חוזר"), { load(seconds + 60) }, style = ButtonStyle.Secondary)
+                if (options == SavedTripDeparture.Result.Unavailable) KavButton(T("Try again", "נסו שוב"), { load(seconds + 60) }, style = ButtonStyle.Secondary)
                 if (SavedTripDeparture.canSearch(entry.journey)) KavButton(T("Search another date", "חיפוש בתאריך אחר"), {
                     val today = Times.date(seconds)
                     val calendar = java.util.Calendar.getInstance(TimeZone.getTimeZone(Times.zone)).apply { timeInMillis = seconds * 1000 }
@@ -129,18 +129,18 @@ internal fun SavedTripReminderSheet(entry: SavedTrips.Entry, onDismiss: () -> Un
             KavChip(T("Other", "אחר"), custom, { custom = true })
         }
         if (custom) OutlinedTextField(minuteText, { minuteText = it.filter(Char::isDigit).take(4); savingError = false },
-            label = { Text(T("Minutes (1–1440)", "דקות (1 עד 1440)")) }, singleLine = true,
+            label = { Text(T("Minutes (1 to 1440)", "דקות (1 עד 1440)")) }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), isError = minutes !in 1..1440)
         SwitchRow(T("Repeat Sunday to Thursday", "חזרה בימים א׳ עד ה׳"), repeat) { repeat = it; savingError = false }
         if (repeat) NoteCard(T("On days without a matching departure, Kav skips the reminder.", "אם אין יציאה מתאימה באותו יום, לא תישלח תזכורת."))
-        if (departure > 0L && !validTime && minutes in 1..1440) NoteCard(T("That reminder time has passed. Pick a later departure or fewer minutes.", "מועד התזכורת כבר עבר. יש לבחור יציאה מאוחרת יותר או פחות דקות."))
-        if (!validDay) NoteCard(T("Choose a Sunday–Thursday departure for a repeating reminder.", "לחזרה שבועית יש לבחור יציאה בימים א׳ עד ה׳."))
+        if (departure > 0L && !validTime && minutes in 1..1440) NoteCard(T("That reminder time has passed. Pick a later departure or fewer minutes.", "מועד התזכורת כבר עבר. בחרו יציאה מאוחרת יותר או פחות דקות."))
+        if (!validDay) NoteCard(T("Choose a departure from Sunday to Thursday for a repeating reminder.", "לתזכורת שחוזרת בכל שבוע, בחרו יציאה בימים א׳ עד ה׳."))
         if (repeat && !SavedTripDeparture.canSearch(entry.journey)) NoteCard(T("Kav can't check this route for future days.", "לKav אין אפשרות לבדוק את המסלול הזה לימים הבאים."))
         if (validTime && validDay) Text(T("Next reminder: ", "התזכורת הבאה: ") + reminderTime(Times.at(departure, minutes)), style = K.type.body)
         if (showPending) NoteCard(if (saved?.unverified == true) T("The next departure couldn't be verified yet.", "לא ניתן עדיין לאמת את היציאה הבאה.")
-            else T("Waiting for the next matching departure.", "ממתין ליציאה המתאימה הבאה."))
+            else T("Waiting for the next matching departure.", "ממתינים ליציאה המתאימה הבאה."))
         if (!allowed) {
-            NoteCard(T("Android notifications are blocked. Turn them on to schedule a reminder.", "ההתראות חסומות ב־Android. יש לאפשר אותן כדי לקבוע תזכורת."))
+            NoteCard(T("Android notifications are blocked. Turn them on to schedule a reminder.", "ההתראות חסומות בAndroid. הפעילו אותן כדי לקבוע תזכורת."))
             KavButton(T("Allow notifications", "לאפשר התראות"), {
                 if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
                     ask.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -148,12 +148,12 @@ internal fun SavedTripReminderSheet(entry: SavedTrips.Entry, onDismiss: () -> Un
             }, style = ButtonStyle.Secondary, wide = true)
             KavButton(T("Open notification settings", "פתיחת הגדרות ההתראות"), { openNotificationSettings(ctx) }, style = ButtonStyle.Plain, wide = true)
         } else if (!exact) {
-            NoteCard(T("Android may delay the reminder without exact alarm access.", "בלי הרשאת תזמון מדויק, Android עלול לעכב את התזכורת."))
-            KavButton(T("Allow exact alarms", "לאפשר תזמון מדויק"), {
+            NoteCard(T("Android may delay the reminder without exact alarm access.", "בלי הרשאה לשעונים מעוררים, Android עלולה לעכב את התזכורת."))
+            KavButton(T("Allow exact alarms", "לאפשר שעונים מעוררים"), {
                 runCatching { ctx.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + ctx.packageName))) }
             }, style = ButtonStyle.Plain, wide = true)
         }
-        if (savingError) NoteCard(T("Couldn't save the reminder. Check the time and notification permission.", "לא ניתן לשמור את התזכורת. יש לבדוק את המועד ואת הרשאת ההתראות."))
+        if (savingError) NoteCard(T("Couldn't save the reminder. Check the time and notification permission.", "לא הצלחנו לשמור את התזכורת. בדקו את השעה ואת הרשאת ההתראות."))
         KavButton(T("Save reminder", "שמירת התזכורת"), {
             val ok = if (editPending) SavedTripReminders.updatePending(ctx, entry.id, minutes)
                 else SavedTripReminders.save(ctx, entry.id, SavedTripReminders.Rule(departure, minutes, repeat, server = server))
