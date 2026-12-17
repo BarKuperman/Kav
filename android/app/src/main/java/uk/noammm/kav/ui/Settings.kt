@@ -224,6 +224,11 @@ fun SettingsScreen(model: KavModel, active: Boolean = true, onClose: () -> Unit)
     // Third-party extensions, their sources, and safe mode (ExtensionsScreen.kt).
     part("extensions", T("Extensions", "תוספים"), extensionsSummary(ctx)) { ExtensionsPage() }
 
+    // What Kav is still trying out, each its own switch. Not one of the pages extensions are given (Parts.SETTINGS_PAGES).
+    part("experimental", T("Experimental", "ניסיוני"), experimentalSummary()) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = K.gap3)) { ExperimentalChoices() }
+    }
+
     part(
         "kav",
         "Kav",
@@ -351,7 +356,7 @@ private class SettingsPart(val id: String, val title: String, val summary: Strin
 private val SETTINGS_GROUPS = listOf(
     listOf("trips", "paying"),
     listOf("look", "language", "map"),
-    listOf("privacy", "extensions", "kav"),
+    listOf("privacy", "extensions", "experimental", "kav"),
 )
 
 @Composable
@@ -598,9 +603,18 @@ internal fun MapChoices() {
         )) row { MapTypeChoice(mapName(t), look, MapFile.type == t) { pick(t) } }
     }
     MapDownload()
-    ListGroup(Modifier.padding(top = K.gap6)) {
+}
+
+private fun ghostBusesTitle() = T("Estimated live location", "מיקום משוער בזמן אמת")
+
+// Settings › Experimental: a line saying these may change, then each thing being tried as its own switch.
+@Composable
+private fun ExperimentalChoices() {
+    val ctx = LocalContext.current
+    NoteCard(T("Kav is testing these. They may change or go away.", "אלה דברים שKav מנסה, והם עשויים להשתנות או להיעלם."), Modifier.padding(top = K.gap2))
+    ListGroup(Modifier.padding(top = K.gap3)) {
         row {
-            ToggleRow(T("Estimated live location (experimental)", "מיקום משוער בזמן אמת (ניסיוני)"), MapFile.ghostBuses, {
+            ToggleRow(ghostBusesTitle(), MapFile.ghostBuses, {
                 Icon(Icons.Rounded.DirectionsBus, contentDescription = null, tint = toggleInk(MapFile.ghostBuses), modifier = Modifier.size(20.dp))
             }, titleMaxLines = Int.MAX_VALUE, info = T(
                 "The solid bus shows the last report. A faint bus estimates where it is now, only while reports are fresh and it's moving.",
@@ -611,6 +625,10 @@ internal fun MapChoices() {
         }
     }
 }
+
+// What is on in Experimental, by name, for Settings' list.
+private fun experimentalSummary(): String =
+    listOfNotNull(if (MapFile.ghostBuses) ghostBusesTitle() else null).joinToString(" · ").ifEmpty { T("Off", "כבוי") }
 
 // Map providers in the order the map's choice lists them, Kav's own first, each with its maps.
 private val MAP_PROVIDERS = listOf(
