@@ -392,18 +392,25 @@ internal fun RecentTripRow(trip: RecentTrip, onClick: () -> Unit) {
 internal fun SavedTripRow(entry: SavedTrips.Entry, modifier: Modifier = Modifier, onClick: (() -> Unit)?, trailing: (@Composable () -> Unit)? = null) {
     val journey = entry.journey
     val (rule, active) = savedReminder(entry)
-    val start = journey.fromLabel.takeUnless { it in HERE || it in SAVED_STARTS }
     ListRow(
         journey.toLabel, modifier,
-        subtitle = listOfNotNull(
-            start?.let { T("from $it", fromPlaceHe(it)) },
-            ridesSaid(journey).ifBlank { null },
-            rule?.takeIf { active }?.let { T("Reminder ${it.minutes} min before", "תזכורת ${it.minutes} דק׳ לפני").replace(' ', '\u00A0') },
-        ).joinToString(" · ").ifBlank { null },
+        subtitle = savedTripLine(journey, rule?.takeIf { active }?.minutes),
         leading = { Icon(Icons.Rounded.Star, contentDescription = null, tint = K.textTertiary, modifier = Modifier.size(24.dp)) },
         trailing = trailing, onClick = onClick, chevron = false,
         subtitleMaxLines = Int.MAX_VALUE, titleMaxLines = Int.MAX_VALUE,
     )
+}
+
+// A kept trip's line under its name: its start where that is not where the rider is, its rides, and its reminder's minutes
+// while one is on (reminder). Never empty: a trip with no ride is a walk, said with its minutes.
+internal fun savedTripLine(journey: ActiveJourney, reminder: Int?): String {
+    val start = journey.fromLabel.takeUnless { it in HERE || it in SAVED_STARTS }
+    return listOfNotNull(
+        start?.let { T("from $it", fromPlaceHe(it)) },
+        ridesSaid(journey).ifBlank { null }
+            ?: durMinutes(journey.trip.durationMin.coerceAtLeast(1)).let { T("Walk $it", "הליכה $it") }.replace(' ', '\u00A0'),
+        reminder?.let { T("Reminder $it min before", "תזכורת $it דק׳ לפני").replace(' ', '\u00A0') },
+    ).joinToString(" · ")
 }
 
 // A kept trip's rides in words, each as Kav names it, short enough for one line: a trip of one ride says every line that
@@ -411,9 +418,10 @@ internal fun SavedTripRow(entry: SavedTrips.Entry, modifier: Modifier = Modifier
 // ("Line 55 · Line 186"). A train is "Train": its numbers are its trips', not a line riders know it by.
 private fun ridesSaid(journey: ActiveJourney): String {
     val r = journey.resolved
-    val rides = journey.trip.legs.filter { !it.pathway && (it.kind == Transit.LegKind.RIDE || it.kind == Transit.LegKind.TAXI) }
+    val rides = journey.trip.legs.filter { !it.pathway && it.kind in RIDDEN }
     return rides.joinToString(" · ") { ride ->
         if (ride.kind == Transit.LegKind.TAXI) return@joinToString T("Taxi", "מונית")
+        if (ride.kind == Transit.LegKind.BIKE) return@joinToString T("Cycle", "רכיבה")
         val type = rideType(ride, r)
         val all = rideNumbers(ride, r).map { T.iso(it) }
         val numbers = when {
@@ -430,6 +438,8 @@ private fun ridesSaid(journey: ActiveJourney): String {
         }.replace(' ', '\u00A0')
     }
 }
+
+private val RIDDEN = setOf(Transit.LegKind.RIDE, Transit.LegKind.TAXI, Transit.LegKind.BIKE)
 
 // A kept trip's reminder, and whether it is on: set, allowed and still to ring.
 @Composable
@@ -449,10 +459,10 @@ private fun SavedTripBell(entry: SavedTrips.Entry, onClick: () -> Unit) {
     val (rule, active) = savedReminder(entry)
     val label = if (rule == null) T("Set reminder for ${entry.journey.toLabel}", "הגדרת תזכורת ל${entry.journey.toLabel}")
         else T("Edit reminder for ${entry.journey.toLabel}", "עריכת תזכורת ל${entry.journey.toLabel}")
-    val said = if (active && rule != null) label + ", " + T("${rule.minutes} minutes before", "${rule.minutes} דקות לפני") else label
+    // The minutes are the row's to say (savedTripLine), so TalkBack hears them once.
     Box(
-        Modifier.overlapsToMark(24.dp).size(48.dp).clip(CircleShape).semantics { contentDescription = said }
-            .clickable(role = Role.Button, onClickLabel = said, onClick = onClick),
+        Modifier.overlapsToMark(24.dp).size(48.dp).clip(CircleShape).semantics { contentDescription = label }
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(if (active) Icons.Rounded.Notifications else Icons.Rounded.NotificationsNone, contentDescription = null,
