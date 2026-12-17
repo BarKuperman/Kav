@@ -353,14 +353,14 @@ private fun routeSteps(trip: Transit.Itinerary): List<RouteStep> {
 }
 
 // Every line that can take a ride, its own first, as a result card lists them.
-private fun rideNumbers(ride: Transit.Leg, r: Transit.Resolved): List<String> = ride.lineChoices.mapNotNull { id ->
+internal fun rideNumbers(ride: Transit.Leg, r: Transit.Resolved): List<String> = ride.lineChoices.mapNotNull { id ->
     ride.options.firstOrNull { it.lineId == id }?.shortName?.ifBlank { null } ?: r.line(id)?.number?.ifBlank { null }
 }.distinct()
 
-private fun rideType(ride: Transit.Leg, r: Transit.Resolved): Int = r.line(ride.lineId)?.let { r.routeType(it.agencyId) } ?: 3
+internal fun rideType(ride: Transit.Leg, r: Transit.Resolved): Int = r.line(ride.lineId)?.let { r.routeType(it.agencyId) } ?: 3
 
 // "33, 40 or 8".
-private fun orList(items: List<String>) =
+internal fun orList(items: List<String>) =
     if (items.size < 2) items.joinToString() else items.dropLast(1).joinToString(", ") + T(" or ", " או ") + items.last()
 
 private fun stepSaid(s: RouteStep, r: Transit.Resolved): String = when (s.kind) {

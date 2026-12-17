@@ -383,46 +383,80 @@ internal fun RecentTripRow(trip: RecentTrip, onClick: () -> Unit) {
     )
 }
 
-// A kept trip's row: where to, and the way there as the latest route's row draws it (RouteLine), which is what was
-// kept. No time: the trip is planned again for now when opened, and a bare time here would read as when it was kept.
-// The place's name wraps in full, since two kept trips can differ only in how their names end.
+// A kept trip's row, a sibling of a recent trip's: where to, and under it in words the lines it takes, its start where
+// that is not where the rider is (every such row would say it), and its reminder while one is on. No time: the trip is
+// planned again for now when opened, and a bare time here would read as when it was kept. The place's name wraps in
+// full, since two kept trips can differ only in how their names end. Each part keeps its words on one line, so a
+// wrapped line breaks between parts.
 @Composable
 internal fun SavedTripRow(entry: SavedTrips.Entry, modifier: Modifier = Modifier, onClick: (() -> Unit)?, trailing: (@Composable () -> Unit)? = null) {
     val journey = entry.journey
-    Row(
-        modifier.fillMaxWidth().heightIn(min = 64.dp)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(horizontal = K.gap4, vertical = K.gap3),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(K.gap3),
-    ) {
-        Icon(Icons.Rounded.Star, contentDescription = null, tint = K.textTertiary, modifier = Modifier.size(24.dp))
-        Column(Modifier.weight(1f)) {
-            Text(journey.toLabel, style = K.type.body, color = K.text)
-            Box(Modifier.padding(top = 2.dp)) { RouteLine(journey) }
+    val (rule, active) = savedReminder(entry)
+    val start = journey.fromLabel.takeUnless { it in HERE || it in SAVED_STARTS }
+    ListRow(
+        journey.toLabel, modifier,
+        subtitle = listOfNotNull(
+            start?.let { T("from $it", fromPlaceHe(it)) },
+            ridesSaid(journey).ifBlank { null },
+            rule?.takeIf { active }?.let { T("Reminder ${it.minutes} min before", "תזכורת ${it.minutes} דק׳ לפני").replace(' ', '\u00A0') },
+        ).joinToString(" · ").ifBlank { null },
+        leading = { Icon(Icons.Rounded.Star, contentDescription = null, tint = K.textTertiary, modifier = Modifier.size(24.dp)) },
+        trailing = trailing, onClick = onClick, chevron = false,
+        subtitleMaxLines = Int.MAX_VALUE, titleMaxLines = Int.MAX_VALUE,
+    )
+}
+
+// A kept trip's rides in words, each as Kav names it, short enough for one line: a trip of one ride says every line that
+// can take it ("Lines 62, 18 or 25", past three "Lines 74, 289 or 5 more"), a trip of several each ride's own line
+// ("Line 55 · Line 186"). A train is "Train": its numbers are its trips', not a line riders know it by.
+private fun ridesSaid(journey: ActiveJourney): String {
+    val r = journey.resolved
+    val rides = journey.trip.legs.filter { !it.pathway && (it.kind == Transit.LegKind.RIDE || it.kind == Transit.LegKind.TAXI) }
+    return rides.joinToString(" · ") { ride ->
+        if (ride.kind == Transit.LegKind.TAXI) return@joinToString T("Taxi", "מונית")
+        val type = rideType(ride, r)
+        val all = rideNumbers(ride, r).map { T.iso(it) }
+        val numbers = when {
+            modeOf(type) == Mode.TRAIN -> emptyList()
+            rides.size > 1 -> all.take(1)
+            all.size > 3 -> all.take(2) + T("${all.size - 2} more", "עוד ${all.size - 2}")
+            else -> all
         }
-        trailing?.invoke()
+        when {
+            numbers.isEmpty() -> typeName(type)
+            modeOf(type) != Mode.BUS || type == 711 -> lineDescription(type, orList(numbers))
+            numbers.size == 1 -> T("Line ${numbers[0]}", "קו ${numbers[0]}")
+            else -> T("Lines ${orList(numbers)}", "קווים ${orList(numbers)}")
+        }.replace(' ', '\u00A0')
     }
 }
 
+// A kept trip's reminder, and whether it is on: set, allowed and still to ring.
 @Composable
-private fun SavedTripBell(entry: SavedTrips.Entry, onClick: () -> Unit) {
+private fun savedReminder(entry: SavedTrips.Entry): Pair<uk.noammm.kav.SavedTripReminders.Rule?, Boolean> {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val revision = uk.noammm.kav.SavedTripReminders.revision.intValue
     val rule = remember(entry.id, revision) { uk.noammm.kav.SavedTripReminders.rule(ctx, entry.id) }
-    val active = rule != null && uk.noammm.kav.SavedTripReminders.allowed(ctx) &&
-        uk.noammm.kav.data.SavedTripReminderTimes.on(rule.next, rule.repeat)
+    return rule to (rule != null && uk.noammm.kav.SavedTripReminders.allowed(ctx) &&
+        uk.noammm.kav.data.SavedTripReminderTimes.on(rule.next, rule.repeat))
+}
+
+// A kept trip's bell: the bell alone, no circle around it, as the current trip's play mark, filled in the accent while
+// its reminder is on. Still a full 48 to the touch, over the row's padding, so the row is as tall as a recent trip's and
+// the bell ends where their times do.
+@Composable
+private fun SavedTripBell(entry: SavedTrips.Entry, onClick: () -> Unit) {
+    val (rule, active) = savedReminder(entry)
     val label = if (rule == null) T("Set reminder for ${entry.journey.toLabel}", "הגדרת תזכורת ל${entry.journey.toLabel}")
         else T("Edit reminder for ${entry.journey.toLabel}", "עריכת תזכורת ל${entry.journey.toLabel}")
-    // TalkBack hears the minutes with the bell, not as part of the trip's row the caption sits in.
     val said = if (active && rule != null) label + ", " + T("${rule.minutes} minutes before", "${rule.minutes} דקות לפני") else label
-    // At the row's end, the bell where every other trip's bell is and its caption under it to the same edge: the caption
-    // is wider than the bell, and centered over it the bell left the column.
-    Column(horizontalAlignment = Alignment.End) {
-        KavIconButton(if (active) Icons.Rounded.Notifications else Icons.Rounded.NotificationsNone, said, onClick,
-            tint = if (active) K.accentInk else K.textTertiary)
-        if (active && rule != null) Text(T("${rule.minutes} min before", "${rule.minutes} דק׳ לפני"), style = K.type.caption, color = K.accentInk,
-            modifier = Modifier.clearAndSetSemantics {})
+    Box(
+        Modifier.overlapsToMark(24.dp).size(48.dp).clip(CircleShape).semantics { contentDescription = said }
+            .clickable(role = Role.Button, onClickLabel = said, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(if (active) Icons.Rounded.Notifications else Icons.Rounded.NotificationsNone, contentDescription = null,
+            tint = if (active) K.accentInk else K.textTertiary, modifier = Modifier.size(24.dp))
     }
 }
 
