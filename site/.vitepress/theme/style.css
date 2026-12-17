@@ -295,6 +295,37 @@
   margin: 28px 0 8px;
 }
 
+/* The F-Droid and Obtainium badges, side by side, one under the other when the screen is too narrow. */
+.kav-stores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.kav-stores img {
+  display: block;
+  height: 40px;
+  width: auto;
+}
+
+.kav-nowrap {
+  white-space: nowrap;
+}
+
+/* The repository's address and fingerprint stay whole where they fit, and break anywhere on a phone, never at the hyphen
+   inside the address. */
+.kav-manual code {
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .kav-manual code {
+    white-space: normal;
+    word-break: break-all;
+  }
+}
+
 .kav-releases {
   margin-top: 8px;
 }
