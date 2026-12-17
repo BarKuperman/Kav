@@ -7,6 +7,9 @@ name: Community list
 on:
   schedule:
     - cron: '30 2 * * *'
+  # A new version: the download page and kavapp.link/apk offer it right away.
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -19,7 +22,10 @@ jobs:
   list:
     runs-on: ubuntu-latest
     steps:
+      # A release runs on its tag: the site is still built from main.
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'release' && 'main' || github.ref }}
 
       # The developer kit, whose bundle reader decides what is listed (KIT in site/.vitepress/theme/sources.js).
       - uses: actions/checkout@v7
