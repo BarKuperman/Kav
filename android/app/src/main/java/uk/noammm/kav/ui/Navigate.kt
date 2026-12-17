@@ -1380,7 +1380,7 @@ internal fun StopRail(
     arriveUtc: Long,
     times: List<StopTime> = emptyList(),
     modifier: Modifier = Modifier,
-    // Given the passed stop's row top, the bottom of the row after it (the stop the bus is at now) and every row's top
+    // Given the passed stop's row top, the foot of the name after it (the stop the bus is at now) and every row's top
     // (-1 for one not laid out yet), in rail pixels.
     follow: (suspend (Int, Int, List<Int>) -> Unit)? = null,
     // Its stops made a few a frame, for a rail in a card that's opening: all of them in its first frame take 36 to 50 ms.
@@ -1402,8 +1402,10 @@ internal fun StopRail(
     val passedTop = tops.getOrElse(passed) { -1 }
     if (follow != null) LaunchedEffect(passed, passedTop >= 0) {
         if (progress >= 1f && passedTop >= 0) {
+            // The foot of the name of the stop the bus is at now: its row less the 3 dp under the name.
             val now = (passed + 1).coerceAtMost(stops.lastIndex)
-            val bottom = if (tops[now] >= 0 && heights[now] >= 0) tops[now] + heights[now] else passedTop + heights[passed]
+            val foot = with(density) { 3.dp.roundToPx() }
+            val bottom = (if (tops[now] >= 0 && heights[now] >= 0) tops[now] + heights[now] else passedTop + heights[passed]) - foot
             follow(passedTop, bottom, tops.toList())
         }
     }
