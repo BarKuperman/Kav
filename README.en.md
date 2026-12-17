@@ -1,5 +1,9 @@
 <p align="center">
-  <img src=".github/icon.png" width="112" alt="Kav">
+  <sub><b>English</b> &nbsp;·&nbsp; <a href="README.md">עברית</a></sub>
+</p>
+
+<p align="center">
+  <img src=".github/icon.png" width="96" alt="Kav">
 </p>
 
 <h1 align="center">Kav</h1>
@@ -9,47 +13,58 @@
 </p>
 
 <p align="center">
-  <b>English</b> &nbsp;|&nbsp; <a href="README.md">עברית</a>
+  <a href="https://github.com/ImNoammm/kav/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/ImNoammm/kav?label=release&labelColor=2D2438&color=8E3CC4&style=flat"></a>
+  <img alt="Stars" src="https://img.shields.io/github/stars/ImNoammm/kav?label=stars&labelColor=2D2438&color=8E3CC4&style=flat">
+  <img alt="Android 8.0 or newer" src="https://img.shields.io/badge/Android-8.0%2B-8E3CC4?logo=android&logoColor=white&labelColor=2D2438&style=flat">
+  <a href="LICENSE"><img alt="GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-8E3CC4?labelColor=2D2438&style=flat"></a>
+  <a href="https://www.buymeacoffee.com/Noamm"><img alt="Buy me a coffee" src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black&style=flat"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/ImNoammm/kav/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/ImNoammm/kav?label=release&color=C8A8FF"></a>
-  <img alt="Android 8.0 or newer" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white">
-  <a href="LICENSE"><img alt="GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-lightgrey"></a>
-</p>
-
-<p align="center">
-  <a href="https://fdroid.link/#https://imnoammm.github.io/kav-fdroid/repo?fingerprint=01A2D98E221F2F0F7AE6211094D65D2E99BE2D7C2254B2264606E6BFD02B0D88"><img alt="Add to F-Droid" src="https://img.shields.io/badge/Add%20to%20F--Droid-1976D2?style=for-the-badge&logo=fdroid&logoColor=white"></a>
-  <a href="https://kavapp.link/obtainium.html"><img alt="Add to Obtainium" src="https://img.shields.io/badge/Add%20to%20Obtainium-D2BCFD?style=for-the-badge&logo=obtainium&logoColor=black"></a>
   <a href="https://kavapp.link/apk"><img alt="Download APK" src="https://img.shields.io/badge/Download%20APK-8E3CC4?style=for-the-badge&logo=android&logoColor=white"></a>
-</p>
-
-<p align="center">
-  <a href="https://www.buymeacoffee.com/Noamm"><img alt="Buy Me A Coffee" src="https://cdn.buymeacoffee.com/buttons/v2/default-orange.png" height="37"></a>
+  <a href="https://fdroid.link/#https://imnoammm.github.io/kav-fdroid/repo?fingerprint=01A2D98E221F2F0F7AE6211094D65D2E99BE2D7C2254B2264606E6BFD02B0D88"><img alt="Add to F-Droid" src="https://img.shields.io/badge/Add%20to%20F--Droid-30363D?style=for-the-badge&logo=fdroid&logoColor=white"></a>
+  <a href="https://kavapp.link/obtainium.html"><img alt="Add to Obtainium" src="https://img.shields.io/badge/Add%20to%20Obtainium-30363D?style=for-the-badge&logo=obtainium&logoColor=white"></a>
 </p>
 
 https://github.com/user-attachments/assets/e24440ee-d630-4a5f-b054-bbb5be0134e7
 
-An Android app for getting around on public transport in Israel. No ads, no
-account, no analytics, nothing phoning home about where you go. Hebrew and
-English.
+An Android app for getting around on public transport in Israel, in Hebrew and English, with no ads, no account,
+no analytics and nothing phoning home about where you go. I built it because the app everyone uses for Israeli
+transit has become unusable: full-screen ads, a subscription nag, and a permissions list that has nothing to do with
+catching a bus. Kav is the same job done plainly: it plans a trip, tells you which bus, and walks you through it
+while you're on the way.
 
-I built it because the app everyone uses for Israeli transit has become
-unusable: full-screen ads, a subscription nag, and a permissions list that has
-nothing to do with catching a bus. Kav is the same job done
-plainly: it plans a trip, tells you which bus, and walks you through it while
-you're on the way.
+**Contents:** [What it does](#what-it-does) · [Privacy](#privacy-and-your-data) · [Getting it](#getting-it) ·
+[For developers](#for-developers) · [Credits](#credits) · [Contact](#contact) · [License](#license)
 
-Installing, using Kav and running your own server are all covered on
-[kavapp.link](https://kavapp.link/en/docs/).
+## What it does
 
-## Planning a trip
+<table>
+  <tr>
+    <td align="center" width="33%" valign="top"><a href="#planning-a-trip"><b>Planning a trip</b></a><br><sub>A few ways there, with the fare</sub></td>
+    <td align="center" width="33%" valign="top"><a href="#on-the-way"><b>On the way</b></a><br><sub>Step by step, with your bus on the map</sub></td>
+    <td align="center" width="33%" valign="top"><a href="#line-alerts"><b>Line alerts</b></a><br><sub>Detours, delays and moved stops</sub></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><a href="#live-buses"><b>Live buses</b></a><br><sub>Every bus around you, free</sub></td>
+    <td align="center" valign="top"><a href="#stations-and-lines"><b>Stations and lines</b></a><br><sub>Departure boards, line pages, a widget</sub></td>
+    <td align="center" valign="top"><a href="#map-and-look"><b>Map and look</b></a><br><sub>Its own map, kept on the phone</sub></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><a href="#paying"><b>Paying</b></a><br><sub>Opens Rav-Pass or egg to pay</sub></td>
+    <td align="center" valign="top"><a href="#reporting"><b>Reporting</b></a><br><sub>The ministry's form, filled from your ride</sub></td>
+    <td align="center" valign="top"><a href="#extensions"><b>Extensions</b></a><br><sub>Cards, tabs and map styles</sub></td>
+  </tr>
+</table>
 
-- Gives you a few ways there and walks you through the one you pick. The step
-  moves on by itself as you walk and ride, the map turns with you, and if you
-  leave the app the current step follows you in a small floating window.
-- If you miss a bus, can't make a change or go off the route, it offers a new
-  route from where you are.
+### Planning a trip
+
+A few ways there, each with its fare, ordered by how likely they are to work.
+
+<details>
+<summary>More about planning a trip</summary>
+
+- Gives you a few ways there and walks you through the one you pick.
 - Route cards show what a trip costs by the Ministry of Transport's fares, with
   a day pass where that's cheaper, and are ordered by how likely they are to
   work, from how late the buses really ran.
@@ -59,8 +74,19 @@ Installing, using Kav and running your own server are all covered on
 - Up to three stops on the way, each one passed by or stayed at for as long as
   you say.
 
-## On the way
+</details>
 
+### On the way
+
+Walks you through the trip you picked, step by step, and shows where your bus actually is.
+
+<details>
+<summary>More about the way there</summary>
+
+- The step moves on by itself as you walk and ride, the map turns with you, and
+  if you leave the app the current step follows you in a small floating window.
+- If you miss a bus, can't make a change or go off the route, it offers a new
+  route from where you are.
 - Shows where your bus actually is. The trip stays in the notification shade
   while you're on the way, and on Android 16 it shows up as a live update.
 - Alerts can be said out loud, and if you turn it on, a bus arriving and getting
@@ -68,11 +94,27 @@ Installing, using Kav and running your own server are all covered on
 - Already on a bus? Tap "Get off here" at your stop on the line's page, or let
   Home suggest the bus you're on (off until you turn it on), and Kav follows it
   to your stop.
-- Detours, delays and moved stops on your rides, from Kav's server, Google or
-  your own server, in Hebrew or English, off until you turn them on. Kav's
-  server sends the whole country's list, so it never learns your lines.
 
-## Live buses, stations and lines
+</details>
+
+### Line alerts
+
+Detours, delays and moved stops on your rides, in Hebrew or English.
+
+<details>
+<summary>More about line alerts</summary>
+
+They come from Kav's server, Google or your own server, and they're off until you
+turn them on. Kav's server sends the whole country's list, so it never learns your lines.
+
+</details>
+
+### Live buses
+
+Live bus locations on the map, free, and a live screen with every stop around you.
+
+<details>
+<summary>More about live buses</summary>
 
 - Live bus locations on the map, free. With Kav selected, they come from its
   server ([server/](server)), which takes them straight from the Ministry of
@@ -80,6 +122,16 @@ Installing, using Kav and running your own server are all covered on
   timetable with OpenTripPlanner.
 - A live screen with every stop around you and the buses reporting their
   position.
+
+</details>
+
+### Stations and lines
+
+Departure boards for every station, a page for every line, a home screen widget, and how busy your next bus usually is.
+
+<details>
+<summary>More about stations and lines</summary>
+
 - Departure boards for every station, and a page for every line with both its
   directions, a day's schedule, its route on a map, its stops and its buses on
   the road. A line's page also says how late it usually runs at that time of
@@ -89,7 +141,14 @@ Installing, using Kav and running your own server are all covered on
   Transport's count of Rav-Kav taps, or as Google Maps predicts it, or not at
   all: your choice in Settings. A live bus's card says what kind of bus it is.
 
-## Map and look
+</details>
+
+### Map and look
+
+Kav's own map kept on the phone, or satellite photos and other maps, in OLED black, light or dark.
+
+<details>
+<summary>More about the map and look, and what gets downloaded</summary>
 
 - Kav's own map, kept on the phone, with its places and streets named in Hebrew
   or English, and road numbers drawn as Israel's route markers. It can show 3D
@@ -100,9 +159,7 @@ Installing, using Kav and running your own server are all covered on
 - OLED black, light and dark, or following the phone's dark mode, with liquid
   glass or solid bars.
 
-<details>
-<summary>Maps and timetable: what gets downloaded, and who sees what</summary>
-
+**Maps and timetable: what gets downloaded, and who sees what.**
 Setup asks whether to keep the map on the phone (about 176 MB once, on Wi-Fi,
 in the background) and downloads the timetable (about 6 MB), both from GitHub,
 for offline use. GitHub builds the timetable nightly, and Kav checks for it in
@@ -122,7 +179,59 @@ they receive your IP address and the map area and aren't downloaded for offline 
 
 </details>
 
+### Paying
+
+Pay with Rav-Pass or Egged's egg: Kav opens the app to pay for a bus, train or light rail ride.
+
+<details>
+<summary>More about paying</summary>
+
+On Android 11 or newer, setup offers to install Kav payments, the separate app that
+reads your ticket and draws the button back to Kav. Kav shows the ticket and any
+passenger codes the reader finds, with a ride history on your phone. You can't pay
+inside Kav, and Kav tells the payment app nothing about you or the ride.
+
+</details>
+
+### Reporting
+
+Reports a driver, a bus, an inspector or a train to the Ministry of Transport on its own form.
+
+<details>
+<summary>More about reporting</summary>
+
+Kav fills it in from your ride, and you check it and send it yourself. Your details
+stay on the phone and only go into that form.
+
+</details>
+
+### Extensions
+
+Android code other people make for Kav, each with settings of its own.
+
+<details>
+<summary>More about extensions</summary>
+
+Extensions are Android code other people make for Kav, added from a GitHub
+repository or a bundle file. They can add cards, tabs, map styles, route rules
+and more, each with settings of its own. Kav's own six come in off.
+
+Making one? Start at [kavapp.link/en/docs/extensions](https://kavapp.link/en/docs/extensions),
+or give your AI agent [the agent file](https://kavapp.link/docs/extensions/agent.txt).
+
+</details>
+
 ## Privacy and your data
+
+<table>
+  <tr>
+    <td><b>No ads, no account, no tracking.</b> Kav's server only learns the lines, stops or rough area you're
+    looking at and the start and end of a trip you plan, through Cloudflare, and keeps no logs.</td>
+  </tr>
+</table>
+
+<details>
+<summary>More about privacy</summary>
 
 - Separate choices for trip planning, live locations and timetables. Pick Kav or
   your own server for each. The timetable kept on the phone remains available
@@ -140,36 +249,16 @@ they receive your IP address and the map area and aren't downloaded for offline 
 - Favorite places on the home screen, and backups of your places and settings
   to a `.kav` file.
 
-## Paying and reporting
-
-- Pay with Rav-Pass or Egged's egg: Kav opens the app to pay for a bus, train
-  or light rail ride. On Android 11 or newer, setup offers to install Kav
-  payments, the separate app that reads your ticket and draws the button back
-  to Kav. Kav shows the ticket and any passenger codes the reader finds, with a
-  ride history on your phone. You can't pay inside Kav, and Kav tells the
-  payment app nothing about you or the ride.
-- Reports a driver, a bus, an inspector or a train to the Ministry of Transport
-  on its own form. Kav fills it in from your ride, and you check it and send it
-  yourself. Your details stay on the phone and only go into that form.
-
-## Extensions
-
-Extensions are Android code other people make for Kav, added from a GitHub
-repository or a bundle file. They can add cards, tabs, map styles, route rules
-and more, each with settings of its own. Kav's own six come in off.
-
-Making one? Start at [kavapp.link/en/docs/extensions](https://kavapp.link/en/docs/extensions),
-or give your AI agent [the agent file](https://kavapp.link/docs/extensions/agent.txt).
+</details>
 
 ## Getting it
 
-Grab the APK from [kavapp.link](https://kavapp.link/en/download) or
-[Releases](https://github.com/ImNoammm/kav/releases) and open it. It updates
-itself from GitHub's releases.
+Three ways to install Kav, each one keeping it up to date:
 
-You can also get Kav and its updates from Kav's own F-Droid repository, or with Obtainium:
-
-- **F-Droid:** open [this link](https://fdroid.link/#https://imnoammm.github.io/kav-fdroid/repo?fingerprint=01A2D98E221F2F0F7AE6211094D65D2E99BE2D7C2254B2264606E6BFD02B0D88) on your phone and tap Add.
+- **APK:** grab it from [kavapp.link](https://kavapp.link/en/download) or
+  [Releases](https://github.com/ImNoammm/kav/releases) and open it. It updates
+  itself from GitHub's releases.
+- **Kav's own F-Droid repository:** open [this link](https://fdroid.link/#https://imnoammm.github.io/kav-fdroid/repo?fingerprint=01A2D98E221F2F0F7AE6211094D65D2E99BE2D7C2254B2264606E6BFD02B0D88) on your phone and tap Add.
   Or add the address `https://imnoammm.github.io/kav-fdroid/repo` with the fingerprint
   `01A2D98E221F2F0F7AE6211094D65D2E99BE2D7C2254B2264606E6BFD02B0D88`.
 - **Obtainium:** [add Kav to Obtainium](https://kavapp.link/obtainium.html).
@@ -180,6 +269,9 @@ one you downloaded with the [GitHub CLI](https://cli.github.com):
 ```sh
 gh attestation verify kav-5.5.apk --repo ImNoammm/kav
 ```
+
+Installing, using Kav and running your own server are all covered on
+[kavapp.link](https://kavapp.link/en/docs/).
 
 <details>
 <summary>If Play Protect blocks installation</summary>
@@ -341,3 +433,11 @@ Questions, ideas, or a developer who wants to build on Kav or needs API access: 
 ## License
 
 GPL-3.0. See [LICENSE](LICENSE).
+
+<p align="center">
+  Want to support Kav? You can buy me a coffee.
+</p>
+
+<p align="center">
+  <a href="https://www.buymeacoffee.com/Noamm"><img alt="Buy Me A Coffee" src="https://cdn.buymeacoffee.com/buttons/v2/default-orange.png" height="37"></a>
+</p>

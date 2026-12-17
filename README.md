@@ -1,5 +1,9 @@
+<p align="center" dir="rtl">
+  <sub><b>עברית</b> &nbsp;·&nbsp; <a href="README.en.md">English</a></sub>
+</p>
+
 <p align="center">
-  <img src=".github/icon.png" width="112" alt="Kav">
+  <img src=".github/icon.png" width="96" alt="Kav">
 </p>
 
 <h1 align="center">Kav</h1>
@@ -8,73 +12,133 @@
   תחבורה ציבורית בישראל, בלי פרסומות, בלי הרשמה ובלי מעקב.
 </p>
 
+<p align="center">
+  <a href="https://github.com/ImNoammm/kav/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/ImNoammm/kav?label=release&labelColor=2D2438&color=8E3CC4&style=flat"></a>
+  <img alt="Stars" src="https://img.shields.io/github/stars/ImNoammm/kav?label=stars&labelColor=2D2438&color=8E3CC4&style=flat">
+  <img alt="Android 8.0 or newer" src="https://img.shields.io/badge/Android-8.0%2B-8E3CC4?logo=android&logoColor=white&labelColor=2D2438&style=flat">
+  <a href="LICENSE"><img alt="GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-8E3CC4?labelColor=2D2438&style=flat"></a>
+  <a href="https://www.buymeacoffee.com/Noamm"><img alt="Buy me a coffee" src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black&style=flat"></a>
+</p>
+
 <p align="center" dir="rtl">
-  <b>עברית</b> &nbsp;|&nbsp; <a href="README.en.md">English</a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/ImNoammm/kav/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/ImNoammm/kav?label=release&color=C8A8FF"></a>
-  <img alt="Android 8.0 or newer" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white">
-  <a href="LICENSE"><img alt="GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-lightgrey"></a>
-</p>
-
-<p align="center">
-  <a href="https://fdroid.link/#https://imnoammm.github.io/kav-fdroid/repo?fingerprint=01A2D98E221F2F0F7AE6211094D65D2E99BE2D7C2254B2264606E6BFD02B0D88"><img alt="Add to F-Droid" src="https://img.shields.io/badge/Add%20to%20F--Droid-1976D2?style=for-the-badge&logo=fdroid&logoColor=white"></a>
-  <a href="https://kavapp.link/obtainium.html"><img alt="Add to Obtainium" src="https://img.shields.io/badge/Add%20to%20Obtainium-D2BCFD?style=for-the-badge&logo=obtainium&logoColor=black"></a>
-  <a href="https://kavapp.link/apk"><img alt="Download APK" src="https://img.shields.io/badge/Download%20APK-8E3CC4?style=for-the-badge&logo=android&logoColor=white"></a>
-</p>
-
-<p align="center">
-  <a href="https://www.buymeacoffee.com/Noamm"><img alt="Buy Me A Coffee" src="https://cdn.buymeacoffee.com/buttons/v2/default-orange.png" height="37"></a>
+  <a href="https://kavapp.link/apk"><img alt="הורדת APK" src=".github/buttons/download-apk-he.svg" height="28"></a>
+  <a href="https://fdroid.link/#https://imnoammm.github.io/kav-fdroid/repo?fingerprint=01A2D98E221F2F0F7AE6211094D65D2E99BE2D7C2254B2264606E6BFD02B0D88"><img alt="הוספה לF-Droid" src=".github/buttons/add-to-fdroid-he.svg" height="28"></a>
+  <a href="https://kavapp.link/obtainium.html"><img alt="הוספה לObtainium" src=".github/buttons/add-to-obtainium-he.svg" height="28"></a>
 </p>
 
 https://github.com/user-attachments/assets/e24440ee-d630-4a5f-b054-bbb5be0134e7
 
 <div dir="rtl">
 
-אפליקציה לאנדרואיד לתחבורה ציבורית בישראל. אין בה פרסומות, לא צריך חשבון, אין מעקב אחר השימוש, ושום דבר לא מדווח
-לאף אחד לאן אתם נוסעים. בעברית ובאנגלית.
+אפליקציה לאנדרואיד לתחבורה ציבורית בישראל, בעברית ובאנגלית, בלי פרסומות, בלי חשבון, בלי מעקב אחר השימוש, ובלי
+לדווח לאף אחד לאן אתם נוסעים. בניתי אותה כי האפליקציה שכולם משתמשים בה לתחבורה ציבורית בישראל הפכה לבלתי שמישה:
+פרסומות על כל המסך, נדנודים למנוי ורשימת הרשאות שאין לה שום קשר לתפיסת אוטובוס. Kav עושה את אותה עבודה בפשטות:
+מתכננת נסיעה, אומרת באיזה אוטובוס לעלות ומלווה אתכם כל הדרך.
 
-בניתי אותה כי האפליקציה שכולם משתמשים בה לתחבורה ציבורית בישראל הפכה לבלתי שמישה: פרסומות על כל המסך, נדנודים
-למנוי ורשימת הרשאות שאין לה שום קשר לתפיסת אוטובוס. Kav עושה את אותה עבודה בפשטות: מתכננת נסיעה, אומרת באיזה
-אוטובוס לעלות ומלווה אתכם כל הדרך.
+**תוכן עניינים:** [מה Kav עושה](#מה-kav-עושה) · [פרטיות](#פרטיות-והמידע-שלכם) · [להורדה](#להורדה) ·
+[למפתחים](#למפתחים) · [קרדיטים](#קרדיטים) · [יצירת קשר](#יצירת-קשר) · [רישיון](#רישיון)
 
-איך מתקינים, איך משתמשים בKav ואיך מריצים שרת משלכם, הכול כתוב ב[מדריכים באתר](https://kavapp.link/docs/).
+## מה Kav עושה
 
-## תכנון נסיעה
+<table>
+  <tr>
+    <td align="center" width="33%" valign="top"><a href="#תכנון-נסיעה"><b>תכנון נסיעה</b></a><br><sub>כמה דרכים להגיע, עם המחיר</sub></td>
+    <td align="center" width="33%" valign="top"><a href="#בדרך"><b>בדרך</b></a><br><sub>שלב אחרי שלב, עם האוטובוס על המפה</sub></td>
+    <td align="center" width="33%" valign="top"><a href="#התראות-על-הקווים"><b>התראות על הקווים</b></a><br><sub>עיקופים, עיכובים ותחנות שזזו</sub></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><a href="#אוטובוסים-בזמן-אמת"><b>אוטובוסים בזמן אמת</b></a><br><sub>כל האוטובוסים סביבכם, בחינם</sub></td>
+    <td align="center" valign="top"><a href="#תחנות-וקווים"><b>תחנות וקווים</b></a><br><sub>לוח יציאות, דף לכל קו וווידג׳ט</sub></td>
+    <td align="center" valign="top"><a href="#מפה-ומראה"><b>מפה ומראה</b></a><br><sub>מפה משלה, שמורה בטלפון</sub></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><a href="#תשלום"><b>תשלום</b></a><br><sub>פותחת את רב-פס או את egg</sub></td>
+    <td align="center" valign="top"><a href="#דיווח"><b>דיווח</b></a><br><sub>הטופס של המשרד, ממולא מהנסיעה</sub></td>
+    <td align="center" valign="top"><a href="#תוספים"><b>תוספים</b></a><br><sub>כרטיסים, לשוניות וסגנונות מפה</sub></td>
+  </tr>
+</table>
 
-- מציעה כמה דרכים להגיע ומלווה אתכם בזו שבחרתם. השלב מתקדם לבד בזמן שאתם הולכים ונוסעים, המפה מסתובבת איתכם,
-  ואם יוצאים מהאפליקציה, השלב הנוכחי ממשיך איתכם בחלון צף קטן.
-- פספסתם אוטובוס, לא תספיקו להחליף או יצאתם מהמסלול? היא מציעה מסלול חדש מהמקום שבו אתם נמצאים.
+### תכנון נסיעה
+
+מציעה כמה דרכים להגיע, כל אחת עם המחיר שלה, ומסדרת אותן לפי הסיכוי שהמסלול יצליח.
+
+<details>
+<summary>עוד על תכנון נסיעה</summary>
+
+- מציעה כמה דרכים להגיע ומלווה אתכם בזו שבחרתם.
 - בכרטיסי המסלולים רואים כמה הנסיעה עולה לפי התעריפים של משרד התחבורה, עם חופשי יומי כשזה זול יותר. הם מסודרים
   לפי הסיכוי שהמסלול יצליח, שמחושב מכמה האוטובוסים באמת איחרו.
 - מסלולים שמתאימים לכם: קצב ההליכה שלכם, כמה תלכו ברגל, פחות החלפות והזמן שאתם רוצים בתחנה קובעים אילו מסלולים
   תקבלו. שעות יציאה או הגעה שאתם משתמשים בהן הרבה אפשר לשמור, ולתכנן איתן בהקשה אחת.
 - עד שלוש עצירות בדרך. בכל אחת אפשר רק לעבור, או להישאר בה כמה זמן שתבחרו.
 
-## בדרך
+</details>
 
+### בדרך
+
+מלווה אתכם שלב אחרי שלב בנסיעה שבחרתם, ומראה איפה האוטובוס שלכם באמת נמצא.
+
+<details>
+<summary>עוד על הליווי בדרך</summary>
+
+- השלב מתקדם לבד בזמן שאתם הולכים ונוסעים, המפה מסתובבת איתכם, ואם יוצאים מהאפליקציה, השלב הנוכחי ממשיך איתכם
+  בחלון צף קטן.
+- פספסתם אוטובוס, לא תספיקו להחליף או יצאתם מהמסלול? היא מציעה מסלול חדש מהמקום שבו אתם נמצאים.
 - מראה איפה האוטובוס שלכם באמת נמצא. הנסיעה נשארת בהתראות כל עוד אתם בדרך, ובAndroid 16 היא מופיעה כעדכון חי.
 - אפשר לשמוע את ההתראות בקול. אם מפעילים את זה, שומעים גם בזמן שיחת טלפון שהאוטובוס מגיע ושצריך לרדת, רק באוזן
   ואף פעם לא ברמקול.
 - כבר באוטובוס? בדף של הקו מקישים על "ירידה כאן" בתחנה שלכם, או נותנים לדף הבית להציע את האוטובוס שאתם נוסעים בו
   (כבוי עד שמפעילים), וKav עוקבת אחריו עד התחנה שלכם.
-- עיקופים, עיכובים ותחנות שזזו בנסיעות שלכם, מהשרת של Kav, מGoogle או מהשרת שלכם, בעברית או באנגלית. הם כבויים עד
-  שמפעילים אותם. השרת של Kav שולח את הרשימה של כל הארץ, אז הוא אף פעם לא יודע באילו קווים אתם נוסעים.
 
-## אוטובוסים בזמן אמת, תחנות וקווים
+</details>
+
+### התראות על הקווים
+
+עיקופים, עיכובים ותחנות שזזו בנסיעות שלכם, בעברית או באנגלית.
+
+<details>
+<summary>עוד על ההתראות</summary>
+
+ההתראות מגיעות מהשרת של Kav, מGoogle או מהשרת שלכם, והן כבויות עד שמפעילים אותן. השרת של Kav שולח את הרשימה של
+כל הארץ, אז הוא אף פעם לא יודע באילו קווים אתם נוסעים.
+
+</details>
+
+### אוטובוסים בזמן אמת
+
+מיקומי האוטובוסים בזמן אמת על המפה, בחינם, ומסך חי עם כל התחנות סביבכם.
+
+<details>
+<summary>עוד על זמן אמת</summary>
 
 - מיקומי האוטובוסים בזמן אמת על המפה, בחינם. כשבוחרים בKav הם מגיעים מהשרת שלה (הקוד שלו בתיקייה
   [server](server)), שלוקח אותם ישר מהנתונים בזמן אמת של משרד התחבורה. הוא גם מתכנן לכם את הנסיעות, לפי לוח הזמנים
   של המשרד, עם OpenTripPlanner.
 - מסך חי עם כל התחנות סביבכם והאוטובוסים שמדווחים על המיקום שלהם.
+
+</details>
+
+### תחנות וקווים
+
+לוח יציאות לכל תחנה, דף לכל קו, ווידג׳ט למסך הבית, וכמה עמוס בדרך כלל האוטובוס הבא שלכם.
+
+<details>
+<summary>עוד על תחנות וקווים</summary>
+
 - לוח יציאות לכל תחנה, ודף לכל קו עם שני הכיוונים שלו, לוח הזמנים ליום, המסלול על המפה, התחנות והאוטובוסים שלו
   על הכביש. בדף של הקו כתוב גם כמה הוא מאחר בדרך כלל בשעה הזאת של השבוע.
 - ווידג׳ט למסך הבית מראה את האוטובוסים הבאים בתחנה, גם בלי קליטה.
 - כמה עמוס בדרך כלל האוטובוס הבא שלכם: מהשרת של Kav, לפי ספירת תיקופי הרב-קו של משרד התחבורה, לפי התחזית של
   Google Maps, או בכלל לא. בוחרים בהגדרות. בכרטיס של אוטובוס בזמן אמת כתוב איזה סוג אוטובוס זה.
 
-## מפה ומראה
+</details>
+
+### מפה ומראה
+
+המפה של Kav עצמה, שמורה בטלפון, או תצלומי לוויין ומפות אחרות, בשחור OLED, בהיר או כהה.
+
+<details>
+<summary>עוד על המפה והמראה, ומה יורד לטלפון</summary>
 
 - המפה של Kav עצמה, שמורה בטלפון, עם שמות של מקומות ורחובות בעברית או באנגלית, ומספרי כבישים שמצוירים כמו בשלטי
   הכבישים בישראל. אם מפעילים את זה, היא מראה בניינים בתלת-ממד כשמטים אותה.
@@ -82,9 +146,7 @@ https://github.com/user-attachments/assets/e24440ee-d630-4a5f-b054-bbb5be0134e7
   נותנת מפת רחובות ותצלומי אוויר של המרכז למיפוי ישראל.
 - שחור OLED, בהיר או כהה, או לפי העיצוב הכהה של הטלפון, עם סרגלים מזכוכית נוזלית או בצבע אחיד.
 
-<details>
-<summary>מפה ולוח זמנים: מה יורד לטלפון, ומי רואה מה</summary>
-
+**מפה ולוח זמנים: מה יורד לטלפון, ומי רואה מה.**
 בהגדרה הראשונית Kav שואלת אם לשמור את המפה בטלפון (בערך 176 MB, פעם אחת, בWi-Fi, ברקע), ומורידה את לוח הזמנים
 (בערך 6 MB). שניהם יורדים מGitHub ונשמרים לשימוש בלי קליטה. GitHub בונה את לוח הזמנים כל לילה, וKav בודקת ברקע אם
 יש חדש. אפשר לכבות את העדכון היומי בהגדרות. עד שהמפה שמורה בטלפון, או אם לא שומרים אותה, היא נטענת מGitHub בזמן
@@ -99,7 +161,56 @@ OpenFreeMap נטענות מOpenFreeMap באותה דרך, אז גם OpenFreeMap 
 
 </details>
 
+### תשלום
+
+תשלום עם רב-פס או עם egg של אגד: Kav פותחת את האפליקציה כדי לשלם על נסיעה באוטובוס, ברכבת או ברכבת הקלה.
+
+<details>
+<summary>עוד על התשלום</summary>
+
+בAndroid 11 ומעלה, חלון ההגדרה מציע להתקין את תשלומי Kav, האפליקציה הנפרדת שקוראת את הכרטיס שלכם ומציגה את הכפתור
+שמחזיר לKav. בKav רואים את הכרטיס ואת קודי הנוסעים שהקורא מוצא, ויש היסטוריית נסיעות בטלפון שלכם. אי אפשר לשלם
+בתוך Kav, וKav לא מספרת לאפליקציית התשלום שום דבר עליכם או על הנסיעה.
+
+</details>
+
+### דיווח
+
+דיווח על נהג, אוטובוס, פקח או רכבת למשרד התחבורה, בטופס של המשרד עצמו.
+
+<details>
+<summary>עוד על הדיווח</summary>
+
+הטופס מתמלא מהנסיעה שלכם, ואתם בודקים ושולחים בעצמכם. הפרטים שלכם נשארים בטלפון ונכנסים רק לטופס הזה.
+
+</details>
+
+### תוספים
+
+קוד לאנדרואיד שאנשים אחרים כותבים לKav, עם הגדרות משלו לכל תוסף.
+
+<details>
+<summary>עוד על התוספים</summary>
+
+תוספים הם קוד לאנדרואיד שאנשים אחרים כותבים לKav, ומוסיפים אותם ממאגר בGitHub או מקובץ חבילה. הם יכולים להוסיף
+כרטיסים, לשוניות, סגנונות מפה, כללים למסלולים ועוד, ולכל אחד יש הגדרות משלו. ששת התוספים של Kav עצמה מגיעים כבויים.
+
+רוצים לכתוב תוסף? מתחילים ב[מדריך התוספים](https://kavapp.link/docs/extensions), או נותנים לסוכן הAI שלכם את
+[קובץ הסוכן](https://kavapp.link/docs/extensions/agent.txt).
+
+</details>
+
 ## פרטיות והמידע שלכם
+
+<table>
+  <tr>
+    <td><b>אין פרסומות, אין חשבון ואין מעקב.</b> השרת של Kav יודע רק אילו קווים, תחנות או אזור כללי אתם בודקים,
+    ואת ההתחלה והסוף של נסיעה שאתם מתכננים. הבקשות מגיעות אליו דרך Cloudflare, והוא לא שומר לוגים.</td>
+  </tr>
+</table>
+
+<details>
+<summary>עוד על הפרטיות</summary>
 
 - תכנון מסלולים, מיקומים בזמן אמת ולוחות זמנים הם שלוש בחירות נפרדות. בכל אחת בוחרים את השרת של Kav או את השרת
   שלכם. לוח הזמנים ששמור בטלפון זמין גם בלי קליטה.
@@ -112,32 +223,16 @@ OpenFreeMap נטענות מOpenFreeMap באותה דרך, אז גם OpenFreeMap 
 - פרוקסי HTTP או SOCKS5 משלכם לכל מה שKav מבקשת, כך שהשירותים שהיא פונה אליהם רואים את הפרוקסי ולא אתכם.
 - מקומות מועדפים בדף הבית, וגיבוי של המקומות וההגדרות שלכם לקובץ <span dir="ltr">`.kav`</span>.
 
-## תשלום ודיווח
-
-- תשלום עם רב-פס או עם egg של אגד: Kav פותחת את האפליקציה כדי לשלם על נסיעה באוטובוס, ברכבת או ברכבת הקלה.
-  בAndroid 11 ומעלה, חלון ההגדרה מציע להתקין את תשלומי Kav, האפליקציה הנפרדת שקוראת את הכרטיס שלכם ומציגה את
-  הכפתור שמחזיר לKav. בKav רואים את הכרטיס ואת קודי הנוסעים שהקורא מוצא, ויש היסטוריית נסיעות בטלפון שלכם. אי אפשר
-  לשלם בתוך Kav, וKav לא מספרת לאפליקציית התשלום שום דבר עליכם או על הנסיעה.
-- דיווח על נהג, אוטובוס, פקח או רכבת למשרד התחבורה, בטופס של המשרד עצמו. Kav ממלאת אותו מהנסיעה שלכם, ואתם
-  בודקים ושולחים בעצמכם. הפרטים שלכם נשארים בטלפון ונכנסים רק לטופס הזה.
-
-## תוספים
-
-תוספים הם קוד לאנדרואיד שאנשים אחרים כותבים לKav, ומוסיפים אותם ממאגר בGitHub או מקובץ חבילה. הם יכולים להוסיף
-כרטיסים, לשוניות, סגנונות מפה, כללים למסלולים ועוד, ולכל אחד יש הגדרות משלו. ששת התוספים של Kav עצמה מגיעים כבויים.
-
-רוצים לכתוב תוסף? מתחילים ב[מדריך התוספים](https://kavapp.link/docs/extensions), או נותנים לסוכן הAI שלכם את
-[קובץ הסוכן](https://kavapp.link/docs/extensions/agent.txt).
+</details>
 
 ## להורדה
 
-מורידים את קובץ הAPK מ[דף ההורדה באתר](https://kavapp.link/download) או מ[Releases](https://github.com/ImNoammm/kav/releases)
-ופותחים אותו. האפליקציה מתעדכנת לבד מהגרסאות בGitHub.
+שלוש דרכים להתקין את Kav, ובכל אחת העדכונים מגיעים לבד:
 
-אפשר לקבל את Kav ואת העדכונים שלה גם מהמאגר של Kav בF-Droid, או עם Obtainium:
-
-- **בF-Droid:** פותחים בטלפון את [הקישור הזה](https://fdroid.link/#https://imnoammm.github.io/kav-fdroid/repo?fingerprint=01A2D98E221F2F0F7AE6211094D65D2E99BE2D7C2254B2264606E6BFD02B0D88) ומאשרים את ההוספה.
-  אפשר גם להוסיף ידנית את הכתובת `https://imnoammm.github.io/kav-fdroid/repo` עם טביעת האצבע
+- **קובץ APK:** מורידים מ[דף ההורדה באתר](https://kavapp.link/download) או מ[Releases](https://github.com/ImNoammm/kav/releases)
+  ופותחים אותו. האפליקציה מתעדכנת לבד מהגרסאות בGitHub.
+- **במאגר של Kav בF-Droid:** פותחים בטלפון את [הקישור הזה](https://fdroid.link/#https://imnoammm.github.io/kav-fdroid/repo?fingerprint=01A2D98E221F2F0F7AE6211094D65D2E99BE2D7C2254B2264606E6BFD02B0D88)
+  ומאשרים את ההוספה. אפשר גם להוסיף ידנית את הכתובת `https://imnoammm.github.io/kav-fdroid/repo` עם טביעת האצבע
   `01A2D98E221F2F0F7AE6211094D65D2E99BE2D7C2254B2264606E6BFD02B0D88`.
 - **בObtainium:** [מוסיפים את Kav לObtainium](https://kavapp.link/obtainium.html).
 
@@ -147,6 +242,8 @@ OpenFreeMap נטענות מOpenFreeMap באותה דרך, אז גם OpenFreeMap 
 ```sh
 gh attestation verify kav-5.5.apk --repo ImNoammm/kav
 ```
+
+איך מתקינים, איך משתמשים בKav ואיך מריצים שרת משלכם, הכול כתוב ב[מדריכים באתר](https://kavapp.link/docs/).
 
 <details>
 <summary>אם Play Protect חוסם את ההתקנה</summary>
@@ -284,3 +381,11 @@ KAV_FROM=today KAV_REGION=il KAV_BBOX=national KAV_MANIFEST=1 python3 tools/expo
 הרישיון הוא GPL-3.0. הפרטים ב[LICENSE](LICENSE).
 
 </div>
+
+<p align="center" dir="rtl">
+  רוצים לתמוך בKav? אפשר לקנות לי קפה.
+</p>
+
+<p align="center">
+  <a href="https://www.buymeacoffee.com/Noamm"><img alt="Buy Me A Coffee" src="https://cdn.buymeacoffee.com/buttons/v2/default-orange.png" height="37"></a>
+</p>
