@@ -419,13 +419,17 @@ class Pace:
         return found
 
     SHARE_FEWEST = 8  # reports a share needs
+    # A share is scored against the first report this long or more after: about the age a phone shows the faint bus at
+    # (a report reaches it about 44 s old). The very next one is about 30 s on live, a minute on Open Bus's archive (the
+    # seeded days), and a share learned over 30 s puts the estimate further off at the ages it is used at than none.
+    SHARE_AFTER = 45
 
     def shares(self, route, length, cells, steps, days):
-        """How much of the profile's time a bus covers by its next report against what the app's estimate assumes, in
+        """How much of the profile's time a bus covers by a later report against what the app's estimate assumes, in
         SHARE_UNIT steps (0 unknown): the median for each state over the route, then state by state, cell by cell, where at
         least SHARE_FEWEST reports were seen. A report counts where the app would estimate from it: placed, its last report
         placed and under 90 s before, not back over 30 m or further than a bus goes, and 80 m or more from the road's end;
-        and where its next report came under 90 s later, placed. None without any."""
+        and where its first report SHARE_AFTER s or more after it came under 90 s after it, placed. None without any."""
         seen = [[[] for _ in range(cells)] for _ in range(STATES)]
         rows = {}
         for name in days:
@@ -443,13 +447,17 @@ class Pace:
                 trip = [REPORT.unpack_from(data, i + k * REPORT.size) for k in range(count)]
                 i += count * REPORT.size
                 since = None  # where this bus began standing at one spot
+                later = 1  # the first report SHARE_AFTER s or more after report j
                 for j in range(1, count):
                     (a0, m0, _), (a1, m1, v1) = trip[j - 1], trip[j]
                     still = m0 != NOWHERE and m1 != NOWHERE and abs(m1 - m0) < 10 and v1 == 0
                     since = (j - 1 if since is None else since) if still else None
-                    if j + 1 >= count or m0 == NOWHERE or m1 == NOWHERE or a0 < 0:
+                    later = max(later, j + 1)
+                    while later < count and trip[later][0] - a1 < self.SHARE_AFTER:
+                        later += 1
+                    if later >= count or m0 == NOWHERE or m1 == NOWHERE or a0 < 0:
                         continue
-                    a2, m2, _ = trip[j + 1]
+                    a2, m2, _ = trip[later]
                     dt, gap, moved = a1 - a0, a2 - a1, m1 - m0
                     if not 4 <= dt < 90 or not 0 < gap < 90 or m2 == NOWHERE or moved < -30 or \
                             not possible(dt, max(moved, 0)) or length - m1 < 80:
