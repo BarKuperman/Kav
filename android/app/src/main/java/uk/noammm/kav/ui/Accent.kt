@@ -115,17 +115,18 @@ fun AccentPicker(modifier: Modifier = Modifier, onChange: (Color) -> Unit) {
             drawCircle(Color.White, 12.dp.toPx(), at, style = Stroke(2.5.dp.toPx()))
         }
         Spacer(Modifier.height(K.gap4))
-        // Left to right in Hebrew too, as the slider over them is.
+        // Left to right in Hebrew too, as the slider over them is. Each swatch's touch target is 48 dp with no gap
+        // between them, so the dots sit as close as targets that size allow; a tap's ripple stays round.
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             FlowRow(
                 modifier = Modifier.selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(K.gap1, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.Center,
                 verticalArrangement = Arrangement.spacedBy(K.gap1),
             ) {
                 AccentPresets.forEach { p ->
                     val selected = hsvOf(p.color).let { it[1] < .02f && hsv[1] < .02f || (kotlin.math.abs(it[0] - hsv[0]) < 2f && kotlin.math.abs(it[1] - hsv[1]) < .02f) }
                     Box(
-                        Modifier.size(48.dp)
+                        Modifier.size(48.dp).clip(K.capsule)
                             .semantics { contentDescription = p.label }
                             .selectable(selected = selected, role = Role.RadioButton) {
                                 if (kotlin.math.abs(p.hue / 360f - target) > .001f) glide = true
