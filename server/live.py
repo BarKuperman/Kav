@@ -5571,11 +5571,11 @@ LIST_MINDED, LIST_LESS_WALK, LIST_REACH, LIST_REACH_SHARE = 2, 180, 900, 0.5
 LIST_TIGHT, LIST_TIGHT_SPARE = 8, 180
 
 
-def rank(it):
+def rank(it, arrive=False):
     """Where a route goes in the list, leaving at a time: lowest first. A change and a second on foot count as much more
-    as the rider's settings have them (rider_cost())."""
+    as the rider's settings have them (rider_cost()). Arriving by a time, by when it sets out, the latest first."""
     change, walk = RANK_CHANGE * (LIST_MINDED if rider()[2] == "f" else 1), RANK_WALK * WALKING[rider()[1]][0]
-    return it["arr"] + change * max(it["rides"] - 1, 0) + walk * it["walk"]
+    return (-it["dep"] if arrive else it["arr"]) + change * max(it["rides"] - 1, 0) + walk * it["walk"]
 
 
 def route_cost(it, when, lines, arrive=False, weights=None):
@@ -6957,8 +6957,8 @@ def choose(found, when, arrive, lines, stops, most=MOST_SHOWN, last=None, fill=F
     """The few routes worth showing: the earliest arrival, the best without a change,
     the least walking, then the best of the rest by the list's own order (rank()), none the same as another; three at
     least, the best of those a little later when too few arrive soon enough after the best. A route
-    with a walk longer than WALK_MOST only when every one has. Arriving by a time, the rest by
-    OpenTripPlanner's cost; leaving at a time, by rank(), since that cost leaves out the wait before setting out. last:
+    with a walk longer than WALK_MOST only when every one has. The rest by rank(), not by OpenTripPlanner's cost, which
+    leaves out the wait before setting out, and arriving by a time the wait after getting there. last:
     for the last way there tonight, the time it was asked at. fill: leaving at a time, still fewer than three, the rest
     by the list's order with no more changes than the best (plan_answer(), once nothing else is asked). now: arriving
     by a time, when it was asked."""
@@ -6996,7 +6996,7 @@ def choose(found, when, arrive, lines, stops, most=MOST_SHOWN, last=None, fill=F
     within = lambda i, k: i["dep"] >= best["dep"] - k if arrive else i["arr"] <= best["arr"] + k
     fair = [i for i in transit if within(i, span // 2)]
     picks, seen = [], set()
-    order = (lambda i: i["cost"]) if arrive else rank
+    order = (lambda i: rank(i, True)) if arrive else rank
 
     def add(it, upto=most):
         if signature(it, lines, stops) not in seen and len(picks) < upto:
