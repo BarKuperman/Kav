@@ -161,6 +161,24 @@ internal interface BusGuess {
     fun distance(now: Long): Double?
 }
 
+// How far behind where a bus is drawn a new report's estimate may start for the bus to wait there instead of going back.
+// Measured at live rhythm on Open Bus days: going back 50 m or more falls from 30% of new reports to 10%, for 2.6 m more
+// error at the median and none at the 90th percentile; a bus waits on 39% of new reports, 13 s at the median, 40 s at
+// the 90th percentile. Further behind than this, the drawn bus was well off and goes back.
+internal const val WAIT_BACK_M = 150.0
+
+// The new estimate, or, when it starts up to WAIT_BACK_M behind `drawn` (where the bus is drawn at `now`), the bus
+// waiting there until the estimate passes it.
+internal fun waitingFor(guess: BusGuess?, drawn: Double?, now: Long): BusGuess? {
+    if (guess == null || drawn == null) return guess
+    val m = guess.distance(now) ?: return guess
+    return if (m < drawn && drawn - m <= WAIT_BACK_M) WaitingGuess(guess, drawn) else guess
+}
+
+private class WaitingGuess(private val guess: BusGuess, private val drawn: Double) : BusGuess {
+    override fun distance(now: Long) = guess.distance(now)?.let { maxOf(it, drawn) }
+}
+
 internal class BusEstimate(
     val from: Double, private val stop: Double, private val limit: Double, private val current: Double,
     private val cruise: Double, private val beyond: Double, fast: Boolean, private val terminal: Double,

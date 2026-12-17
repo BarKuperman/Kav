@@ -86,8 +86,9 @@ private fun MapBus.track(last: GhostTrack?, net: Net, shown: List<Pair<Double, D
         else last?.road?.takeIf { it.path === path } ?: net.road(routeName, first, path,
             route?.let(KavLive::profileNow)?.let { (cell, steps, share) -> BusProfile(cell, steps, share) })
     val still = if (road == null || previous == null) null else standingSince(last, previous, fix, road)
-    val estimate = road?.estimate(previous, fix, first, GHOST_S, still?.let { fix.at - it } ?: 0L)
     val from = last?.takeIf { it.road === road }?.position(now)
+    // A new report whose estimate is a little behind where the bus is drawn: it waits there rather than going back.
+    val estimate = waitingFor(road?.estimate(previous, fix, first, GHOST_S, still?.let { fix.at - it } ?: 0L), from, now)
     return GhostTrack(fix, previous, road, estimate, now, from, still)
 }
 
