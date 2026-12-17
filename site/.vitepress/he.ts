@@ -8,8 +8,6 @@ export const he: LocaleSpecificConfig<DefaultTheme.Config> & { label: string } =
   label: 'עברית',
   lang: 'he',
   dir: 'rtl',
-  // Hebrew searches look for קו, so the tab title carries it next to the app's name.
-  titleTemplate: ':title | קו (Kav)',
   description: 'תחבורה ציבורית בישראל, בלי פרסומות, בלי הרשמה ובלי מעקב.',
   themeConfig: {
     nav: [

@@ -4,8 +4,12 @@ sidebar: false
 aside: false
 editLink: false
 title: Kav
-titleTemplate: "קו (:title): אפליקציית תחבורה ציבורית עם אוטובוסים בזמן אמת"
-description: "קו (Kav) היא אפליקציית תחבורה ציבורית חינמית לישראל: אוטובוסים בזמן אמת, תכנון מסלול, רכבות ורכבת קלה, ומפה שעובדת גם בלי קליטה. בלי פרסומות, בלי הרשמה ובלי מעקב."
+titleTemplate: ":title - אפליקציית תחבורה ציבורית"
+description: "אפליקציית תחבורה ציבורית חינמית לישראל עם אוטובוסים בזמן אמת, תכנון מסלול ומפה בלי קליטה."
+head:
+  - - meta
+    - name: robots
+      content: max-image-preview:none
 ---
 
 <HomePage />

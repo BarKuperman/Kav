@@ -4,8 +4,12 @@ sidebar: false
 aside: false
 editLink: false
 title: Kav
-titleTemplate: ":title (קו): the public transport app for Israel, with live buses"
-description: "Kav (קו) is a free public transport app for Israel: live buses, trip planning, trains and light rail, and an offline map. No ads, no account, no tracking."
+titleTemplate: ":title - Public transport app for Israel"
+description: "A free public transport app for Israel with live buses, trip planning and an offline map."
+head:
+  - - meta
+    - name: robots
+      content: max-image-preview:none
 ---
 
 <HomePage />
