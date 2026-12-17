@@ -1550,7 +1550,7 @@ private fun BusRail(stops: List<Transit.Stop>, progress: Float) {
         Box(Modifier.height(1.dp).fillMaxWidth().background(K.border))
         Spacer(Modifier.height(K.gap2 - 5.dp))
         Box(Modifier.fillMaxWidth().heightIn(max = RAIL_HEIGHT).verticalScroll(scroll)) {
-            StopRail(ids, names, eased, 0, follow = { top ->
+            StopRail(ids, names, eased, 0, follow = { top, _, _ ->
                 if (placed) scroll.animateScrollTo(top, tween(600, easing = FastOutSlowInEasing)) else { scroll.scrollTo(top); placed = true }
             }, byFew = true)
         }

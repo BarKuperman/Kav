@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
@@ -1204,6 +1205,12 @@ internal fun StepCard(
             }
             val scroll = rememberScrollState()
             var railTop by remember { mutableIntStateOf(0) }
+            // Room after the last stop, made only when the stop just passed has to reach the card's top on a ride whose
+            // stops end too soon for it: the scroll then stops at a whole row, not short of it with a row cut at the top.
+            var tail by remember { mutableIntStateOf(0) }
+            val pad = with(LocalDensity.current) { K.gap3.roundToPx() }
+            val gap = with(LocalDensity.current) { K.gap2.roundToPx() }
+            var lineTop by remember { mutableIntStateOf(0) }
             // On board, beside the time left, whether it goes by the bus's live times (or the rider aboard it) or by the
             // timetable alone, as the stops' times below are colored: in the header, which stays as the card follows the bus
             // down its stops.
@@ -1229,7 +1236,7 @@ internal fun StepCard(
                 val rowInSight by remember { derivedStateOf { scroll.value < payRowMid } }
                 val payInSight = (payButton || ticket != null) && rowInSight
                 if (onPayInSight != null) DisposableEffect(payInSight) { onPayInSight(payInSight); onDispose { onPayInSight(false) } }
-                Row(Modifier.onGloballyPositioned { payRowMid = it.positionInParent().y.toInt() + it.size.height / 2 },
+                Row(Modifier.onGloballyPositioned { payRowMid = it.positionInParent().y.toInt() + it.size.height / 2; lineTop = it.positionInParent().y.toInt() },
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(K.gap2)) {
                     Box(Modifier.weight(1f)) { LineRow(ride, r) }
                     if (payButton) RidePayButton(ride, r)
@@ -1260,10 +1267,23 @@ internal fun StepCard(
                     StopRail(
                         stops, names, progress, ride.arr, times,
                         Modifier.onGloballyPositioned { railTop = it.positionInParent().y.toInt() },
-                        follow = if (active) { row -> scroll.animateScrollTo(railTop + row) } else null,
+                        // Rows in the scrolled body's own pixels, its top padding included; the line's row with the gap above it.
+                        follow = if (active) { top, bottom, tops ->
+                            val rows = listOf(0, pad + lineTop - gap) + tops.filter { it >= 0 }.map { pad + railTop + it }
+                            rideScrollTo(scroll.value, scroll.viewportSize, scroll.maxValue - tail, rows,
+                                pad + railTop + top, pad + railTop + bottom)?.let { to ->
+                                tail = maxOf(0, to - (scroll.maxValue - tail))
+                                // The room is there from the next layout on.
+                                kotlinx.coroutines.withTimeoutOrNull(1000) {
+                                    snapshotFlow { scroll.maxValue }.first { it >= to }
+                                }
+                                scroll.animateScrollTo(to)
+                            }
+                        } else null,
                         pickStop = if (active && pickStop != null) ({ stop -> pickStop(step.legIndex, stop) }) else null,
                     )
                 }
+                if (tail > 0) Spacer(Modifier.height(with(LocalDensity.current) { tail.toDp() }))
             }
         }
     }
@@ -1338,6 +1358,17 @@ private fun MarkedLines(
     }
 }
 
+// Where the ride card's body scrolls as a stop is passed, or null to stay, always to a whole row's top (rows: their tops,
+// in order): the stop just passed at the top, unless it and the stop the bus is at now are already fully in sight. Where
+// the body ends too soon for that (end: its furthest scroll), the last row that still shows the bus's stop, or else the
+// first one that does, with room made after the last stop. All in the body's scrolled pixels.
+internal fun rideScrollTo(value: Int, viewport: Int, end: Int, rows: List<Int>, passedTop: Int, nowBottom: Int): Int? {
+    if (viewport <= 0 || (passedTop >= value && nowBottom <= value + viewport)) return null
+    if (passedTop <= end) return passedTop
+    val last = rows.lastOrNull { it <= end }
+    return if (last != null && nowBottom <= last + viewport) last else rows.firstOrNull { it >= nowBottom - viewport } ?: passedTop
+}
+
 // A rail's stops made in each frame while it's made a few at a time: more than its window in a Live card shows.
 private const val RAIL_FEW = 8
 
@@ -1349,7 +1380,9 @@ internal fun StopRail(
     arriveUtc: Long,
     times: List<StopTime> = emptyList(),
     modifier: Modifier = Modifier,
-    follow: (suspend (Int) -> Unit)? = null,
+    // Given the passed stop's row top, the bottom of the row after it (the stop the bus is at now) and every row's top
+    // (-1 for one not laid out yet), in rail pixels.
+    follow: (suspend (Int, Int, List<Int>) -> Unit)? = null,
     // Its stops made a few a frame, for a rail in a card that's opening: all of them in its first frame take 36 to 50 ms.
     byFew: Boolean = false,
     // "Change destination to here" on the ride being ridden: the stops still ahead, but where it's boarded and its own
@@ -1362,12 +1395,17 @@ internal fun StopRail(
     }
     val centres = remember(stops) { mutableStateListOf<Float>().also { c -> repeat(stops.size) { c.add(Float.NaN) } } }
     val tops = remember(stops) { mutableStateListOf<Int>().also { c -> repeat(stops.size) { c.add(-1) } } }
+    val heights = remember(stops) { mutableStateListOf<Int>().also { c -> repeat(stops.size) { c.add(-1) } } }
     val density = LocalDensity.current
     val cap = with(density) { 11.dp.toPx() }
     val passed = (progress.toInt() - 1).coerceIn(0, (stops.size - 1).coerceAtLeast(0))
     val passedTop = tops.getOrElse(passed) { -1 }
     if (follow != null) LaunchedEffect(passed, passedTop >= 0) {
-        if (progress >= 1f && passedTop >= 0) follow(passedTop)
+        if (progress >= 1f && passedTop >= 0) {
+            val now = (passed + 1).coerceAtMost(stops.lastIndex)
+            val bottom = if (tops[now] >= 0 && heights[now] >= 0) tops[now] + heights[now] else passedTop + heights[passed]
+            follow(passedTop, bottom, tops.toList())
+        }
     }
     // The arrow where the ride has got to, pointing the way it goes: about the rail's 20 dp across on any screen, and
     // made again when the look changes, since its colours are drawn into it.
@@ -1423,6 +1461,7 @@ internal fun StopRail(
                         .onGloballyPositioned {
                             centres[i] = it.positionInParent().y + cap.coerceAtMost(it.size.height * .5f)
                             tops[i] = it.positionInParent().y.toInt()
+                            heights[i] = it.size.height
                         },
                 ) {
                     Spacer(Modifier.width(20.dp + K.gap2))
