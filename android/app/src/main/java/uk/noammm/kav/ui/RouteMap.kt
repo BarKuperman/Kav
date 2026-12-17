@@ -545,8 +545,11 @@ fun RouteMap(
             images = station.images,
         )
     }
-    val moving = remember(vehicles, density, MapInk.icons) {
-        vehicleGeometry(vehicles, density)
+    // Each bus's line by the ministry's name, and its road from Kav's server, which its estimated place goes along (GhostBuses).
+    val names = trip.rides.flatMap { it.options }.mapNotNull { o -> r.arrival(o)?.let { it.tripId to r.line(o.lineId)?.routeName.orEmpty() } }.toMap()
+    val roads = vehicles.map { (a, _) -> androidx.compose.runtime.key(a.tripId) { rememberKavShape(KavLive.routeOf(a.vehicleId) ?: -1) } }
+    val moving = remember(vehicles, roads, density, MapInk.icons) {
+        vehicleGeometry(vehicles, density, routeName = { names[it.tripId].orEmpty() })
     }
     val rider = remember(me, heading != null, density, MapInk.text, MapInk.icons) {
         riderArrowGeometry(me, heading?.let { 0f }, density)

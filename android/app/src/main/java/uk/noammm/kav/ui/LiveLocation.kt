@@ -121,7 +121,7 @@ fun LiveLocationScreen(
         val grey = rememberGreyRoad(leg, arrival, r)
         VehicleMap(
             leg, arrival, modeOf(if (info != null) r.routeType(info.agencyId) else 3),
-            approach = grey.road, approachStops = grey.stops,
+            approach = grey.road, approachStops = grey.stops, routeName = info?.routeName.orEmpty(),
             modifier = Modifier.padding(horizontal = K.gap3),
         )
 
@@ -142,10 +142,13 @@ private fun VehicleMap(
     mode: Mode,
     approach: List<Pair<Double, Double>> = emptyList(),
     approachStops: List<Pair<Double, Double>> = emptyList(),
+    // The ministry's name for the bus's line, and its road from Kav's server, which its estimated place goes along (GhostBuses).
+    routeName: String = "",
     modifier: Modifier = Modifier,
 ) {
     if (leg.shape.size < 2) return
     val bus = a?.takeIf { it.hasLocation }
+    rememberKavShape(a?.vehicleId?.let(uk.noammm.kav.data.KavLive::routeOf) ?: -1)
     val points = leg.shape + approach + listOfNotNull(bus?.let { it.lat to it.lon })
     val geometry = remember(approach, approachStops, leg, MapInk.bg, MapInk.text, MapInk.routeIdle, MapInk.route, bus?.lat, bus?.lon, bus?.vehicleStatus) {
         // Off its route, a dashed line ties the bus to the nearest point of the route.
@@ -171,7 +174,7 @@ private fun VehicleMap(
         points,
         modifier.fillMaxWidth().height(260.dp).panel(K.rCard),
         geometry = geometry,
-        live = vehicleGeometry(listOfNotNull(bus?.let { it to mode }), LocalDensity.current),
+        live = vehicleGeometry(listOfNotNull(bus?.let { it to mode }), LocalDensity.current, routeName = { routeName }),
     )
 }
 
