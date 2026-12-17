@@ -207,10 +207,11 @@ a cell, in quarter seconds (0 when not known): Sunday to Thursday, then Friday, 
 from 0, 6, 10, 15 and 19 o'clock of a trip's first departure (Israel time), and in each band cell by cell from the road's
 start. Without it the app places the vehicle by the timetable and its last reports.
 
-`share` comes with it once the vehicles' speeds were reported: how much of that usual time a vehicle covered by its next
-report against what the app's estimate assumed, by how it was going at its last report: standing (speed 0), standing 80
-s or more at one spot, under 20 km/h, faster. A byte each, 64 being the usual pace (0 when not known): first the four
-over the whole road, then each of them cell by cell. Without it the app keeps to the usual pace.
+`share` comes with it once the vehicles' speeds were reported: how much of that usual time a vehicle covered by its
+first report 45 s or more later against what the app's estimate assumed, by how it was going at its last report:
+standing (speed 0), standing 80 s or more at one spot, under 20 km/h, faster. A byte each, 64 being the usual pace (0
+when not known): first the four over the whole road, then each of them cell by cell. Without it the app keeps to the
+usual pace.
 
 ### bundle
 
