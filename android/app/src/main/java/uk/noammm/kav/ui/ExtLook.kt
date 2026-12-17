@@ -101,8 +101,9 @@ object ExtShown {
         val file = java.io.File(dir, path)
         if (!file.canonicalPath.startsWith(dir.canonicalPath + java.io.File.separator) || !file.isFile || file.length() > SourceImages.MAX) return null
         val bytes = file.readBytes()
-        if (SourceImages.size(bytes) == null) return null
-        val b = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+        val (w, h) = SourceImages.size(bytes) ?: return null
+        val small = android.graphics.BitmapFactory.Options().apply { inSampleSize = iconSample(maxOf(w, h)) }
+        val b = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, small) ?: return null
         val row = IntArray(b.width)
         var clear = false
         var drawn = false
@@ -115,6 +116,14 @@ object ExtShown {
     }.getOrNull()
 
     private fun onMain(block: () -> Unit) { if (Looper.myLooper() == Looper.getMainLooper()) block() else main.post(block) }
+}
+
+// How much smaller a tab's icon is decoded: the largest power of two that leaves its longer side at least 96 px. A tab
+// draws it at 22 dp, under 80 px on any phone, so a 1024 px icon takes 64 KB instead of 4 MB, and is read as Kav starts.
+internal fun iconSample(side: Int): Int {
+    var s = 1
+    while (side / (s * 2) >= 96) s *= 2
+    return s
 }
 
 // The theme in force, resolved once to one value (Looks.Theme), and Kav's protected surfaces: while one is on the screen
