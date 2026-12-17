@@ -50,20 +50,47 @@ class SavedTripReminderTimesTest {
         assertEquals(later, t.autoPick(listOf(later, soon), 15, now))
     }
 
-    @Test fun sundayToThursdayAndNoNextDepartureSubstitution() {
+    @Test fun sundayToThursdayByDefaultAndNoNextDepartureSubstitution() {
         val thursday = at("2026-12-17", "07:35")
         val sunday = at("2026-12-20", "07:35")
-        assertEquals(sunday, t.nextWeekday(thursday, thursday, 15, thursday))
+        assertEquals(sunday, t.nextWeekday(thursday, thursday, 15, thursday, t.WEEKDAYS))
         val monday = at("2026-12-21", "07:35")
-        assertEquals(monday, t.nextWeekday(thursday, sunday, 15, thursday))
+        assertEquals(monday, t.nextWeekday(thursday, sunday, 15, thursday, t.WEEKDAYS))
         assertFalse(t.matches(at("2026-12-21", "07:36"), monday))
         assertTrue(t.matches(monday + 59, monday))
+    }
+
+    @Test fun nextOfTheChosenDays() {
+        val days = 1 shl 1 or (1 shl 3) // Monday and Wednesday
+        val thursday = at("2026-12-17", "07:35")
+        assertEquals(at("2026-12-21", "07:35"), t.nextWeekday(thursday, thursday, 15, thursday, days))
+        assertEquals(at("2026-12-23", "07:35"), t.nextWeekday(thursday, at("2026-12-21", "07:35"), 15, thursday, days))
+        // Today is one of them, but its reminder time has passed: next week's.
+        val monday = at("2026-12-21", "07:35")
+        assertEquals(at("2026-12-23", "07:35"), t.nextWeekday(monday, 0, 15, monday - 10 * 60, days))
+        assertFalse(t.repeatsOn(LocalDate.parse("2026-12-22"), days))
+        assertTrue(t.repeatsOn(LocalDate.parse("2026-12-23"), days))
+    }
+
+    @Test fun fridayAndSaturdayChosen() {
+        val weekend = 1 shl 5 or (1 shl 6)
+        val thursday = at("2026-12-17", "09:00")
+        assertTrue(t.repeatsOn(LocalDate.parse("2026-12-18"), weekend))
+        assertTrue(t.repeatsOn(LocalDate.parse("2026-12-19"), weekend))
+        assertFalse(t.repeatsOn(LocalDate.parse("2026-12-20"), weekend))
+        assertFalse(t.repeatsOn(LocalDate.parse("2026-12-18"), t.WEEKDAYS))
+        assertEquals(at("2026-12-18", "09:00"), t.nextWeekday(thursday, thursday, 15, thursday, weekend))
+        assertEquals(at("2026-12-19", "09:00"), t.nextWeekday(thursday, at("2026-12-18", "09:00"), 15, thursday, weekend))
+        // After Saturday, the next Friday.
+        assertEquals(at("2026-12-25", "09:00"), t.nextWeekday(thursday, at("2026-12-19", "09:00"), 15, at("2026-12-19", "10:00"), weekend))
+        // Every day, Saturday included.
+        assertEquals(at("2026-12-20", "09:00"), t.nextWeekday(thursday, at("2026-12-19", "09:00"), 15, thursday, 0x7F))
     }
 
     @Test fun preservesIsraelWallTimeAcrossDaylightSaving() {
         val thursday = at("2026-03-26", "07:35")
         val sunday = at("2026-03-29", "07:35")
-        assertEquals(sunday, t.nextWeekday(thursday, thursday, 15, thursday))
+        assertEquals(sunday, t.nextWeekday(thursday, thursday, 15, thursday, t.WEEKDAYS))
         assertEquals(71 * 3600L, sunday - thursday)
     }
 
@@ -71,6 +98,6 @@ class SavedTripReminderTimesTest {
         val sunday = at("2026-12-20", "00:10")
         val saturday = at("2026-12-19", "23:30")
         assertEquals(at("2026-12-19", "23:25"), t.at(sunday, 45))
-        assertEquals(at("2026-12-21", "00:10"), t.nextWeekday(sunday, 0, 45, saturday))
+        assertEquals(at("2026-12-21", "00:10"), t.nextWeekday(sunday, 0, 45, saturday, t.WEEKDAYS))
     }
 }

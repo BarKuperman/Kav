@@ -1,6 +1,5 @@
 package uk.noammm.kav.data
 
-import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -11,10 +10,15 @@ internal object SavedTripReminderTimes {
     fun date(epoch: Long): LocalDate = Instant.ofEpochSecond(epoch).atZone(zone).toLocalDate()
     fun time(epoch: Long): LocalTime = Instant.ofEpochSecond(epoch).atZone(zone).toLocalTime().withSecond(0).withNano(0)
     fun on(date: LocalDate, time: LocalTime): Long = date.atTime(time).atZone(zone).toEpochSecond()
-    fun repeatsOn(date: LocalDate): Boolean = date.dayOfWeek != DayOfWeek.FRIDAY && date.dayOfWeek != DayOfWeek.SATURDAY
-    fun nextWeekday(anchor: Long, after: Long, minutes: Int, now: Long): Long {
+    // The days a reminder repeats on, as Line alerts keep theirs: bit 0 is Sunday, bit 6 Saturday. Sunday to Thursday
+    // is the default, and what a reminder saved before the days could be chosen repeats on.
+    const val WEEKDAYS = 0b0011111
+    fun repeatsOn(date: LocalDate, days: Int): Boolean = days and (1 shl (date.dayOfWeek.value % 7)) != 0
+    // The next of the chosen days, at the kept departure's time of day, whose reminder is still to come. Days must hold
+    // at least one day.
+    fun nextWeekday(anchor: Long, after: Long, minutes: Int, now: Long, days: Int): Long {
         val first = if (after == 0L) date(anchor) else date(after).plusDays(1)
-        return generateSequence(maxOf(first, date(now))) { it.plusDays(1) }.filter(::repeatsOn).map {
+        return generateSequence(maxOf(first, date(now))) { it.plusDays(1) }.filter { repeatsOn(it, days) }.map {
             on(it, time(anchor))
         }.first { canSet(it, minutes, now) }
     }
@@ -31,6 +35,6 @@ internal object SavedTripReminderTimes {
     fun autoPick(choices: List<Long>, minutes: Int, now: Long): Long? = choices.filter { canSet(it, minutes, now) }.singleOrNull()
     fun due(departure: Long, minutes: Int, now: Long): Boolean = now >= at(departure, minutes) && now < departure
     // Whether a saved trip's reminder is on, as its bell shows it: one with a departure to come, and one repeating on
-    // weekdays also between its departures, while the next one is still to be found.
+    // its days also between its departures, while the next one is still to be found.
     fun on(next: Long, repeat: Boolean): Boolean = next > 0 || repeat
 }

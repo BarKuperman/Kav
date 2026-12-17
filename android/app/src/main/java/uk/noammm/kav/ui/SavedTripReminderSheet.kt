@@ -64,7 +64,7 @@ private data class Departures(val day: Int, val times: List<Long>, val failed: B
 
 // A reminder before a saved trip's departure, built as Line alerts is: the departure and the next reminder in one group,
 // tapping the departure unfolds a day and that day's matching departures under it, then the minutes as one row of
-// toggles and the weekday repeat as a switch.
+// toggles and the repeat as a switch, with Line alerts' day toggles under it while it is on.
 @Composable
 internal fun SavedTripReminderSheet(entry: SavedTrips.Entry, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
@@ -81,6 +81,8 @@ internal fun SavedTripReminderSheet(entry: SavedTrips.Entry, onDismiss: () -> Un
     // Other was tapped, so its field takes the keyboard; reopened with its own minutes, it waits for a tap.
     var typing by remember(entry.id) { mutableStateOf(false) }
     var repeat by remember(entry.id) { mutableStateOf(saved?.repeat == true) }
+    // As in Line alerts, every day can be turned off; with none, Save says to choose one.
+    var days by remember(entry.id) { mutableIntStateOf(saved?.days ?: Times.WEEKDAYS) }
     var picking by remember(entry.id) { mutableStateOf(false) }
     // The day the picker looks at, today being 0, and the search asked for it (the day and its attempt, so Try again
     // asks again); found holds the last answer with the search it answers.
@@ -110,10 +112,10 @@ internal fun SavedTripReminderSheet(entry: SavedTrips.Entry, onDismiss: () -> Un
     }
     val minutes = minuteText.toIntOrNull() ?: 0
     val validTime = minutes in 1..1440 && Times.canSet(departure, minutes, seconds)
-    val validDay = !repeat || departure == 0L || Times.repeatsOn(Times.date(departure))
+    val validDay = !repeat || days == 0 || departure == 0L || Times.repeatsOn(Times.date(departure), days)
     val server = saved?.server?.takeIf { it.isNotEmpty() } ?: SavedTripDeparture.plannerAddress(entry.journey)
     val showPending = departure == 0L && saved?.repeat == true
-    val editPending = showPending && repeat && minutes in 1..1440
+    val editPending = showPending && repeat && minutes in 1..1440 && days != 0
     val asked = day to attempt
     val loading = picking && found?.first != asked
     // Today is searched from a minute from now; another day from the trip's own time of day on it.
@@ -127,7 +129,7 @@ internal fun SavedTripReminderSheet(entry: SavedTrips.Entry, onDismiss: () -> Un
     val result = found?.takeIf { it.first == asked }?.second
     val original = entry.journey.trip.dep.takeIf { entry.journey.trip.rides.isNotEmpty() && it > seconds && Times.date(it) == date }
     val choices = (listOfNotNull(original) + (result as? SavedTripDeparture.Result.Found)?.routes.orEmpty().map { it.trip.dep })
-        .distinctBy { it / 60 }.filter { it > seconds && (!repeat || Times.repeatsOn(Times.date(it))) }.sorted()
+        .distinctBy { it / 60 }.filter { it > seconds && (!repeat || days == 0 || Times.repeatsOn(Times.date(it), days)) }.sorted()
     // One matching departure a reminder can still be set for needs no tap: it becomes the chosen one, and the picker
     // stays open with it checked, since nothing folds away without the rider's own tap.
     // Zero or several settable ones are the rider's to pick (never while a departure is already chosen,
@@ -196,14 +198,19 @@ internal fun SavedTripReminderSheet(entry: SavedTrips.Entry, onDismiss: () -> Un
         Note(custom && minuteText.isNotEmpty() && minutes !in 1..1440, T("Choose from 1 to 1440 minutes.", "בחרו בין 1 ל-1440 דקות."))
         ListGroup(Modifier.padding(top = K.gap5)) {
             row {
-                SwitchRow(T("Repeat Sun to Thu", "חזרה בימים א׳ עד ה׳"), repeat,
+                SwitchRow(T("Repeat", "חזרה"), repeat,
                     info = T("On a day without a matching departure, Kav tells you so instead.", "ביום בלי יציאה מתאימה, Kav תודיע על כך במקום התזכורת.")) {
                     repeat = it; savingError = false
                 }
             }
         }
+        Unfolding(repeat) {
+            Row(Modifier.fillMaxWidth().padding(top = K.gap3), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (d in 0..6) DayToggle(dayName(d), days and (1 shl d) != 0, Modifier.weight(1f)) { days = days xor (1 shl d); savingError = false }
+            }
+        }
         Note(departure > 0L && !validTime && minutes in 1..1440, T("That reminder time has passed. Pick a later departure or fewer minutes.", "מועד התזכורת כבר עבר. בחרו יציאה מאוחרת יותר או פחות דקות."))
-        Note(!validDay, T("Choose a departure from Sunday to Thursday for a repeating reminder.", "לתזכורת שחוזרת בכל שבוע, בחרו יציאה בימים א׳ עד ה׳."))
+        Note(!validDay, T("For a repeating reminder, choose a departure on one of the chosen days.", "לתזכורת שחוזרת, בחרו יציאה באחד הימים שנבחרו."))
         Note(repeat && !SavedTripDeparture.canSearch(entry.journey), T("Kav can't check this route for future days.", "לKav אין אפשרות לבדוק את המסלול הזה לימים הבאים."))
         Note(showPending, if (saved?.unverified == true) T("The next departure couldn't be verified yet.", "לא ניתן עדיין לאמת את היציאה הבאה.")
             else T("Waiting for the next matching departure.", "ממתינים ליציאה המתאימה הבאה."))
@@ -230,11 +237,11 @@ internal fun SavedTripReminderSheet(entry: SavedTrips.Entry, onDismiss: () -> Un
         }
         Note(savingError, T("Couldn't save the reminder. Check the time and notification permission.", "לא הצלחנו לשמור את התזכורת. בדקו את השעה ואת הרשאת ההתראות."))
         Spacer(Modifier.height(K.gap5))
-        KavButton(T("Save reminder", "שמירת התזכורת"), {
-            val ok = if (editPending) SavedTripReminders.updatePending(ctx, entry.id, minutes)
-                else SavedTripReminders.save(ctx, entry.id, SavedTripReminders.Rule(departure, minutes, repeat, server = server))
+        KavButton(if (repeat && days == 0) T("Choose a day", "בחרו יום") else T("Save reminder", "שמירת התזכורת"), {
+            val ok = if (editPending) SavedTripReminders.updatePending(ctx, entry.id, minutes, days)
+                else SavedTripReminders.save(ctx, entry.id, SavedTripReminders.Rule(departure, minutes, repeat, server = server, days = days))
             if (ok) close(onDismiss) else savingError = true
-        }, enabled = allowed && (editPending || (validTime && validDay && (!repeat || (SavedTripDeparture.canSearch(entry.journey) && server.isNotEmpty())))), wide = true)
+        }, enabled = allowed && (!repeat || days != 0) && (editPending || (validTime && validDay && (!repeat || (SavedTripDeparture.canSearch(entry.journey) && server.isNotEmpty())))), wide = true)
         if (saved != null) KavButton(T("Remove reminder", "הסרת התזכורת"), {
             SavedTripReminders.remove(ctx, entry.id); close(onDismiss)
         }, Modifier.padding(top = K.gap2), style = ButtonStyle.Destructive, wide = true)
