@@ -314,8 +314,6 @@ internal fun HomeScreen(
 
     // Follow's sheet, from the on-bus card in the list above (OnBus.kt).
     OnBusSheet(model)
-    // A saved trip's reminder, from its bell.
-    reminderFor?.let { SavedTripReminderSheet(it) { reminderFor = null } }
     if (creating) FavouriteEditor(
         existing = null,
         onSave = { name, icon ->
@@ -340,6 +338,8 @@ internal fun HomeScreen(
         )
     }
     }
+    // A saved trip's reminder, from its bell on Home's card or on the page of all saved trips.
+    reminderFor?.let { SavedTripReminderSheet(it) { reminderFor = null } }
 }
 
 // Which look Home has, kept on the phone: the old one (before 5.2's map, the pay button under Settings and the pay card
