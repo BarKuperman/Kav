@@ -40,24 +40,6 @@ https://github.com/user-attachments/assets/e24440ee-d630-4a5f-b054-bbb5be0134e7
 
 ## מה Kav עושה
 
-<table>
-  <tr>
-    <td align="center" width="33%" valign="top"><a href="#תכנון-נסיעה"><b>תכנון נסיעה</b></a><br><sub>כמה דרכים להגיע, עם המחיר</sub></td>
-    <td align="center" width="33%" valign="top"><a href="#בדרך"><b>בדרך</b></a><br><sub>שלב אחרי שלב, עם האוטובוס על המפה</sub></td>
-    <td align="center" width="33%" valign="top"><a href="#התראות-על-הקווים"><b>התראות על הקווים</b></a><br><sub>עיקופים, עיכובים ותחנות שזזו</sub></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><a href="#אוטובוסים-בזמן-אמת"><b>אוטובוסים בזמן אמת</b></a><br><sub>כל האוטובוסים סביבכם, בחינם</sub></td>
-    <td align="center" valign="top"><a href="#תחנות-וקווים"><b>תחנות וקווים</b></a><br><sub>לוח יציאות, דף לכל קו וווידג׳ט</sub></td>
-    <td align="center" valign="top"><a href="#מפה-ומראה"><b>מפה ומראה</b></a><br><sub>מפה משלה, שמורה בטלפון</sub></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><a href="#תשלום"><b>תשלום</b></a><br><sub>פותחת את רב-פס או את egg</sub></td>
-    <td align="center" valign="top"><a href="#דיווח"><b>דיווח</b></a><br><sub>הטופס של המשרד, ממולא מהנסיעה</sub></td>
-    <td align="center" valign="top"><a href="#תוספים"><b>תוספים</b></a><br><sub>כרטיסים, לשוניות וסגנונות מפה</sub></td>
-  </tr>
-</table>
-
 ### תכנון נסיעה
 
 מציעה כמה דרכים להגיע, כל אחת עם המחיר שלה, ומסדרת אותן לפי הסיכוי שהמסלול יצליח.

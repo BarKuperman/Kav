@@ -39,24 +39,6 @@ while you're on the way.
 
 ## What it does
 
-<table>
-  <tr>
-    <td align="center" width="33%" valign="top"><a href="#planning-a-trip"><b>Planning a trip</b></a><br><sub>A few ways there, with the fare</sub></td>
-    <td align="center" width="33%" valign="top"><a href="#on-the-way"><b>On the way</b></a><br><sub>Step by step, with your bus on the map</sub></td>
-    <td align="center" width="33%" valign="top"><a href="#line-alerts"><b>Line alerts</b></a><br><sub>Detours, delays and moved stops</sub></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><a href="#live-buses"><b>Live buses</b></a><br><sub>Every bus around you, free</sub></td>
-    <td align="center" valign="top"><a href="#stations-and-lines"><b>Stations and lines</b></a><br><sub>Departure boards, line pages, a widget</sub></td>
-    <td align="center" valign="top"><a href="#map-and-look"><b>Map and look</b></a><br><sub>Its own map, kept on the phone</sub></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><a href="#paying"><b>Paying</b></a><br><sub>Opens Rav-Pass or egg to pay</sub></td>
-    <td align="center" valign="top"><a href="#reporting"><b>Reporting</b></a><br><sub>The ministry's form, filled from your ride</sub></td>
-    <td align="center" valign="top"><a href="#extensions"><b>Extensions</b></a><br><sub>Cards, tabs and map styles</sub></td>
-  </tr>
-</table>
-
 ### Planning a trip
 
 A few ways there, each with its fare, ordered by how likely they are to work.
