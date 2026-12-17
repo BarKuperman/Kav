@@ -10,7 +10,7 @@ import java.io.FileOutputStream
 //
 //   "contributions": [{"id": "screens", "capability": "page.provide"}, {"id": "home", "capability": "home.body"}]
 //   "pages": [{"id": "home", "title": {"en": "Bike log", "he": "..."}},
-//             {"id": "log", "title": {"en": "Rides", "he": "..."}, "tab": true}]
+//             {"id": "log", "title": {"en": "Rides", "he": "..."}, "tab": true, "icon": "tab.png"}]
 //   "settings": [{"key": "pace", "type": "number", "label": {"en": "...", "he": "..."}, "min": 5, "max": 40, "default": 15,
 //                 "unit": {"en": "min", "he": "דק׳"}}]
 //
@@ -19,7 +19,8 @@ import java.io.FileOutputStream
 // date ("YYYY-MM-DD") or color ("#RRGGBB"). A place or stop not chosen yet is null; a time, date or colour, "".
 //
 // The Home body is the page "home", when the package also declares home.body. A page marked tab may be pinned by the
-// rider as a tab (Screens).
+// rider as a tab (Screens). Its icon, a PNG in the package with a see-through background, is the tab's picture: Kav draws
+// its shape in the tab bar's own colors. Without one, or with one Kav can't use, the tab shows Kav's four squares.
 //
 // Each page is a view of the extension's own code (Kav.screen, ext/Native.kt).
 //
@@ -38,7 +39,7 @@ object PageSpecs {
 
     // entry: it opens on its own, with no arguments, so Settings offers "Open" for it (default true). A page that only
     // makes sense opened from another page with arguments says "entry": false.
-    class PageDecl(val id: String, val title: Pair<String, String>, val tab: Boolean, val entry: Boolean = true)
+    class PageDecl(val id: String, val title: Pair<String, String>, val tab: Boolean, val entry: Boolean = true, val icon: String? = null)
     class Setting(
         val key: String, val type: Type, val label: Pair<String, String>, val default: Any,
         val min: Double = 0.0, val max: Double = 0.0, val maxLength: Int = 0, val options: List<Pair<String, Pair<String, String>>> = emptyList(),
@@ -76,7 +77,9 @@ object PageSpecs {
             val tab = (p.opt("tab") ?: false) as? Boolean ?: throw TrustError("page: tab is true or false")
             val entry = (p.opt("entry") ?: true) as? Boolean ?: throw TrustError("page: entry is true or false")
             if (tab && !entry) throw TrustError("a tab opens on its own, so it's an entry page")
-            PageDecl(id, words(p.optJSONObject("title"), "page title"), tab, entry)
+            // A picture only: a path Kav can't use is left out, never a reason to refuse the package.
+            val icon = (p.opt("icon") as? String)?.takeIf { Archive.safePath(it) && it.endsWith(".png", ignoreCase = true) }
+            PageDecl(id, words(p.optJSONObject("title"), "page title"), tab, entry, icon)
         }
         if ((pa as? JSONArray)?.length() != null && pages.size != pa.length()) throw TrustError("bad pages")
         if (pages.size > MAX_PAGES || pages.map { it.id }.toSet().size != pages.size) throw TrustError("bad pages")
