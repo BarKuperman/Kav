@@ -72,7 +72,7 @@ internal fun SavedTripReminderSheet(entry: SavedTrips.Entry, onDismiss: () -> Un
     var seconds by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
     LaunchedEffect(Unit) { while (true) { delay(1000); seconds = System.currentTimeMillis() / 1000 } }
     var departure by remember(entry.id) {
-        mutableLongStateOf((saved?.next?.takeIf { it > 0 } ?: entry.journey.trip.dep).takeIf {
+        mutableLongStateOf((saved?.takeIf { !it.noRoute }?.next?.takeIf { it > 0 } ?: entry.journey.trip.dep).takeIf {
             entry.journey.trip.rides.isNotEmpty() && Times.canSet(it, saved?.minutes ?: 15, seconds)
         } ?: 0L)
     }
@@ -197,7 +197,7 @@ internal fun SavedTripReminderSheet(entry: SavedTrips.Entry, onDismiss: () -> Un
         ListGroup(Modifier.padding(top = K.gap5)) {
             row {
                 SwitchRow(T("Repeat Sun to Thu", "חזרה בימים א׳ עד ה׳"), repeat,
-                    info = T("On days without a matching departure, Kav skips the reminder.", "אם אין יציאה מתאימה באותו יום, לא תישלח תזכורת.")) {
+                    info = T("On a day without a matching departure, Kav tells you so instead.", "ביום בלי יציאה מתאימה, Kav תודיע על כך במקום התזכורת.")) {
                     repeat = it; savingError = false
                 }
             }
