@@ -66,8 +66,6 @@ internal fun HomeScreen(
     var creating by remember { mutableStateOf(false) }
     var allTrips by remember { mutableStateOf(false) }
     var allSaved by remember { mutableStateOf(false) }
-    // The page of kept trips opened to change them, from the card's Edit.
-    var editSaved by remember { mutableStateOf(false) }
     val savedTrips = model.savedTrips
     var reminderFor by remember { mutableStateOf<SavedTrips.Entry?>(null) }
     androidx.activity.compose.BackHandler(allTrips || allSaved) { allTrips = false; allSaved = false }
@@ -76,11 +74,11 @@ internal fun HomeScreen(
         transitionSpec = { if (targetState.first || targetState.second) forward() else backward() }, label = "recentTrips",
     ) { (history, savedPage) ->
     if (savedPage) {
-        // In the rider's own order. A row opens its trip; Edit gives each row its X and, as the saved stops have, a
-        // handle to move it by, so a trip is never removed by a tap that missed its row. Back ends editing first,
-        // unless the page was opened for it: then it was one step from Home, and Back is one step to it.
-        var arranging by remember { mutableStateOf(editSaved) }
-        androidx.activity.compose.BackHandler(arranging && !editSaved) { arranging = false }
+        // In the rider's own order, each row with its bell. A row opens its trip; Edit gives each row its X and, as the
+        // saved stops have, a handle to move it by, so a trip is never removed by a tap that missed its row. Back ends
+        // editing first.
+        var arranging by remember { mutableStateOf(false) }
+        androidx.activity.compose.BackHandler(arranging) { arranging = false }
         val arrange = rememberArranging(savedTrips.map { it.id }) { model.orderSavedTrips(ctx, it) }
         val rows = arrange.order.mapNotNull { id -> savedTrips.firstOrNull { it.id == id } }
         // The last one removed leaves nothing to list.
@@ -89,7 +87,7 @@ internal fun HomeScreen(
             ScreenHeader(T("Saved trips", "נסיעות שמורות"), back = { allSaved = false }) {
                 ChangingText(if (arranging) T("Done", "סיום") else T("Edit", "עריכה")) {
                     Text(it, style = K.type.caption, color = K.accentInk,
-                        modifier = Modifier.clip(K.capsule).clickable(role = Role.Button) { arranging = !arranging; editSaved = false }
+                        modifier = Modifier.clip(K.capsule).clickable(role = Role.Button) { arranging = !arranging }
                             .heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = K.gap2))
                 }
             }
@@ -280,8 +278,7 @@ internal fun HomeScreen(
                             }
                         } }
                         // The trips the rider kept, the first few: the page with all of them is where one is removed
-                        // and they are put in order, so the card always leads to it, ready to change them when it
-                        // already shows them all.
+                        // and they are put in order, so the card always leads to it.
                         HomeOrder.SAVED -> if (savedTrips.isNotEmpty()) item(key = "saved") {
                             val shown = if (model.activeJourney != null) 2 else 3
                             Column(listMotion().padding(top = K.gap4).fillMaxWidth().panel(K.rCard)
@@ -290,8 +287,8 @@ internal fun HomeScreen(
                                     Text(T("Saved trips", "נסיעות שמורות"), style = K.type.caption, color = K.textSecondary,
                                         modifier = Modifier.weight(1f).padding(start = K.gap4, end = K.gap2, top = K.gap4, bottom = K.gap1))
                                     Text(
-                                        if (savedTrips.size > shown) T("See all", "הכול") else T("Edit", "עריכה"), style = K.type.caption, color = K.accentInk,
-                                        modifier = Modifier.clip(RoundedCornerShape(K.rTile)).clickable(role = Role.Button) { editSaved = savedTrips.size <= shown; allSaved = true }
+                                        T("See all", "הכול"), style = K.type.caption, color = K.accentInk,
+                                        modifier = Modifier.clip(RoundedCornerShape(K.rTile)).clickable(role = Role.Button) { allSaved = true }
                                             .padding(start = K.gap2, end = K.gap4, top = K.gap4, bottom = K.gap1),
                                     )
                                 }
