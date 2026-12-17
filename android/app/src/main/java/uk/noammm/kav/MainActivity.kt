@@ -30,6 +30,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.graphics.graphicsLayer
@@ -1831,7 +1832,14 @@ private fun TabBar(model: KavModel) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    TabGlyph(t, ink, 22.dp)
+                    val own = pinned?.icon?.takeIf { t == Tab.Ext }
+                    if (own == null) TabGlyph(t, ink, 22.dp)
+                    // The extension's own icon, its shape in the same color as the other tabs'. Drawn much smaller than it is.
+                    else Image(
+                        own, contentDescription = null, modifier = Modifier.size(22.dp),
+                        colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(ink),
+                        filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
+                    )
                     Spacer(Modifier.height(2.dp))
                     Text(t.label, style = K.type.caption, color = ink, maxLines = 1)
                 }

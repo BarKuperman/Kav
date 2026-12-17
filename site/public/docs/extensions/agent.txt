@@ -2063,7 +2063,7 @@ kav.card("results") { context, about ->
 ```json
 "contributions": [{ "id": "screens", "capability": "page.provide" }],
 "pages": [
-  { "id": "log", "title": { "en": "Rides", "he": "נסיעות" }, "tab": true },
+  { "id": "log", "title": { "en": "Rides", "he": "נסיעות" }, "tab": true, "icon": "tab.png" },
   { "id": "about", "title": { "en": "About" } }
 ]
 ```
@@ -2076,6 +2076,9 @@ kav.screen("log") { context, args -> RidesView(context, kav) }
   words (`en`); Hebrew (`he`) is optional.
 - Kav shows your view under its own header, with the page's title.
 - `"tab": true` lets the rider pin the page as a tab in Kav. You cannot pin it yourself.
+- `"icon"` names a PNG in your extension, with a see-through background, for the tab's picture. Kav draws only its
+  shape, in the tab bar's own colors, at 22 dp. Without one, or with one Kav can't use (missing, not a PNG, over
+  256 KB or 1024 px, nothing see-through), the tab shows Kav's four squares. It never refuses your extension.
 - Kav offers "Open <title>" for each page on your extension's page in Settings › Extensions. `"entry": false` leaves
   that row out, for a page that only makes sense opened another way. A tab can't be `"entry": false`.
 - Pages without a `page.provide` contribution, or `page.provide` without pages, are refused.

@@ -10,13 +10,15 @@ import java.io.File
 // draws in its own look. None of them ever turns into another extension's.
 //
 // A choice keeps what Kav needs to show it at once as it starts, before any package is read: the extension's name, the
-// tab's title, and the theme's look as it resolved when it was chosen (Looks), with the package digest it came
+// tab's title and icon, and the theme's look as it resolved when it was chosen (Looks), with the package digest it came
 // from. The background check after start (ui/ExtLook.kt) confirms each against the registry, or takes it back.
 object Screens {
     private const val FORMAT = 1
 
     class Home(val identity: String, val name: String)
-    class Tab(val identity: String, val page: String, val title: Pair<String, String>, val name: String)
+    // icon: the path of its picture in the package sha256 names, null for Kav's four squares.
+    class Tab(val identity: String, val page: String, val title: Pair<String, String>, val name: String,
+        val sha256: String = "", val icon: String? = null)
     class Theme(val identity: String, val sha256: String, val name: String, val looks: Map<String, Looks.Colours>,
         val badges: String? = null, val corners: Looks.Corners? = null, val font: String? = null, val outline: String? = null,
         val map: Map<String, Looks.MapTone> = emptyMap(), val skin: Looks.Skin? = null) {
@@ -45,7 +47,8 @@ object Screens {
             home = o.optJSONObject("home")?.let { Home(it.getString("identity"), it.getString("name")) }
             tab = o.optJSONObject("tab")?.let {
                 val t = it.getJSONObject("title")
-                Tab(it.getString("identity"), it.getString("page"), t.getString("en") to t.optString("he"), it.getString("name"))
+                Tab(it.getString("identity"), it.getString("page"), t.getString("en") to t.optString("he"), it.getString("name"),
+                    it.optString("sha256"), it.optString("icon").ifEmpty { null })
             }
             fun kept(it: JSONObject): Theme {
                 val t = it.getJSONObject("theme")
@@ -65,6 +68,9 @@ object Screens {
 
     @Synchronized fun chooseHome(dir: File, h: Home?) { home = h; save(dir) }
     @Synchronized fun chooseTab(dir: File, t: Tab?) { tab = t; save(dir) }
+    // The pinned tab as its extension's release now has it, so the next start shows its icon at once. Nothing when the rider
+    // chose another meanwhile.
+    @Synchronized fun renewTab(dir: File, was: Tab, now: Tab) { if (tab === was) { tab = now; save(dir) } }
     @Synchronized fun chooseTheme(dir: File, t: Theme?) { theme = t; save(dir) }
     @Synchronized fun chooseFont(dir: File, t: Theme?) { font = t; save(dir) }
 
@@ -83,7 +89,7 @@ object Screens {
         val o = JSONObject().put("format", FORMAT)
         home?.let { o.put("home", JSONObject().put("identity", it.identity).put("name", it.name)) }
         tab?.let { o.put("tab", JSONObject().put("identity", it.identity).put("page", it.page).put("name", it.name)
-            .put("title", JSONObject().put("en", it.title.first).put("he", it.title.second))) }
+            .put("title", JSONObject().put("en", it.title.first).put("he", it.title.second)).put("sha256", it.sha256).putOpt("icon", it.icon)) }
         fun kept(t: Theme) = JSONObject().put("identity", t.identity).put("sha256", t.sha256).put("name", t.name).put("theme", t.resolved().json())
         theme?.let { o.put("theme", kept(it)) }
         font?.let { o.put("font", kept(it)) }
@@ -94,7 +100,7 @@ object Screens {
     fun homeOf(i: Registry.Installed): Home? = runCatching { PageSpecs.of(i.manifest) }.getOrNull()?.takeIf { it.home }?.let { Home(i.identity, i.displayName) }
 
     fun tabOf(i: Registry.Installed, page: String): Tab? = runCatching { PageSpecs.of(i.manifest) }.getOrNull()?.tabs?.firstOrNull { it.id == page }
-        ?.let { Tab(i.identity, it.id, it.title, i.displayName) }
+        ?.let { Tab(i.identity, it.id, it.title, i.displayName, i.sha256, it.icon) }
 
     fun themeOf(i: Registry.Installed): Theme? = runCatching { Looks.of(i.manifest, i.identity) }.getOrNull()
         ?.let { Theme(i.identity, i.sha256, i.displayName, it.looks, it.badges, it.corners, it.font, it.outline, it.map, it.skin) }

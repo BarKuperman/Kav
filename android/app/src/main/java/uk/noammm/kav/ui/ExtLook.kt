@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -19,13 +20,15 @@ import uk.noammm.kav.ext.Looks
 import uk.noammm.kav.ext.PageHost
 import uk.noammm.kav.ext.SafeMode
 import uk.noammm.kav.ext.Screens
+import uk.noammm.kav.ext.SourceImages
 
 // What Kav's own screens read of the rider's extension choices (ext/Screens.kt): the theme and font pack in force, the
 // pinned tab and the Home body. Only ExtApp.start fills them, and only when the extensions folder exists, so with nothing installed
 // every screen reads null and does exactly what it did before (PLAN.md section 4: zero added work). In safe mode none
 // is filled: Kav's look, Kav's Home, four tabs.
 object ExtShown {
-    class Tab(val identity: String, val page: String, private val title: Pair<String, String>) {
+    // icon: its own picture, drawn in the tab bar's colors; null for Kav's four squares.
+    class Tab(val identity: String, val page: String, private val title: Pair<String, String>, val icon: ImageBitmap? = null) {
         val label get() = T(title.first, title.second.ifEmpty { title.first })
     }
     class Home(val identity: String, val name: String)
@@ -57,7 +60,7 @@ object ExtShown {
 
     // After a choice changed: shown at once.
     fun publish() {
-        val t = Screens.tab?.let { Tab(it.identity, it.page, it.title) }
+        val t = Screens.tab?.let(::shown)
         val h = Screens.home?.let { Home(it.identity, it.name) }
         val look = Screens.theme
         val font = Screens.font
@@ -73,8 +76,12 @@ object ExtShown {
         if (SafeMode.active) return
         val hub = ExtApp.hub(ctx)
         fun on(identity: String) = hub.registry.get(identity)?.takeIf { hub.active(it) }
-        val t = Screens.tab?.takeIf { p -> on(p.identity)?.let { Screens.tabOf(it, p.page) } != null }
-            ?.let { Tab(it.identity, it.page, it.title) }
+        val t = Screens.tab?.let { p ->
+            val now = on(p.identity)?.let { Screens.tabOf(it, p.page) } ?: return@let null
+            // Updated since it was pinned (or pinned before Kav kept icons): the new release's icon, kept for the next start.
+            if (now.sha256 != p.sha256 || now.icon != p.icon) Screens.renewTab(ExtApp.dir(ctx), p, now)
+            shown(now)
+        }
         fun current(p: Screens.Theme?) = p?.let {
             val i = on(it.identity) ?: return@let null
             if (i.sha256 == it.sha256) it else Screens.themeOf(i)
@@ -84,7 +91,39 @@ object ExtShown {
         onMain { tab = t; ExtLook.set(look, font) }
     }
 
+    private fun shown(t: Screens.Tab) = Tab(t.identity, t.page, t.title, t.icon?.let { iconOf(t.sha256, it) })
+
+    // A tab's icon in its package's folder, or null (Kav's four squares) when it isn't there, isn't a PNG within
+    // SourceImages' limits, or has nothing see-through or nothing to show: drawn in one color, it would be a plain square
+    // or nothing at all.
+    private fun iconOf(sha256: String, path: String): ImageBitmap? = runCatching {
+        val dir = uk.noammm.kav.ext.Registry.packageDir(ExtLook.root ?: return null, sha256)
+        val file = java.io.File(dir, path)
+        if (!file.canonicalPath.startsWith(dir.canonicalPath + java.io.File.separator) || !file.isFile || file.length() > SourceImages.MAX) return null
+        val bytes = file.readBytes()
+        val (w, h) = SourceImages.size(bytes) ?: return null
+        val small = android.graphics.BitmapFactory.Options().apply { inSampleSize = iconSample(maxOf(w, h)) }
+        val b = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, small) ?: return null
+        val row = IntArray(b.width)
+        var clear = false
+        var drawn = false
+        for (y in 0 until b.height) {
+            b.getPixels(row, 0, b.width, 0, y, b.width, 1)
+            for (p in row) if ((p ushr 24) < 128) clear = true else drawn = true
+            if (clear && drawn) return b.asImageBitmap()
+        }
+        null
+    }.getOrNull()
+
     private fun onMain(block: () -> Unit) { if (Looper.myLooper() == Looper.getMainLooper()) block() else main.post(block) }
+}
+
+// How much smaller a tab's icon is decoded: the largest power of two that leaves its longer side at least 96 px. A tab
+// draws it at 22 dp, under 80 px on any phone, so a 1024 px icon takes 64 KB instead of 4 MB, and is read as Kav starts.
+internal fun iconSample(side: Int): Int {
+    var s = 1
+    while (side / (s * 2) >= 96) s *= 2
+    return s
 }
 
 // The theme in force, resolved once to one value (Looks.Theme), and Kav's protected surfaces: while one is on the screen
