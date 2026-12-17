@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { defineConfig } from 'vitepress'
 import { he, searchHebrew } from './he'
+import releases from './theme/releases.data'
 
 const GITHUB = 'https://github.com/ImNoammm/kav'
 const DESCRIPTION = 'Public transport in Israel, without the ads, the account or the tracking.'
@@ -48,6 +49,35 @@ function forward(to: string, lang: string) {
 <script>location.replace(${JSON.stringify(to)} + location.search + location.hash)</script>
 <meta http-equiv="refresh" content="0; url=${to}">
 </head><body><a href="${to}">${url}</a></body></html>
+`
+}
+
+// kavapp.link/apk, which the README's Download APK button links to: straight on to the newest release's APK, or to the
+// releases page when the build couldn't ask GitHub, so the address always leads somewhere.
+function apkPage(to: string) {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Download Kav</title>
+<meta http-equiv="refresh" content="0; url=${to}">
+<script>location.replace(${JSON.stringify(to)})</script>
+<style>
+  body { margin: 0; padding: 64px 24px; font: 16px/1.5 system-ui, sans-serif; text-align: center; color: #1b1b1f; background: #fff; }
+  a { color: #3451b2; }
+  .get { display: inline-block; margin: 8px 0 24px; padding: 12px 24px; border-radius: 24px; background: #8e3cc4; color: #fff; font-weight: 600; text-decoration: none; }
+  @media (prefers-color-scheme: dark) { body { color: #dfdfd6; background: #1b1b1f; } a { color: #a8b1ff; } a.get { color: #fff; } }
+</style>
+</head>
+<body>
+<p>Downloading Kav…</p>
+<p lang="he" dir="rtl">מורידים את Kav…</p>
+<a class="get" href="${to}">Download APK · להורדה</a>
+<p><a href="/en/download">Other ways to get Kav</a> · <a href="/download" lang="he" dir="rtl">דרכים אחרות להוריד את Kav</a></p>
+</body>
+</html>
 `
 }
 
@@ -137,7 +167,7 @@ export default defineConfig({
   // The old addresses keep working: the Hebrew pages were under /he/, and the extension kit's English-only pages were at
   // /docs/extensions/. Each gets a forwarding file, served for its address like any page; they aren't pages, so the
   // sitemap leaves them out.
-  buildEnd(siteConfig) {
+  async buildEnd(siteConfig) {
     for (const page of siteConfig.pages) {
       const kit = page.startsWith('en/docs/extensions/')
       if (page.startsWith('en/') && !kit) continue
@@ -146,6 +176,8 @@ export default defineConfig({
       mkdirSync(dirname(out), { recursive: true })
       writeFileSync(out, forward('/' + page.replace(/(?:index)?\.md$/, ''), kit ? 'en' : 'he'))
     }
+    const latest = (await releases.load([]))[0]
+    writeFileSync(join(siteConfig.outDir, 'apk.html'), apkPage(latest?.apk?.url ?? `${GITHUB}/releases/latest`))
   },
   // Every page shows Hebrew (the language link at least), so the Hebrew font is asked for with the page instead of
   // after the CSS: text set in it is in place at the first paint and doesn't move when the font arrives.
