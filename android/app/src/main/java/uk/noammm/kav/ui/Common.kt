@@ -1058,7 +1058,8 @@ fun BottomSheet(
                         exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(200)),
                     )
                     .background(Color.Black.copy(alpha = .4f))
-                    .clickable { close(onDismiss) },
+                    .clickable(role = Role.Button, onClickLabel = T("Close", "סגירה")) { close(onDismiss) }
+                    .semantics { contentDescription = T("Close", "סגירה") },
             )
             Column(
                 Modifier.fillMaxWidth()

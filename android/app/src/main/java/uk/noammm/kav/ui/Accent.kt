@@ -6,7 +6,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -116,20 +117,27 @@ fun AccentPicker(modifier: Modifier = Modifier, onChange: (Color) -> Unit) {
         Spacer(Modifier.height(K.gap4))
         // Left to right in Hebrew too, as the slider over them is.
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Row(horizontalArrangement = Arrangement.spacedBy(K.gap3), verticalAlignment = Alignment.CenterVertically) {
-            AccentPresets.forEach { p ->
-                val selected = hsvOf(p.color).let { it[1] < .02f && hsv[1] < .02f || (kotlin.math.abs(it[0] - hsv[0]) < 2f && kotlin.math.abs(it[1] - hsv[1]) < .02f) }
-                Box(
-                    Modifier.size(30.dp).clip(K.capsule).background(p.color)
-                        .border(2.dp, if (selected) K.text else K.bg.copy(alpha = .6f), K.capsule)
-                        .semantics { contentDescription = p.label }
-                        .clickable(role = Role.Button) {
-                            if (kotlin.math.abs(p.hue / 360f - target) > .001f) glide = true
-                            K.restyle { K.accent = p.color }; onChange(p.color)
-                        },
-                )
+            FlowRow(
+                modifier = Modifier.selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(K.gap1, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(K.gap1),
+            ) {
+                AccentPresets.forEach { p ->
+                    val selected = hsvOf(p.color).let { it[1] < .02f && hsv[1] < .02f || (kotlin.math.abs(it[0] - hsv[0]) < 2f && kotlin.math.abs(it[1] - hsv[1]) < .02f) }
+                    Box(
+                        Modifier.size(48.dp)
+                            .semantics { contentDescription = p.label }
+                            .selectable(selected = selected, role = Role.RadioButton) {
+                                if (kotlin.math.abs(p.hue / 360f - target) > .001f) glide = true
+                                K.restyle { K.accent = p.color }; onChange(p.color)
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(Modifier.size(30.dp).clip(K.capsule).background(p.color)
+                            .border(2.dp, if (selected) K.text else K.bg.copy(alpha = .6f), K.capsule))
+                    }
+                }
             }
-        }
         }
     }
 }
