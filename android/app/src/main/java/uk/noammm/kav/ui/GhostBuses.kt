@@ -19,8 +19,23 @@ import uk.noammm.kav.data.Transit
 data class MapBus(val arrival: Transit.Arrival, val routeName: String)
 
 internal const val GHOSTS = "kav-ghost-buses"
-// Kav's fade for something leaving in place (docs/DESIGN.md, Motion).
-private const val GHOST_OUT_MS = 120L
+// A faint bus goes out slowly, so one whose estimate has run out doesn't blink away.
+private const val GHOST_OUT_MS = 1000L
+// How long after its report a bus is estimated. Reports reach Kav about 45 s after they were made and come every 30 s or
+// so, often more, so the estimate outlives KavLive.FRESH_S to last until the next one comes. Measured on live buses, it
+// is about 100 m off at the median at 120 s against 80 m at 90 s, and further on intercity roads past that.
+internal const val GHOST_S = 120
+// A report the ministry stamps a little in the future (a bus's clock ahead) still counts, as made when it came.
+internal const val GHOST_AHEAD_S = 60
+
+// Whether a report made at `at` (seconds) can still be estimated from at `now` (milliseconds).
+internal fun ghostReportUsable(at: Long, now: Long) = now / 1000 - at in -GHOST_AHEAD_S.toLong() until GHOST_S.toLong()
+
+// The report as the estimate takes it: one stamped ahead of the clock as made when it first came (kept while it repeats).
+internal fun reportNow(reported: BusFix, last: BusFix?, now: Long): BusFix =
+    if (reported.at <= now / 1000) reported
+    else last?.takeIf { it.point == reported.point && it.speed == reported.speed && it.bearing == reported.bearing && it.at <= now / 1000 }
+        ?: reported.copy(at = now / 1000)
 
 internal fun MapBus.fix(): BusFix? = with(arrival) {
     if (!hasLocation || vehicleStatus == 2 || vehicleStatus == 3 || estimatedFrom != 0L) null
@@ -56,18 +71,22 @@ internal class GhostTrack(
     }
 }
 
-private fun MapBus.track(last: GhostTrack?, net: Net, path: List<Pair<Double, Double>>?, now: Long): GhostTrack? {
-    val fix = fix() ?: return null
-    if (now / 1000 - fix.at !in 0L until KavLive.FRESH_S.toLong()) return null
+private fun MapBus.track(last: GhostTrack?, net: Net, shown: List<Pair<Double, Double>>?, now: Long): GhostTrack? {
+    val reported = fix() ?: return null
+    if (!ghostReportUsable(reported.at, now)) return null
+    val fix = reportNow(reported, last?.fix, now)
     if (last != null && fix.at < last.fix.at) return null
+    // The road Kav's server learned the route's pace on, where it has been fetched: the profile only fits its own road.
+    val route = KavLive.routeOf(arrival.vehicleId)
+    val path = route?.let(KavLive::shapeNow)?.takeIf { shown != null && it.size >= 2 } ?: shown
     if (last != null && last.fix == fix && last.road?.path === path) return last
     val previous = if (last?.fix?.at == fix.at) last.previous else last?.fix
     val first = arrival.firstUtc.takeIf { it > 0 } ?: KavLive.firstOf(arrival.vehicleId) ?: return null
-    val road = if (path == null || routeName.isBlank() || previous == null) null
+    val road = if (path == null || routeName.isBlank()) null
         else last?.road?.takeIf { it.path === path } ?: net.road(routeName, first, path,
-            KavLive.routeOf(arrival.vehicleId)?.let(KavLive::profileNow)?.let { (cell, steps, share) -> BusProfile(cell, steps, share) })
+            route?.let(KavLive::profileNow)?.let { (cell, steps, share) -> BusProfile(cell, steps, share) })
     val still = if (road == null || previous == null) null else standingSince(last, previous, fix, road)
-    val estimate = if (previous == null) null else road?.estimate(previous, fix, first, KavLive.FRESH_S, still?.let { fix.at - it } ?: 0L)
+    val estimate = road?.estimate(previous, fix, first, GHOST_S, still?.let { fix.at - it } ?: 0L)
     val from = last?.takeIf { it.road === road }?.position(now)
     return GhostTrack(fix, previous, road, estimate, now, from, still)
 }

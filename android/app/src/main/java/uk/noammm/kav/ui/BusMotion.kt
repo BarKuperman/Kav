@@ -66,15 +66,20 @@ internal class BusRoad(val path: List<Pair<Double, Double>>, calls: List<BusCall
     // standing at a stop or a light, which the timetable's pace can't. Where the server also sent shares, that pace is
     // scaled by how far buses in this state at this place went by their next report: one long at a light or a timing stop
     // goes less far, one already rolling through goes further (stood: seconds it has stood at one spot).
-    private fun learnedEstimate(previous: BusFix, fix: BusFix, first: Long, fresh: Int, p: BusProfile, stood: Long): BusGuess? {
-        val dt = fix.at - previous.at
-        if (first <= 0 || previous.at < first || dt !in 4L until fresh.toLong()) return null
+    // The report before only tunes the pace a little (rate below), so the estimate starts from the first report; a pair
+    // that can't be trusted (too far apart or too close in time, set out before the trip, either report off the road, the
+    // bus gone back or further than a bus can) leaves it to this report alone instead of dropping it.
+    private fun learnedEstimate(previous: BusFix?, fix: BusFix, first: Long, fresh: Int, p: BusProfile, stood: Long): BusGuess? {
         val m = locate(fix.point) ?: return null
-        val moved = m - (locate(previous.point) ?: return null)
-        if (moved < -30 || !possibleBusMove(dt, maxOf(moved, 0.0)) || at.last() - m < 80) return null
+        if (at.last() - m < 80) return null
+        val dt = previous?.let { fix.at - it.at } ?: 0L
+        val moved = previous?.takeIf { first > 0 && it.at >= first && dt in 4L until fresh.toLong() }
+            ?.let { locate(it.point) }?.let { m - it }?.takeIf { it >= -30 && possibleBusMove(dt, maxOf(it, 0.0)) }
+        // Only a bus heading back along the road is refused: on live buses, reports 65 to 120 degrees off the road's way
+        // (bends, slow buses) were nearly all further along it at their next report.
         if (fix.speed >= 7 && fix.bearing in 0..359) {
             val a = point(m - 12); val b = point(m + 12)
-            if (abs((fix.bearing - bearing(a.first, a.second, b.first, b.second) + 540) % 360 - 180) > 65) return null
+            if (abs((fix.bearing - bearing(a.first, a.second, b.first, b.second) + 540) % 360 - 180) > 120) return null
         }
         val local = java.time.Instant.ofEpochSecond(fix.at).atZone(ISRAEL.toZoneId())
         val kind = when (local.dayOfWeek) { java.time.DayOfWeek.FRIDAY -> 1; java.time.DayOfWeek.SATURDAY -> 2; else -> 0 }
@@ -84,7 +89,7 @@ internal class BusRoad(val path: List<Pair<Double, Double>>, calls: List<BusCall
             return tau[c] + (x - c * p.cell) / p.cell * t[c]
         }
         val start = timeAt(m)
-        val rate = ((start - timeAt(m - moved)) / dt).coerceIn(.5, 2.0).pow(.2)
+        val rate = if (moved == null) 1.0 else ((start - timeAt(m - moved)) / dt).coerceIn(.5, 2.0).pow(.2)
         val share = busState(fix.speed, stood)?.let { p.share(it, (m / p.cell).toInt()) } ?: 1.0
         return LearnedEstimate(m, start, rate * share, t, tau, p.cell, at.last(), fix.at, fresh)
     }
@@ -123,8 +128,11 @@ internal class BusRoad(val path: List<Pair<Double, Double>>, calls: List<BusCall
         return (a.first + t * (b.first - a.first)) to (a.second + t * (b.second - a.second))
     }
 
-    fun estimate(previous: BusFix, fix: BusFix, first: Long, fresh: Int, stood: Long = 0): BusGuess? {
+    // previous: the bus's report before this one, null before a second one has come (only a learned profile goes
+    // without it).
+    fun estimate(previous: BusFix?, fix: BusFix, first: Long, fresh: Int, stood: Long = 0): BusGuess? {
         learned?.let { return learnedEstimate(previous, fix, first, fresh, it, stood) }
+        if (previous == null) return null
         val dt = fix.at - previous.at
         if (first <= 0 || previous.at < first || dt !in 4L until fresh.toLong() || fix.speed !in 7..115) return null
         val m = locate(fix.point) ?: return null
