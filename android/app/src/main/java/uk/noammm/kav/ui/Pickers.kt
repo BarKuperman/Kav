@@ -43,9 +43,11 @@ import uk.noammm.kav.data.Net
 import uk.noammm.kav.data.nearestStops
 import uk.noammm.kav.data.stopsMatching
 import uk.noammm.kav.data.placesAround
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.rounded.MyLocation
@@ -627,6 +629,32 @@ private fun nearestLabel(net: Net, lat: Double, lon: Double): String =
         T("near ", "ליד ") + net.stopName(i) + " · " + distanceLabel(d)
     } ?: ""
 
+// Full-screen stop picker thresholds: larger than Live Map's half-screen box so panning at the
+// opening zoom or tapping My location (zoom 16) never hides stops, with a wider off-screen buffer.
+private const val PICKER_REACH_KM = 4.5
+private const val PICKER_BACK_KM = 3.9
+private const val PICKER_MIN_KM = 0.6
+private const val PICKER_MARGIN_M = 300.0
+private const val PICKER_MOVE_M = 150.0
+private const val PICKER_ZOOM_SHARE = 0.25
+private const val PICKER_STOPS_MAX = 5000
+private const val PICKER_LOOK_DELAY_MS = 150L
+
+internal fun pickerStopsOff(reach: Double?, wasOff: Boolean): Boolean =
+    reach != null && reach > if (wasOff) PICKER_BACK_KM else PICKER_REACH_KM
+
+internal fun pickerStopsRadiusM(reachKm: Double): Double =
+    reachKm.coerceIn(PICKER_MIN_KM, PICKER_REACH_KM) * 1000.0 + PICKER_MARGIN_M
+
+internal fun pickerLookChanged(
+    was: Pair<Pair<Double, Double>, Double>?,
+    centre: Pair<Double, Double>,
+    reachKm: Double,
+    wasOff: Boolean = false,
+): Boolean = wasOff || was == null ||
+    metres(was.first.first, was.first.second, centre.first, centre.second) > PICKER_MOVE_M ||
+    kotlin.math.abs(reachKm - was.second) > was.second * PICKER_ZOOM_SHARE
+
 @Composable
 private fun StopMapBody(
     net: Net,
@@ -637,12 +665,37 @@ private fun StopMapBody(
     onStop: ((Int) -> Unit)?,
 ) {
     val centre = here ?: (32.0759 to 34.7745)
-    val stops = remember(net, centre) {
-        net.nearestStops(centre.first, centre.second, k = 500, radius = 6000.0).map { it.first }
+    var look by remember { mutableStateOf<Pair<Pair<Double, Double>, Double>?>(null) }
+    var zoomedOut by remember { mutableStateOf(false) }
+    // Active trip tracking updates `here` every second; only refresh initialStops past 300 m
+    // and only before the user has panned away.
+    var stopsAt by remember { mutableStateOf(centre) }
+    LaunchedEffect(centre, look == null) {
+        if (look == null && metres(centre.first, centre.second, stopsAt.first, stopsAt.second) > 300) {
+            stopsAt = centre
+        }
     }
+    val initialStops = remember(net, stopsAt) {
+        net.nearestStops(stopsAt.first, stopsAt.second, k = 500, radius = 6000.0).map { it.first }
+    }
+    var pannedStops by remember(net) { mutableStateOf<List<Int>?>(null) }
+    // LaunchedEffect cancels any in-flight query when look changes, so a slower older search cannot overwrite newer stops.
+    LaunchedEffect(net, look, zoomedOut) {
+        val current = look
+        if (current == null) { pannedStops = null; return@LaunchedEffect }
+        if (zoomedOut) return@LaunchedEffect
+        pannedStops = withContext(Dispatchers.Default) {
+            net.nearestStops(
+                current.first.first, current.first.second,
+                k = PICKER_STOPS_MAX, radius = pickerStopsRadiusM(current.second),
+            ).map { it.first }
+        }
+    }
+    val stops = if (look == null) initialStops else pannedStops ?: initialStops
+    val stopsShown = animateFloatAsState(if (zoomedOut) 0f else 1f, tween(220), label = "pickerStops")
     var chosen by remember { mutableStateOf<MapPick?>(null) }
     val reach = with(LocalDensity.current) { 26.dp.toPx() }
-    val points = remember(stops, centre) { listOf(centre) + stops.take(12).map { net.lat[it] to net.lon[it] } }
+    val points = remember(initialStops, stopsAt) { listOf(stopsAt) + initialStops.take(12).map { net.lat[it] to net.lon[it] } }
     // The pick's ring comes and goes as the map's focus (TileMap's focus, FOCUS_IN): by its layer's opacity, frame by
     // frame. Its own dots, over the stop's unchanged ones, kept while it fades out; the five hundred stops around
     // aren't sent again for it.
@@ -662,6 +715,7 @@ private fun StopMapBody(
         } else {
             ring.animateTo(0f, tween(220))
             ringAt = null
+            ringOnMap = null
         }
     }
     val geometry = remember(stops, ringAt, here, MapInk.bg, MapInk.muted, MapInk.accent) {
@@ -669,8 +723,8 @@ private fun StopMapBody(
         MapGeometry(
             dots = stops.flatMap { i ->
                 listOf(
-                    MapDot(net.lat[i], net.lon[i], MapInk.bg, 6f),
-                    MapDot(net.lat[i], net.lon[i], androidx.compose.ui.graphics.Color.Transparent, 4.2f, MapInk.muted, 1.6f),
+                    MapDot(net.lat[i], net.lon[i], MapInk.bg, 6f, fade = FADE_STOPS),
+                    MapDot(net.lat[i], net.lon[i], androidx.compose.ui.graphics.Color.Transparent, 4.2f, MapInk.muted, 1.6f, fade = FADE_STOPS),
                 )
             } + when (pick) {
                 is MapPick.Stop -> listOf(
@@ -708,9 +762,36 @@ private fun StopMapBody(
                 zoomTo = locateTo,
                 geometry = geometry,
                 focus = { ring.value },
-                onDotsSent = { sent -> ringOnMap = sent.firstOrNull { it.id == "pick-ring" }?.let { it.lat to it.lon } },
+                outStops = { stopsShown.value },
+                onDotsSent = if (ringAt != null) {
+                    { sent -> ringOnMap = sent.firstOrNull { it.id == "pick-ring" }?.let { it.lat to it.lon } }
+                } else null,
+                onLook = { at, reachKm ->
+                    val wasOut = zoomedOut
+                    zoomedOut = pickerStopsOff(at?.let { reachKm }, zoomedOut)
+                    val was = look
+                    when {
+                        at == null -> look = null
+                        zoomedOut -> Unit
+                        pickerLookChanged(was, at, reachKm, wasOut) -> look = at to reachKm
+                    }
+                },
+                lookDelayMs = PICKER_LOOK_DELAY_MS,
+                status = {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = zoomedOut,
+                        enter = fadeIn(tween(200, delayMillis = 60)),
+                        exit = fadeOut(tween(120)),
+                    ) {
+                        Text(
+                            T("Zoom in to load stops here", "התקרבו כדי לטעון כאן תחנות"),
+                            style = K.type.caption,
+                            modifier = Modifier.panel(K.pill(14.dp)).padding(horizontal = K.gap3, vertical = 6.dp),
+                        )
+                    }
+                },
                 onTap = { at, proj ->
-                    val stop = stops
+                    val stop = (if (zoomedOut) emptyList() else stops)
                         .map { it to (proj.point(net.lat[it], net.lon[it]) - at).getDistance() }
                         .filter { it.second <= reach }.minByOrNull { it.second }?.first
                     chosen = when {

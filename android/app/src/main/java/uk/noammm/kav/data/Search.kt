@@ -122,9 +122,11 @@ fun Net.representativeTrip(route: Int): Int {
 fun Net.nearestStops(la: Double, lo: Double, k: Int = 24, radius: Double = 2500.0): List<Pair<Int, Double>> {
     val out = ArrayList<Pair<Int, Double>>(k * 4)
     val types = stopType
+    val dLat = radius / 111_000.0 + 0.001
+    val dLon = dLat / kotlin.math.cos(Math.toRadians(la)).coerceAtLeast(0.2)
     for (i in lat.indices) {
         if (types[i] < 0) continue
-        if (kotlin.math.abs(lat[i] - la) > 0.03 || kotlin.math.abs(lon[i] - lo) > 0.04) continue
+        if (kotlin.math.abs(lat[i] - la) > dLat || kotlin.math.abs(lon[i] - lo) > dLon) continue
         val d = uk.noammm.kav.ui.metres(la, lo, lat[i], lon[i])
         if (d < radius) out.add(i to d)
     }

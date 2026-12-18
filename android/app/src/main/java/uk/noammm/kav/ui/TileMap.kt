@@ -139,10 +139,12 @@ data class MapDot(
 const val DOT_FAR_Z = 13.0
 const val DOT_NEAR_Z = 15.5
 
-// What comes in as a map's focus does (TileMap's focus: a picked vehicle's road and stops), and what goes as it does
-// (the other vehicles and the stops around).
+// What comes in as a map's focus does (TileMap's focus: a picked vehicle's road and stops), what goes as it does
+// (the other vehicles and the stops around), and dots whose layer opacity follows outStops alone (without focus or
+// per-dot fades: the stop picker's stops).
 const val FOCUS_IN = 1
 const val FOCUS_OUT = 2
+const val FADE_STOPS = 3
 
 // id: the vehicle a mark is of, so it glides to the vehicle's next place (TileMap).
 data class MapMarker(
@@ -200,6 +202,7 @@ private const val HALO_LAYER = "kav-live-halo"
 private const val HALO_OUT = "kav-live-halo-out"
 private const val DOT_IN = "kav-dot-in"
 private const val DOT_OUT = "kav-dot-out"
+private const val DOT_STOPS = "kav-dot-stops"
 private const val MARK_OUT = "kav-live-mark-out"
 private const val TURN_OUT = "kav-live-turn-out"
 // The vehicles gliding, in a source of their own, small enough to be sent again at every frame the map draws while the
@@ -299,6 +302,7 @@ private fun Style.ensureKavLayers() {
         PropertyFactory.circleSortKey(sort),
     ).withFilter(fading(fade)).apply { circleOpacityTransition = snap; circleStrokeOpacityTransition = snap }
     addLayer(dotLayer(DOT_OUT, FOCUS_OUT))
+    addLayer(dotLayer(DOT_STOPS, FADE_STOPS))
     addLayer(dotLayer(DOT_IN, FOCUS_IN))
     addLayer(dotLayer("kav-dot", 0))
     // A route's own marks overlap at stations, so they keep the order they were listed in, later ones in front.
@@ -1808,7 +1812,7 @@ private fun outsideMaps(map: MapLibreMap?): Boolean =
     map?.projection?.visibleRegion?.latLngBounds?.let { MapArrival.outside(it.latitudeSouth, it.longitudeWest, it.latitudeNorth, it.longitudeEast) } ?: false
 
 private val KAV_LAYERS = listOf(
-    *LINES_OUT.toTypedArray(), *LINES_IN.toTypedArray(), *LINES.toTypedArray(), DRIVEN_CASING, DRIVEN_LAYER, DOT_OUT, DOT_IN, "kav-dot", "kav-mark", "kav-mark-turn", *HALO_LAYERS.toTypedArray(), "kav-live-dot",
+    *LINES_OUT.toTypedArray(), *LINES_IN.toTypedArray(), *LINES.toTypedArray(), DRIVEN_CASING, DRIVEN_LAYER, DOT_OUT, DOT_STOPS, DOT_IN, "kav-dot", "kav-mark", "kav-mark-turn", *HALO_LAYERS.toTypedArray(), "kav-live-dot",
     MARK_OUT, TURN_OUT, GLIDE_MARK_OUT, GLIDE_TURN_OUT, "kav-live-mark", "kav-live-turn", GLIDE_MARK, GLIDE_TURN, RIDER_LAYER,
 )
 
@@ -1861,6 +1865,7 @@ fun TileMap(
     // The ids of the live marks drawn under a tap, nearest first (liveMarksAt), before onTap: true when it took the tap.
     onLiveMarks: ((List<String>) -> Boolean)? = null,
     onLook: ((centre: Pair<Double, Double>?, reachKm: Double) -> Unit)? = null,
+    lookDelayMs: Long = 600L,
     // The camera's zoom (Kav's own, MapCamera's) in quarter levels, told once it has rested a moment: what the Live map
     // merges its crowded vehicles by (LiveGroups).
     onZoom: ((Float) -> Unit)? = null,
@@ -2351,6 +2356,7 @@ fun TileMap(
             }
             val out = (1f - f) * stopsA
             s.getLayer(DOT_OUT)?.setProperties(PropertyFactory.circleOpacity(out), PropertyFactory.circleStrokeOpacity(out))
+            s.getLayer(DOT_STOPS)?.setProperties(PropertyFactory.circleOpacity(stopsA), PropertyFactory.circleStrokeOpacity(stopsA))
             for (id in listOf(HALO_OUT, GLIDE_HALO_OUT)) alpha.layer(id, (1f - f) * vehiclesA * liveA)
             // Never quite 0: a symbol layer at 0 isn't drawn, and coming back its marks would be placed anew and fade in
             // on the map's own 300 ms, after their halos.
@@ -3180,10 +3186,10 @@ fun TileMap(
         }
         val mapSize by rememberUpdatedState(w to h)
         // Only a hand on the map changes where it looks: the map growing or shrinking isn't a new place.
-        if (onLook != null) LaunchedEffect(Unit) {
+        if (onLook != null) LaunchedEffect(lookDelayMs) {
             snapshotFlow { camera.value?.takeIf { camera.manual } }.collectLatest { c ->
                 if (c == null) return@collectLatest
-                kotlinx.coroutines.delay(600)
+                kotlinx.coroutines.delay(lookDelayMs)
                 val (sw, sh) = mapSize
                 val proj = MapProjection(c.worldX, c.worldY, c.pxPerWorld, sw, camera.ref.takeIf { it > 0f } ?: sh)
                 val pivot = liveViewport.anchor
