@@ -155,9 +155,9 @@ fun KavField(
 // The line under a stop's name: its platform first, which tells a station's platforms apart, then its code, as on
 // its sign, and its town.
 internal fun stopDetail(net: Net, stop: Int, town: Boolean = true): String = listOfNotNull(
-    net.platform.getOrElse(stop) { "" }.takeIf { it.isNotEmpty() }?.let { T("Platform $it", "רציף $it") },
-    net.code.getOrElse(stop) { 0 }.takeIf { it > 0 }?.let { T("Stop $it", "תחנה $it") },
-    net.cityName(stop).takeIf { town && it.isNotBlank() },
+    net.platform.getOrElse(stop) { "" }.takeIf { it.isNotEmpty() }?.let { T.iso(T("Platform $it", "רציף $it")) },
+    net.code.getOrElse(stop) { 0 }.takeIf { it > 0 }?.let { T.iso(T("Stop $it", "תחנה $it")) },
+    net.cityName(stop).takeIf { town && it.isNotBlank() }?.let { T.iso(it) },
 ).joinToString(" · ")
 
 // A place as the place search's spots tell it (place.pick, search.result): its name, detail, where it is, its type and
@@ -941,7 +941,7 @@ private fun StopMapBody(
                         val detail = if (stopAt != null) {
                             listOfNotNull(
                                 stopDetail(net, stopAt).takeIf { it.isNotBlank() },
-                                here?.let { distanceLabel(metres(it.first, it.second, net.lat[stopAt], net.lon[stopAt])) },
+                                here?.let { T.iso(distanceLabel(metres(it.first, it.second, net.lat[stopAt], net.lon[stopAt]))) },
                             ).joinToString(" · ")
                         } else {
                             (pick as MapPick.Point).let { pt ->
@@ -1014,7 +1014,7 @@ private fun StopMapBody(
                                 ) {
                                     LinePlateBadge(null, Mode.TRAIN, plateFor(2), dense = true)
                                     Text(
-                                        trainEnds.joinToString(" · ") { net.stopName(it) },
+                                        trainEnds.joinToString(" · ") { T.iso(net.stopName(it)) },
                                         style = K.type.subhead, color = K.textSecondary,
                                         modifier = Modifier.weight(1f),
                                     )
